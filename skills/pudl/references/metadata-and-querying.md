@@ -51,10 +51,10 @@ jq -r '.resources[] | select(.name == "core_eia860__scd_generators") | .descript
 
 ---
 
-## Per-resource provenance: `sources`
+## Source provenance: package-level `sources`, referenced by resources
 
-Each resource carries a `sources` array (a standard Frictionless field, but PUDL
-populates it with dataset-specific provenance beyond the spec's minimal `name`/`title`):
+Each resource's `sources` array holds only a `title` for each source dataset it draws on (the standard Frictionless `title` field).
+The full provenance record for each source lives once, in the package-level `sources` array, and is found by matching on `title`:
 
 ```jsonc
 {
@@ -67,36 +67,35 @@ populates it with dataset-specific provenance beyond the spec's minimal `name`/`
 }
 ```
 
-- `concept_doi` — the Zenodo **concept DOI** for the raw source dataset's archive
-    lineage (not a specific version). See
-    [Data Quality and Context](./data-quality-and-context.md#raw-input-archives-zenodo)
-    for how this relates to the concrete-DOI S3 archive path.
+- `concept_doi` — the Zenodo **concept DOI** for the raw source dataset's archive lineage (not a specific version).
+    See [Data Quality and Context](./data-quality-and-context.md#raw-input-archives-zenodo) for how this relates to the concrete-DOI S3 archive path.
 
-- `license_raw` vs `license_pudl` — the license the *original* agency published the data
-    under, versus the license PUDL republishes it under (almost always CC-BY-4.0). Cite
-    `license_pudl` when telling a user how they may use PUDL's output; mention
-    `license_raw` only if they ask about the original source's terms.
+- `license_raw` vs `license_pudl` — the license the *original* agency published the data under, versus the license PUDL republishes it under (almost always CC-BY-4.0).
+    Cite `license_pudl` when telling a user how they may use PUDL's output; mention `license_raw` only if they ask about the original source's terms.
+    Each resource also has its own `licenses` array, and the package has one too.
 
-- `documentation` — a direct link to that source's PUDL docs page. Prefer this over
-    constructing a docs URL from the short code. **Append `.md` only when *you* are
-    fetching the page** resulting in a path ending in `.html.md` (PUDL publishes an
-    LLM-optimized markdown mirror of every docs page). Examples:
+- `documentation` — a direct link to that source's PUDL docs page.
+    Prefer this over constructing a docs URL from the short code.
+    **Append `.md` only when *you* are fetching the page**, giving a path ending in `.html.md` (PUDL publishes an LLM-optimized markdown mirror of every docs page).
+    Examples:
 
     ```text
-    field value:        https://docs.catalyst.coop/pudl/en/nightly/data_sources/ferc1.html
-    fetch this (mirror): https://docs.catalyst.coop/pudl/en/nightly/data_sources/ferc1.html.md   ✓
-    not this:            https://docs.catalyst.coop/pudl/en/nightly/data_sources/ferc1.md        ✗ 404s
+    field value:         https://docs.catalyst.coop/pudl/en/nightly/data_sources/ferc1.html
+    fetch this (mirror): https://docs.catalyst.coop/pudl/en/nightly/data_sources/ferc1.html.md
     ```
 
-    If you share this link with the user, give them the plain `.html` URL from
-    the field — the `.html.md` version is for your own reading, not theirs.
+    If you share this link with the user, give them the plain `.html` URL from the field — the `.html.md` version is for your own reading, not theirs.
 
 ```bash
-# Get provenance for every source dataset behind the current descriptor
-jq -r '.resources[0].sources[] | "\(.name): \(.documentation)"' "$PKG"
+# Source titles behind one table
+jq -r '.resources[] | select(.name == "out_eia923__generation") | .sources[].title' "$PKG"
 
-# Find the license PUDL republishes a specific source under
-jq '.resources[] | select(.name == "core_eia860__cooling_equipment") | .sources[0].license_pudl' "$PKG"
+# Full provenance (name, documentation, license_pudl) for the sources behind one table
+jq --arg t "out_eia923__generation" '
+    . as $pkg
+    | [.resources[] | select(.name == $t) | .sources[].title] as $titles
+    | [$pkg.sources[] | select(.title as $x | $titles | index($x))
+       | {name, documentation, license_pudl: .license_pudl.name}]' "$PKG"
 ```
 
 ---
@@ -193,8 +192,9 @@ agencies** — FERC assigns its own utility IDs, EIA assigns its own, and they d
 match.
 
 ```bash
-# Check a table's declared primary key and foreign keys before joining
-jq '.resources[] | select(.name == "out_ferc1__yearly_income_statements_sched114") | {primaryKey: .schema.primaryKey, foreignKeys: .schema.foreignKeys}' "$PKG"
+# Check a table's declared primary key and foreign keys before joining.
+# A table with none has these properties absent (or `[]` in older releases): treat both as "none declared".
+jq '.resources[] | select(.name == "out_ferc1__yearly_income_statements_sched114") | {primaryKey: (.schema.primaryKey // []), foreignKeys: (.schema.foreignKeys // [])}' "$PKG"
 ```
 
 PUDL resolves the multi-agency-ID problem with a **crosswalk hub**:

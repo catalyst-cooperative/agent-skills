@@ -9,7 +9,7 @@ referred to by their page number, e.g. "Schedule 300" or "Page 508".
 
 Account numbers referenced in the Description column (e.g. "Account 182.3",
 "Accounts 221–224") correspond to the FERC Uniform System of Accounts for Natural Gas
-Companies; there is no separate accounts reference file for gas companies in this skill.
+Companies, listed in [FERC Form 2 accounts](./ferc2-accounts.md).
 
 > **For agent use, query [`ferc2_schedules.json`](../assets/ferc2_schedules.json)**
 > **directly — this file does not embed the full schedule table.**
@@ -20,7 +20,9 @@ Companies; there is no separate accounts reference file for gas companies in thi
 
 Use [`ferc2_schedules.json`](../assets/ferc2_schedules.json) for all programmatic
 lookups. `xbrl_tables`, `dbf_tables`, and `ferc_accounts` are typed arrays; `schedule`
-is the page key. `pudl_tables` is present but currently empty (Form 2 is not yet
+is the page key. `ferc_accounts` holds Form 2 accounts; `other_form_accounts` is an object
+keyed by form number for accounts the schedule cites from another form's chart (Form 2
+cites electric accounts from Form 1 on schedules 110, 112, 114, and 118). `pudl_tables` is present but currently empty (Form 2 is not yet
 integrated into PUDL).
 
 ### jq examples
@@ -39,8 +41,8 @@ jq '.[] | select(.schedule == "300") | .xbrl_tables[]' assets/ferc2_schedules.js
 ```
 
 These three examples cover every lookup this file supports. For joining this JSON with
-`ferc1_schedules.json` or `ferc_electricity_accounts.json` in one query, see
-[Cross-referencing FERC Form 1 and Form 2 schedules and accounts](../SKILL.md#cross-referencing-ferc-form-1-and-form-2-schedules-and-accounts)
+`ferc2_accounts.json` in one query, see
+[Cross-referencing FERC schedules and accounts](../SKILL.md#cross-referencing-ferc-schedules-and-accounts)
 in `SKILL.md` for that pattern.
 
 ---
@@ -80,7 +82,7 @@ for the general pattern for sources that do have a docs page.
 ## Shape of the data
 
 `ferc2_schedules.json` is a flat array of records like this one (illustrative only —
-query the JSON for the full, current list of ~77 schedules):
+query the JSON for the full, current list of ~84 schedules):
 
 ```json
 {
@@ -90,6 +92,7 @@ query the JSON for the full, current list of ~77 schedules):
   "pudl_tables": [],
   "xbrl_tables": ["gas_plant_in_services_204_duration", "gas_plant_in_services_204_instant"],
   "dbf_tables": ["f2_204_gas_plant_in_srv"],
-  "ferc_accounts": ["101", "102", "103", "106"]
+  "ferc_accounts": ["101", "102", "103", "106"],
+  "other_form_accounts": {}
 }
 ```
