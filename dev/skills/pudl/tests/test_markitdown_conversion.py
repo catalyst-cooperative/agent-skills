@@ -2,14 +2,12 @@
 references/data-sources.md, under "Blank forms and filer instructions" -> "Reading
 them".
 
-markitdown can't currently join this repository's shared pixi dev environment: its
-transitive dependency chain (magika -> onnxruntime) has no wheel compatible with
-pixi's default osx-arm64 platform-tag baseline for Python 3.14, even though a plain
-`uv pip install "markitdown[pdf]"` on this same machine resolves and runs it fine.
-That gap is exactly why the skill documents installing markitdown on demand in a
-throwaway environment rather than assuming it's preinstalled -- so these tests build
-that same throwaway environment with `uv` (already a pixi dependency) and exercise the
-documented command, proving the pattern works rather than assuming it does.
+The skill documents running markitdown on demand in a throwaway environment rather than
+assuming it is installed, because users have their own Python environments that the skill
+must not modify. These tests build that same throwaway environment with `uv` (already a
+pixi dependency), independent of the markitdown copy in the shared pixi dev environment,
+and exercise the documented command, proving the pattern works rather than assuming it
+does.
 
 Two tests make a real network call, downloading the smallest real PDF and HTML "blank
 form"/"instructions" documents linked from live PUDL source documentation pages, to
