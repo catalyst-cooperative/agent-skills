@@ -25,7 +25,7 @@ Two kinds of fixture back the pudl test suite:
     `skills/pudl/assets/` are compiled by `dev/skills/pudl/scripts/compile_ferc_accounts.py`
     (see [FERC account metadata](#ferc-account-metadata)).
     `test_ferc_schedules_integrity.py` checks their structure and, when the gitignored
-    `skills/pudl/assets/cache/` descriptors are present, that every table name exists.
+    descriptors cached by `fetch_descriptor.py` (see `--print-dir`) are present, that every table name exists.
 
 - **`dev/skills/pudl/assets/pudl_parquet_datapackage_sample.json`** — a small,
     offline stand-in for the live, nightly-refreshed
@@ -37,7 +37,7 @@ Two kinds of fixture back the pudl test suite:
 
 - **FERC EQR descriptor** — `test_ferceqr_descriptor.py` has no checked-in fixture.
     It downloads `ferceqr/datapackage.json` through `skills/pudl/scripts/fetch_descriptor.py`
-    into the gitignored `skills/pudl/assets/cache/` (reused for 24 hours) and checks the
+    into the per-user cache directory (`fetch_descriptor.py --print-dir`; reused for 24 hours) and checks the
     descriptor's shape, the jq snippets, and the column names documented in
     `data-access.md` against it, plus a few small live Parquet reads.
     Run it with `pixi run pytest dev/skills/pudl/tests/test_ferceqr_descriptor.py`.
