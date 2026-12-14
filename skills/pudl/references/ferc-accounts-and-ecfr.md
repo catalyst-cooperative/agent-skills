@@ -89,7 +89,8 @@ curl -s --compressed https://www.ecfr.gov/api/versioner/v1/titles.json
 curl -s --compressed -o part101.xml \
     "https://www.ecfr.gov/api/versioner/v1/full/2026-12-10/title-18.xml?part=101"
 
-# One section of a part (Form 60 accounts, or § 141.51 for Form 714)
+# One section of a part (Form 60 accounts, § 141.51 for Form 714,
+# or § 35.10b for the FERC EQR with part=35&section=35.10b)
 curl -s --compressed \
     "https://www.ecfr.gov/api/versioner/v1/full/2026-12-10/title-18.xml?part=367&section=367.9302"
 ```

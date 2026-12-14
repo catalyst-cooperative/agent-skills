@@ -90,3 +90,11 @@ def test_live_implied_parent_prints_sub_accounts() -> None:
     xml = fetch.fetch_xml(fetch.latest_ecfr_date(), "201")
     text = fetch.account_text(xml, "117")
     assert "117.1" in text and "117.4" in text
+
+
+def test_live_eqr_section_35_10b() -> None:
+    """The EQR filing requirement documented in data-access.md is reachable this way."""
+    xml = fetch.fetch_xml(fetch.latest_ecfr_date(), "35", "35.10b")
+    text = fetch.to_text(xml)
+    assert "Electric Quarterly Report" in text
+    assert "de minimis" in text
