@@ -190,6 +190,31 @@ jq -r '.resources[] | select(.name == "core_ferceqr__transactions")
     | .parts[] | select(.path | test("/2024q")) | [.path, .bytes] | @tsv' "$PKG"
 ```
 
+#### EQR documentation and regulations
+
+Three kinds of documentation explain what the EQR tables contain and who files them:
+
+- **Data dictionaries and filing requirements** — several editions of FERC's EQR data dictionary (the `Ferceqr Data Dictionary Vnn <date>` PDFs) and the EQR filing requirements are attached to the PUDL EQR source page.
+    The page address is `sources[0].documentation` in the EQR descriptor, and the files are listed under its "Download additional documentation" section; the steps to list, download, and convert them are in [Data Sources: Blank forms and filer instructions](./data-sources.md#blank-forms-and-filer-instructions):
+
+    ```bash
+    PAGE="$(jq -r '.sources[0].documentation + ".md"' "$PKG")"
+    curl -s "$PAGE" | grep -n '_downloads/'
+    ```
+
+    The data dictionary editions are dated, and the format changes between them, so choose the edition in effect for the quarters you are reading (the latest one dated on or before the filing period).
+    The exception is the newest edition, v40 (2026-03-19): it describes the format that follows FERC Order 917, when EQR filing migrates to XBRL plus CSV, and it does not describe the data in PUDL until filings in that format are published.
+    Until then use v35 for current data, and consider v40 only if the data you are reading includes quarters filed under the new process.
+    Read the converted text selectively: search it for the field or term you need.
+
+- **The regulation** — the EQR filing requirement is in 18 CFR [§ 35.10b, Electric Quarterly Reports](https://www.ecfr.gov/current/title-18/section-35.10b), which says who must file (public utilities, and non-public utilities with more than a de minimis market presence), the quarterly deadlines, the exclusions (for example ERCOT, Alaska, Hawaii, and sales to members), and the RTO/ISO duty to supply transaction data reports.
+    [§ 35.41, Market behavior rules](https://www.ecfr.gov/current/title-18/section-35.41) also references the reports.
+    The regulation points to FERC's website guidance for the report format and defines no fields, so it cannot replace the data dictionary.
+    The eCFR never uses the name "Form 920" for the EQR.
+    Fetch just that section from the link above rather than the whole part.
+
+- **FERC's own EQR page** — the descriptor's `sources[0].path` links to it, for the current filing guidance and software.
+
 ---
 
 ## FERC historical form data
