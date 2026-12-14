@@ -1,13 +1,18 @@
 [tool.pixi.workspace]
 channels = ["conda-forge"]
-platforms = ["osx-arm64", "osx-64", "linux-64", "linux-aarch64"]
+# onnxruntime (via markitdown -> magika) only publishes recent macOS wheels tagged for
+# macOS 14+, while pixi's resolver defaults to targeting macOS 13.
+platforms = [
+  { name = "osx-arm64-macos14", subdir = "osx-arm64", macos = "14.0" },
+  "linux-64",
+  "linux-aarch64",
+]
 
 [tool.pixi.pypi-dependencies]
 mdformat-mkdocs = ">=5.1.4"
 mdformat_simple_breaks = ">=0.1.0"
 mdformat-wikilink = ">=0.3.0"
-# Issues with python 3.14 -- try later
-# markitdown = { version = ">=0.1.7", extras = ["pdf", "docx"] }
+markitdown = { version = ">=0.1.7", extras = ["pdf", "docx"] }
 
 [tool.pixi.tasks.install-skills]
 cmd = "npx --yes skills experimental_install"
@@ -66,17 +71,17 @@ description = "Stop and remove the dev container"
 python = ">=3.14"
 duckdb = ">=2,<3"
 jq = ">=1.8.2,<2"
-prek = ">=0.4.11"
+prek = ">=0.6"
 mdformat = ">=1.0.0"
 mdformat-footnote = ">=0.1.3"
 mdformat-front-matters = ">=2.0.0"
 mdformat-gfm = ">=1.0.0"
-pandas = ">=3.0.3"
-pyarrow = ">=24.0.0"
+pandas = ">=3.1"
+pyarrow = ">=26"
 polars = ">=2.2"
 awscli = ">=2.35.11"
 fsspec = ">=2026.6.0"
-ruff = ">=0.16"
+ruff = ">=0.17"
 nodejs = ">=26.3.1"
 prettier = ">=3.8.4"
 shellcheck = ">=0.11.0"
@@ -85,15 +90,15 @@ actionlint = ">=1.7.12"
 typos = ">=1.48"
 beautifulsoup4 = ">=4.15.0"
 zensical = ">=0.0.51"
-frictionless = ">=5.19.0,<6"
+frictionless = ">=5.21.0,<6"
 fastparquet = ">=2026.5.0"
 pydantic = ">=2.13.4"
-pint = ">=0.25.3,<0.26"
+pint = ">=0.25.3"
 pytest = ">=9.1.1"
 markdownlint-cli2 = ">=0.22.1"
 requests = ">=2.34.2"
-pyrefly = ">=1.1.1"
-uv = ">=0.11.33,<0.13"
+pyrefly = ">=1.5"
+uv = ">=0.13"
 
 # These dependencies are needed inside the dev container
 gh = ">=2.95.0"
