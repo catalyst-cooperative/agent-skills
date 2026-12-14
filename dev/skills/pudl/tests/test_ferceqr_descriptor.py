@@ -230,3 +230,25 @@ def test_skill_docs_use_current_descriptor_url() -> None:
         encoding="utf-8"
     )
     assert f"{EQR_BASE_URL}/datapackage.json" in data_access
+
+
+# ---------------------------------------------------------------------------
+# EQR documentation recipe: descriptor -> source page -> data dictionaries
+# ---------------------------------------------------------------------------
+
+
+def test_documented_jq_finds_the_source_page(descriptor_path: Path) -> None:
+    """`.sources[0].documentation + ".md"` yields the EQR source page's markdown URL."""
+    (page,) = jq_lines('.sources[0].documentation + ".md"', descriptor_path)
+    assert page.startswith("https://docs.catalyst.coop/pudl/")
+    assert page.endswith("/data_sources/ferceqr.html.md")
+
+
+def test_source_page_lists_data_dictionary_downloads(descriptor_path: Path) -> None:
+    """The page the recipe points at has dated data dictionary PDFs under _downloads/."""
+    import requests
+
+    (page,) = jq_lines('.sources[0].documentation + ".md"', descriptor_path)
+    text = requests.get(page, timeout=30).text
+    assert "Download additional documentation" in text
+    assert "Data Dictionary" in text and "_downloads/" in text
