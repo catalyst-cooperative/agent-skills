@@ -64,7 +64,7 @@ description = "Stop and remove the dev container"
 
 [tool.pixi.dependencies]
 python = ">=3.14"
-duckdb = ">=1.5.5,<2"
+duckdb = ">=2,<3"
 jq = ">=1.8.2,<2"
 prek = ">=0.4.11"
 mdformat = ">=1.0.0"
@@ -73,9 +73,8 @@ mdformat-front-matters = ">=2.0.0"
 mdformat-gfm = ">=1.0.0"
 pandas = ">=3.0.3"
 pyarrow = ">=24.0.0"
-polars = ">=1.43.0"
+polars = ">=2.2"
 awscli = ">=2.35.11"
-s3fs = ">=2026.6.0"
 fsspec = ">=2026.6.0"
 ruff = ">=0.16"
 nodejs = ">=26.3.1"
@@ -101,7 +100,7 @@ gh = ">=2.95.0"
 curl = ">=8.21.0"
 ca-certificates = ">=2026.6.17"
 ripgrep = ">=15.1.0"
-duckdb-cli = ">=1.5.5,<2"
+duckdb-cli = ">=2,<3"
 
 [tool.mdformat]
 # Use "no" wrapping so paragraphs stay as single long lines, soft-wrapped in the editor.
@@ -124,6 +123,8 @@ recieved = "recieved"
 Recieved = "Recieved"
 transporation = "transporation"
 Transporation = "Transporation"
+# eCFR XML heading element (HED1) used in 18 CFR Part 101
+HED = "HED"
 
 [tool.ruff]
 # Configurations that apply to both the `format` and `lint` subcommands.

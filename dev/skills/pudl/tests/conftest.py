@@ -14,9 +14,16 @@ SKILL_ASSETS = (
 )
 DEV_ASSETS = Path(__file__).parent.parent / "assets"
 
-FERC_ELECTRICITY_ACCOUNTS = SKILL_ASSETS / "ferc_electricity_accounts.json"
+SKILL_SCRIPTS = SKILL_ASSETS.parent / "scripts"
+
+FERC1_ACCOUNTS = SKILL_ASSETS / "ferc1_accounts.json"
+FERC2_ACCOUNTS = SKILL_ASSETS / "ferc2_accounts.json"
+FERC6_ACCOUNTS = SKILL_ASSETS / "ferc6_accounts.json"
+FERC60_ACCOUNTS = SKILL_ASSETS / "ferc60_accounts.json"
 FERC1_SCHEDULES = SKILL_ASSETS / "ferc1_schedules.json"
 FERC2_SCHEDULES = SKILL_ASSETS / "ferc2_schedules.json"
+FERC6_SCHEDULES = SKILL_ASSETS / "ferc6_schedules.json"
+FERC60_SCHEDULES = SKILL_ASSETS / "ferc60_schedules.json"
 
 # Small offline stand-in for pudl_parquet_datapackage.json (see build_metadata_fixture.py
 # for how it was derived from a live descriptor).

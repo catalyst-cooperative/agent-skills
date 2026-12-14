@@ -70,17 +70,17 @@ def test_jq_discovers_paths_then_duckdb_reads_data(version: str, backend: str) -
     readings_path = str(pkg_dir / by_name["daily-readings"])
 
     if backend == "csv":
-        stations_count = duckdb.sql(
+        stations_count = duckdb.sql(  # pyrefly: ignore [missing-attribute]
             f"SELECT count(*) FROM read_csv('{stations_path}')"
         ).fetchall()[0][0]
-        readings_count = duckdb.sql(
+        readings_count = duckdb.sql(  # pyrefly: ignore [missing-attribute]
             f"SELECT count(*) FROM read_csv('{readings_path}')"
         ).fetchall()[0][0]
     else:
-        stations_count = duckdb.sql(
+        stations_count = duckdb.sql(  # pyrefly: ignore [missing-attribute]
             f"SELECT count(*) FROM read_parquet('{stations_path}')"
         ).fetchall()[0][0]
-        readings_count = duckdb.sql(
+        readings_count = duckdb.sql(  # pyrefly: ignore [missing-attribute]
             f"SELECT count(*) FROM read_parquet('{readings_path}')"
         ).fetchall()[0][0]
 

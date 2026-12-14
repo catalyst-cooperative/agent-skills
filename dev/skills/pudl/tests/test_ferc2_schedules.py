@@ -76,6 +76,7 @@ def test_shape_of_the_data() -> None:
         "xbrl_tables",
         "dbf_tables",
         "ferc_accounts",
+        "other_form_accounts",
     }
     for schedule in schedules:
         assert set(schedule.keys()) == expected_fields, (
