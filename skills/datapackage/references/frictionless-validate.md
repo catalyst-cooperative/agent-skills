@@ -12,14 +12,17 @@ claims.
 command -v frictionless
 ```
 
-If not found, install with uv:
+If not found, run it without installing it into the user's environment:
 
-- `uv tool install frictionless` — installs the CLI into an isolated tool environment
-- `uvx frictionless validate ...` — run once without installing (slower on first run)
+- `uvx frictionless validate ...` — cached outside the user's environments (slower on
+    first run)
 
 Parquet support requires fastparquet as an extra dependency:
 
-- `uv tool install frictionless --with fastparquet`
+- `uvx --with fastparquet frictionless validate ...`
+
+Run `uv tool install frictionless --with fastparquet` only if the user asks to keep the
+tool.
 
 Without `fastparquet`, Parquet resources report an installation error and the run exits
 non-zero. Note that fastparquet has a known limitation with `date32` columns (see
