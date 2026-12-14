@@ -63,6 +63,7 @@ Count the entries and list any without a `documentation` page with the jq recipe
 The `pudl` entry refers to PUDL-derived data itself (entity resolution and other PUDL-authored tables), not an external source it ingests.
 It is otherwise an ordinary, queryable entry.
 The FERC EQR is not listed in the main descriptor's `sources`; its own descriptor (`ferceqr_datapackage.json`) carries it in `sources[0]`, including a `documentation` link.
+That page lists the EQR data dictionary editions and filing requirements; see [Data Access: EQR documentation and regulations](./data-access.md#eqr-documentation-and-regulations), which also covers the eCFR provisions.
 
 The **`name`** field is the short code used in:
 
