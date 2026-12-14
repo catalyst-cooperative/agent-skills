@@ -1,8 +1,8 @@
 """Tests for the FERC EQR descriptor patterns documented in references/data-access.md.
 
 The full EQR descriptor (~120 KB) is not checked into the repo. It is downloaded
-through the skill's own fetch_descriptor.py into the gitignored skills/pudl/assets/cache/
-directory, and reused for up to a day, so repeated runs make no network call for it.
+through the skill's own fetch_descriptor.py into its per-user cache directory
+(fetch_descriptor.CACHE_DIR), and reused for up to a day, so repeated runs make no network call for it.
 
 Run:  pixi run pytest dev/skills/pudl/tests/test_ferceqr_descriptor.py -v
 """

@@ -11,24 +11,31 @@
 
 ## Choosing local vs. remote data
 
-**Always check for local data before defaulting to S3.** Remote queries are convenient
-but can be slow on poor connections or with heavy usage. Follow this decision tree
-every time you are about to generate data-loading code:
+**Prefer a complete, recent local copy over S3.** Local reads are much faster than remote
+ones. Follow this decision tree every time you are about to generate data-loading code:
 
 1. **Check environment variables** — run `echo $PUDL_OUTPUT` and `echo $PUDL_DATA`
     in the user's shell. If either is set and points to a directory that exists, it
-    likely contains a local copy of the PUDL Parquet files:
+    may contain a local copy of the PUDL Parquet files:
 
     - `$PUDL_DATA` — the standard download location for the distributed Parquet bundle
     - `$PUDL_OUTPUT` — the output directory of a local PUDL pipeline run; Parquet
-        files are under `$PUDL_OUTPUT/parquet/`
+        files are under `$PUDL_OUTPUT/parquet/`, and the raw per-form FERC Parquet
+        directories (e.g. `ferc1_dbf/`) sit alongside them
 
-    If a local directory is found, ask the user: *"I found a local PUDL data directory
-    at `<path>`. Would you like to read from there instead of S3?"*
+    Check that the directory is usable: the tables you need exist, and they look
+    recent (file modification times, or the local descriptor if one is present). If it
+    is complete and recent, **use it by default without asking**. If it is partial,
+    clearly old, or missing the tables you need, use S3 for those tables instead.
+
+    **Whenever you use local data, tell the user in your response** which directory you
+    read from and how recent it appears to be, and that they can ask you to use the
+    current S3 nightly build instead.
 
 1. **Ask if neither is set** — if neither variable is set (or neither points to a
     real directory), ask: *"Do you have a local copy of the PUDL data somewhere?
-    If so, reading locally will be faster than S3."*
+    If so, reading locally will be faster than S3."* In a non-interactive session,
+    don't wait for an answer: use S3 and mention that a local copy would be faster.
 
 1. **Suggest downloading if queries are slow** — if you find yourself making many
     long or slow remote queries, suggest that the user download the full Parquet bundle:
@@ -179,7 +186,8 @@ All paths are relative to the descriptor's own directory. Use `parts` to list th
 quarters and estimate how much data a query will read:
 
 ```bash
-PKG=assets/cache/ferceqr_datapackage.json
+CACHE=$(python scripts/fetch_descriptor.py --print-dir)
+PKG=$CACHE/ferceqr_datapackage.json
 
 # Most recent quarter and total size for each table
 jq -r '.resources[] | [.name, .parts[-1].path, .bytes] | @tsv' "$PKG"
@@ -214,14 +222,17 @@ tables (2006–present) are available for Form 714.
 
 ### PUDL integration status
 
-Always check whether a PUDL integrated table exists before falling back to raw
-per-form data. Integrated tables are cleaned, entity-resolved, and span all years with
-a uniform schema.
+Always give the user the most integrated version of a data product that answers their
+question. Integrated tables are cleaned, entity-resolved, subject to more quality
+controls, and span all years with a uniform schema, so check whether one exists before
+falling back to raw per-form data. If nothing integrated covers the question, use the
+raw data rather than stopping, and say that you did, so the user knows it is less
+processed.
 
 - **FERC Form 1**: Only some schedules have been integrated. See
     [FERC Form 1 Schedules](./ferc1-schedules.md) for the per-schedule breakdown.
-    For unintegrated Form 1 schedules, use the raw DBF- or XBRL-derived Parquet files
-    below. Only provide raw Form 1 data if a user **explicitly** requests it.
+    For unintegrated Form 1 schedules that are responsive to the question, use the raw
+    DBF- or XBRL-derived Parquet files below.
 - **FERC Forms 2, 6, and 60**: None of this data has been integrated into PUDL.
     It is only available through the raw per-form Parquet files.
 - **FERC Form 714**: Only the integrated PUDL tables span pre-2021 years.
@@ -293,6 +304,23 @@ Notes on raw per-form directories and descriptors:
 - These descriptors follow Data Package v1 conventions and are less complete than the main PUDL descriptor: XBRL ones use `primary_key` rather than `primaryKey`, DBF ones declare no keys, some titles are placeholders, and there is no `provenance_metadata`.
     Do not assume the PUDL descriptor's richer structure here.
 
+#### Finding out what raw columns and rows mean
+
+The raw descriptors carry little human-readable documentation, and what exists differs by era:
+
+- **DBF descriptors**: table descriptions repeat the table name (`f1_xmssn_adds`) and no field has a description.
+    Column names are the original FoxPro abbreviations.
+    A column named `<name>_f` is a footnote flag for `<name>`.
+- **XBRL descriptors**: field descriptions are taken from the FERC XBRL taxonomy and are usually informative (definitions, units, allowed values).
+    Table descriptions are taxonomy element names (e.g. `ferc:ScheduleTransmissionLinesAddedAbstract`), not prose.
+- **Literal tables inside the DBF Parquet directories** hold the row and column labels FERC printed on the original forms, one set per report year, so labels can change from year to year:
+    - Form 1: `f1_row_lit_tbl` (row labels per table and year), `f1_sched_lit_tbl` (schedule titles with page numbers; 1994–2001 only), and `f1_col_lit_tbl` (empty).
+    - Forms 2, 6, and 60: `f<N>_s0_row_literals` and `f<N>_s0_col_literals` (the column-literal tables have content for some years).
+    - Many rows are labelled only "Line N", so the label alone often doesn't say what a row is.
+- When the descriptor and literal tables don't answer a question, use the form's blank forms and filer instructions (see [Data Sources](./data-sources.md#blank-forms-and-filer-instructions)), and the XBRL field descriptions for the same schedule in later years.
+
+State this limitation to the user when you rely on raw tables: column meanings may be inferred, not documented.
+
 ---
 
 ## Loading PUDL Parquet tables
@@ -329,6 +357,9 @@ uvx --from polars-cli polars --help
 # Python scripts with DuckDB and/or Polars; --no-project leaves the user's project and lockfile alone
 uv run --no-project --with "duckdb>=2" --with "polars>=2.2" python script.py
 ```
+
+Leave the DuckDB CLI's agent mode on (it turns on by itself when `AI_AGENT` is set and stdout isn't a terminal): its output is compact and carries the same information in fewer tokens.
+Use `-markdown` or `-no-agent` only for output meant for a person to read.
 
 `uvx` and `uv run --with` cache the tools outside the user's environments.
 Say what is being downloaded the first time.

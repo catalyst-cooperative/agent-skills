@@ -3,8 +3,7 @@
 These check the structure every file promises (see skills/pudl/SKILL.md), that each
 schedule carries a real description, and that the compiler's account extraction
 behaves as documented.
-Where the locally cached descriptors under skills/pudl/assets/cache/ exist (they are
-git-ignored), table names are also verified against them.
+Where locally cached descriptors exist (see fetch_descriptor.CACHE_DIR), table names are also verified against them.
 
 Run:  pixi run pytest dev/skills/pudl/tests/test_ferc_schedules_integrity.py -v
 """
@@ -12,12 +11,17 @@ Run:  pixi run pytest dev/skills/pudl/tests/test_ferc_schedules_integrity.py -v
 import importlib.util
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from .conftest import SKILL_ASSETS
+
+sys.path.insert(0, str(SKILL_ASSETS.parent / "scripts"))
+
+import fetch_descriptor
 
 FORMS = ["1", "2", "6", "60", "714"]
 KEYS = {
@@ -31,7 +35,7 @@ KEYS = {
     "other_form_accounts",
 }
 ACCOUNT_RE = re.compile(r"^\d{2,3}(\.\d+)?$")
-CACHE = SKILL_ASSETS / "cache"
+CACHE = fetch_descriptor.CACHE_DIR
 
 _SCRIPT = Path(__file__).parent.parent / "scripts" / "compile_ferc_schedules.py"
 _spec = importlib.util.spec_from_file_location("compile_ferc_schedules", _SCRIPT)
