@@ -39,6 +39,9 @@ These are small CLI tools not a large application framework.
 ## Distribution Boundary
 
 Everything under `skills/<skill_name>/` is shipped with installed skills, including `SKILL.md`, `references/`, `assets/`, and (when present) `scripts/`.
+Installs copy only `skills/` (the `source` of each plugin in `.claude-plugin/marketplace.json`), and `.gitattributes` marks every other top-level path `export-ignore` so GitHub's ZIP download excludes development files.
+Keep each skill directory to `SKILL.md`, `assets/`, `references/`, and `scripts/`, and when you add a top-level path, either list it as distributed in `dev/tests/test_distribution.py` or mark it `export-ignore`.
+Pushing a `v20*` tag on `main` runs `.github/workflows/release.yml`, which builds per-skill ZIPs for chat-app upload with `dev/scripts/build-skill-zips.sh`.
 Do not mention repository-internal dev paths, test suites, or example-generation scripts in distributed skill content (for example, anything under `dev/skills/`).
 If guidance needs those artifacts at runtime, move the required artifacts into the distributed skill first.
 
@@ -195,7 +198,8 @@ Useful repo tasks:
 - `pixi run install-skills` - install the external skills pinned in `skills-lock.json`
 - `pixi run test-datapackage` - run the datapackage reference-example test suite
 - `pixi run test-pudl` - run the pudl reference-example test suite
-- `pixi run test` - run every skill's test suite in one command
+- `pixi run test-distribution` - check that only the intended files are distributed to users
+- `pixi run test` - run every test suite in one command
 
 This repository targets modern Python only; do not add `from __future__ import annotations`.
 
