@@ -18,7 +18,7 @@ compatibility: |
 metadata:
   - author: Catalyst Cooperative
   - email: hello@catalyst.coop
-  - last-updated: 2026-12-13
+  - last-updated: 2026-12-15
 ---
 
 # PUDL Data Explorer Guide
@@ -89,14 +89,29 @@ the question at hand, not only when the user asks for it by name.
     to find relevant tables, read descriptions, and surface warnings.
 
     For "does PUDL have data on X" questions, don't stop at a match you already
-    recognized by reputation — run a broader keyword sweep across relevant
-    description/code fields first (for FERC accounts, see
-    [Cross-referencing FERC schedules and accounts](#cross-referencing-ferc-schedules-and-accounts);
-    the same habit applies to other sources' `core_*__codes_*` tables). Flag it if
-    an answer came from recalled knowledge rather than the sweep.
+    recognized by reputation, and don't conclude "not in PUDL" from a single layer.
+    Sweep each of these for the topic's keywords, trying several synonyms:
 
-1. **Consult primary-source forms and instructions when metadata alone doesn't fully
-    explain something** — don't wait for the user to ask for these by name. See
+    - table and field descriptions in the descriptor;
+    - the descriptor's `sources` titles and keywords (see
+        [Data Sources](./references/data-sources.md));
+    - the FERC accounts and schedules files, for any financial or operating topic. Their
+        `description` fields name line items that appear in no table or column name,
+        because a line item is usually a *row* in a table (an account on an income
+        statement), not a column. See
+        [Cross-referencing FERC schedules and accounts](#cross-referencing-ferc-schedules-and-accounts),
+        including how to go from an account to its tables;
+    - the same habit for other sources' `core_*__codes_*` tables.
+
+    Flag it if an answer came from recalled knowledge rather than the sweep.
+
+1. **Consult primary-source forms, instructions, and regulations when metadata alone
+    doesn't fully explain something** — don't wait for the user to ask for these by name.
+    Do it whenever your answer depends on what a column, code, row, FERC schedule, or FERC
+    account actually covers and the descriptor doesn't say. An account's title is not its
+    definition: before relying on an account in an answer, print its regulatory text with
+    `python scripts/fetch_ferc_account.py 1 426.4` (form number, then account).
+    For blank forms and filer instructions, see
     [Data Sources: Blank forms and filer instructions](./references/data-sources.md#blank-forms-and-filer-instructions).
 
 1. **Check table tier** — see [Data Quality and Context](./references/data-quality-and-context.md).
@@ -134,8 +149,9 @@ the question at hand, not only when the user asks for it by name.
     filer instructions; read when a user asks about a specific source dataset
     (EIA-860, FERC Form 714, EPA CEMS, etc.) or needs documentation links, when
     resolving a raw-archive S3 path and you need the short code and have to
-    distinguish between a concept-DOI and a concrete-DOI, or whenever interpreting what
-    a column, code, or schedule actually means.
+    distinguish between a concept-DOI and a concrete-DOI, when sweeping for whether
+    PUDL covers a topic, or whenever interpreting what a column, code, or schedule
+    actually means.
 - [Data Access](./references/data-access.md) — S3 paths, loading patterns
     (DuckDB, polars, the Polars CLI, pure SQL), raw per-form FERC Parquet locations, and EQR access;
     read whenever generating data-loading code or explaining how to access any PUDL output
@@ -143,9 +159,9 @@ the question at hand, not only when the user asks for it by name.
     additions to the standard datapackage schema: RST/docstring-formatted descriptions,
     per-resource provenance fields, the package-level unit registry, and how to join
     tables across FERC/EIA ID systems via `utility_id_pudl`/`plant_id_pudl`; read
-    before querying `description` or other non-standard fields on a PUDL descriptor,
-    and before joining any two PUDL tables (for generic descriptor-querying mechanics,
-    use the `datapackage` skill instead)
+    before you query or quote a `description`, `unit`, or provenance field on a PUDL
+    descriptor, and before joining any two PUDL tables (for generic descriptor-querying
+    mechanics, use the `datapackage` skill instead)
 - [Data Quality and Context](./references/data-quality-and-context.md) — table tier
     naming conventions (`out_*` vs `core_*` vs raw), warning types, and what each tier
     means for analysis reliability; read when a user asks about data quality, when choosing
@@ -335,6 +351,29 @@ SCHED="232"
 jq --arg s "$SCHED" '.[] | select(.schedule == $s) | .ferc_accounts[]' \
     assets/ferc1_schedules.json |
 xargs -I{} jq --arg a {} '.[] | select(.account == $a)' assets/ferc1_accounts.json
+```
+
+**From an account to its tables (reverse lookup, jq):** given an account number and the
+form whose chart it belongs to, list every schedule that cites it, with that schedule's
+PUDL, XBRL, and DBF tables. The query also matches the account's parent and
+sub-accounts, because a schedule that cites `426` covers `426.4`, and it checks the other
+forms' schedules through `other_form_accounts`. An empty `pudl_tables` means the data
+exists only in the raw XBRL/DBF tables. A schedule cites many accounts, so the tables
+hold the account's data among other lines; look at the table's rows or columns for the
+account's line item.
+
+```bash
+FORM=1 ACCT=426.4   # the form whose chart defines the account, and the account
+jq -c --arg form "$FORM" --arg a "$ACCT" --slurpfile acc assets/ferc${FORM}_accounts.json '
+  ($acc[0] | map(select(.account == $a)) | .[0].parent) as $parent
+  | ($acc[0] | map(select(.parent == $a) | .account)) as $subs
+  | ([$a, $parent] | map(select(. != null)) + $subs) as $wanted
+  | (input_filename | capture("ferc(?<n>[0-9]+)_schedules").n) as $n
+  | .[]
+  | select(any((if $n == $form then .ferc_accounts else (.other_form_accounts[$form] // []) end)[];
+               . as $x | $wanted | index($x)))
+  | {form: $n, schedule, title, pudl_tables, xbrl_tables, dbf_tables}
+' assets/ferc*_schedules.json
 ```
 
 **Joining schedules to accounts (jq):** load the same form's accounts file with
