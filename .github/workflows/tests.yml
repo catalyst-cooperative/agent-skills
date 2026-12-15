@@ -31,6 +31,18 @@ jobs:
       - name: Run pudl tests
         run: pixi run test-pudl
 
+  test-distribution:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          frozen: true
+
+      - name: Check distributed files
+        run: pixi run test-distribution
+
   check-datapackage-catalog-urls:
     runs-on: ubuntu-latest
     steps:
