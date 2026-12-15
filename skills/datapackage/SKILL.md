@@ -15,9 +15,9 @@ compatibility: |
   Optional tools, run without installing into your environment (for example `uvx` or `uv run --with`): DuckDB >= 2 CLI, frictionless >= 5.19 (with fastparquet for Parquet support), polars >= 2.2, pandas. Any tool that reads the data files works.
   Optional skills: query, attach-db, install-duckdb (from duckdb/duckdb-skills)
 metadata:
-  - author: Catalyst Cooperative
-  - email: hello@catalyst.coop
-  - last-updated: 2026-12-13
+  author: Catalyst Cooperative
+  email: hello@catalyst.coop
+  last-updated: "2026-12-15"
 ---
 
 # Frictionless Data Package Guide
