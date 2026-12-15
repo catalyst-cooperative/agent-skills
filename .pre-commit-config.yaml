@@ -92,7 +92,7 @@ repos:
           bash -c '
           today=$(date +%Y-%m-%d)
           for f in "$@"; do
-            sed -i.bak -E "s/^([[:space:]]*-[[:space:]]*last-updated:).*/\1 ${today}/" "$f"
+            sed -i.bak -E "s/^([[:space:]]+last-updated:).*/\1 \"${today}\"/" "$f"
             rm -f "$f.bak"
           done
           ' --

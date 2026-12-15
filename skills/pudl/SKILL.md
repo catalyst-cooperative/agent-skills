@@ -16,9 +16,9 @@ compatibility: |
   Required skills: datapackage
   Optional tools, run without installing into your environment (for example `uvx` or `uv run --with`): DuckDB >= 2, Polars >= 2.2 or polars-cli (SQL over Parquet), markitdown[pdf,docx] (to convert downloaded PDF/Word blank forms and instructions to text). Any tool that reads Parquet works.
 metadata:
-  - author: Catalyst Cooperative
-  - email: hello@catalyst.coop
-  - last-updated: 2026-12-22
+  author: Catalyst Cooperative
+  email: hello@catalyst.coop
+  last-updated: "2026-12-22"
 ---
 
 # PUDL Data Explorer Guide
