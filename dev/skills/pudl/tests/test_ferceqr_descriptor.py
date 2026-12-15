@@ -16,7 +16,7 @@ from typing import Any
 import polars as pl
 import pytest
 
-from .conftest import SKILL_ASSETS
+from .conftest import SKILL_ASSETS, fetch_docs, skip_if_docs_blocked
 
 sys.path.insert(0, str(SKILL_ASSETS.parent / "scripts"))
 
@@ -246,14 +246,8 @@ def test_documented_jq_finds_the_source_page(descriptor_path: Path) -> None:
 
 def test_source_page_lists_data_dictionary_downloads(descriptor_path: Path) -> None:
     """The page the recipe points at has dated data dictionary PDFs under _downloads/."""
-    import requests
-
     (page,) = jq_lines('.sources[0].documentation + ".md"', descriptor_path)
-    response = requests.get(
-        page, headers={"User-Agent": "pudl-skill-link-check"}, timeout=30
-    )
-    if "Just a moment..." in response.text[:2000]:
-        pytest.skip("docs.catalyst.coop served a Cloudflare bot challenge to this host")
-    text = response.text
+    with skip_if_docs_blocked():
+        text = fetch_docs(page).text
     assert "Download additional documentation" in text
     assert "Data Dictionary" in text and "_downloads/" in text
