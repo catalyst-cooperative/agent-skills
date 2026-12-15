@@ -85,7 +85,26 @@ double-count.
 
 Some `out_*` tables contain derived or imputed values. The description will say
 "derived from" or reference a methodology doc. Point users to
-<https://docs.catalyst.coop/methodology> for details.
+<https://docs.catalyst.coop/pudl/en/nightly/methodology/index.html> for details.
+
+#### FERC Form 1 `utility_type`: `total` rows duplicate the per-service rows
+
+Many FERC Form 1 tables, in both the `core_ferc1__*` and `out_ferc1__*` layers, carry a `utility_type` column (the service the row describes: `electric`, `gas`, `other`, `common`, and similar).
+Whether a table also contains `total` rows differs by table, and the descriptor does not say which, so look at the values before aggregating:
+
+```sql
+SELECT utility_type, count(*) AS n FROM '<table>.parquet' GROUP BY ALL ORDER BY n DESC;
+```
+
+- **Only `total`**: the schedule reports one combined figure per utility (for example the sched110 balance sheets, sched118 retained earnings, and the detailed balance sheet liabilities).
+- **Only `electric`**: the schedule is electric-only (for example sched204 plant in service, sched300 revenues, sched320 operating expenses).
+- **`total` alongside the per-service types**: every figure appears twice, once as the combined `total` row and once split by service (for example sched114 income statements, sched200 utility plant summary, and the sched219 depreciation changes).
+    Summing across `utility_type` double-counts.
+    Filter to `utility_type = 'total'` for a whole-utility figure, or to one service type for that service, and never sum both.
+- **Per-service types with no `total`, and some NULLs** (for example the detailed income statements, detailed balance sheet assets, and the rate base tables): a whole-utility figure is the sum over the service types, and NULL rows need a look before you drop them.
+
+A `total` row for a utility that reports only electric service equals its `electric` row.
+Separately, many of these tables mix line items with subtotal rows (the usage warning "Some columns contain subtotals" refers to this), so also check the table's row-type or account columns before summing a column.
 
 ### How to surface warnings to users
 
@@ -101,7 +120,7 @@ practical implication in plain language. For example:
 
 ## Data sources overview
 
-PUDL integrates 31 public datasets from U.S. government agencies and research
+PUDL integrates dozens of public datasets from U.S. government agencies and research
 organizations (a couple are PUDL-derived rather than external sources — see
 [Data Sources](./data-sources.md) for details). For the full list of dataset short
 codes, full names, and per-source documentation links, see

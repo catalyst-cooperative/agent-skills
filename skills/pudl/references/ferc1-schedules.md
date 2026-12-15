@@ -8,7 +8,7 @@ number, e.g. "Schedule 301" or "Page 400a".
 
 Account numbers referenced in the Description column (e.g. "Account 182.3",
 "Accounts 221–224") correspond to entries in the
-[FERC Electricity Accounts](./ferc-electricity-accounts.md).
+[FERC Form 1 accounts](./ferc1-accounts.md).
 Consult that reference to understand what a given account contains and whether it is
 relevant to a user's query.
 
@@ -21,7 +21,9 @@ relevant to a user's query.
 
 Use [`ferc1_schedules.json`](../assets/ferc1_schedules.json) for all programmatic
 lookups. `pudl_tables`, `xbrl_tables`, `dbf_tables`, and `ferc_accounts` are typed
-arrays; `schedule` is the page key.
+arrays; `schedule` is the page key. `ferc_accounts` holds Form 1 accounts;
+`other_form_accounts` is an object keyed by form number for accounts the schedule cites
+from another form's chart (Form 1 cites gas accounts from Form 2 on schedules 110 and 114).
 
 ### jq examples
 
@@ -45,7 +47,7 @@ jq '.[] | select(.schedule == "204") | .pudl_tables[]' assets/ferc1_schedules.js
 The four examples above cover single-file lookups and are all jq does well. For resolving
 the account numbers a schedule references against their definitions (a join across two
 files), see
-[Cross-referencing FERC Form 1 and Form 2 schedules and accounts](../SKILL.md#cross-referencing-ferc-form-1-and-form-2-schedules-and-accounts)
+[Cross-referencing FERC schedules and accounts](../SKILL.md#cross-referencing-ferc-schedules-and-accounts)
 in `SKILL.md`.
 
 ---
@@ -53,7 +55,7 @@ in `SKILL.md`.
 ## Shape of the data
 
 `ferc1_schedules.json` is a flat array of records like this one (illustrative only —
-query the JSON for the full, current list of ~75 schedules):
+query the JSON for the full, current list of ~76 schedules):
 
 ```json
 {
@@ -63,7 +65,8 @@ query the JSON for the full, current list of ~75 schedules):
   "pudl_tables": ["out_ferc1__yearly_plant_in_service_sched204"],
   "xbrl_tables": ["electric_plant_in_service_204_duration", "electric_plant_in_service_204_instant"],
   "dbf_tables": ["f1_plant", "f1_plant_in_srvce"],
-  "ferc_accounts": ["101", "102", "103", "104", "105", "106"]
+  "ferc_accounts": ["101", "102", "103", "104", "105", "106"],
+  "other_form_accounts": {}
 }
 ```
 

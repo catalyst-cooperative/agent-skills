@@ -13,7 +13,7 @@ PUDL's `pudl_parquet_datapackage.json` descriptor carries a top-level `sources` 
 listing every dataset PUDL ingests, each with source-level provenance, licensing, and a
 docs link. Locate or fetch it the same way as any other PUDL metadata — see step 1 of
 the workflow in `SKILL.md`, or run `python scripts/fetch_descriptor.py` for an offline
-copy cached at `assets/cache/pudl_parquet_datapackage.json`. Querying this array
+copy cached as `pudl_parquet_datapackage.json` in the descriptor cache directory. Querying this array
 directly keeps this reference synced with PUDL's nightly build automatically, with no
 separate file to keep up to date.
 
@@ -59,11 +59,11 @@ the bare `name`/`title` the spec requires. Every record in the top-level array h
 }
 ```
 
-There are currently 31 entries. Two are worth knowing about so they don't confuse a
-keyword search or "list all sources" request: `pudl` refers to PUDL-derived data itself
-(entity resolution and other PUDL-authored tables), not an external source it ingests;
-`mshamines` (Mine Safety and Health Administration mines) doesn't yet have a
-`documentation` page. Both are otherwise ordinary, queryable entries.
+Count the entries and list any without a `documentation` page with the jq recipes below rather than assuming a number.
+The `pudl` entry refers to PUDL-derived data itself (entity resolution and other PUDL-authored tables), not an external source it ingests.
+It is otherwise an ordinary, queryable entry.
+The FERC EQR is not listed in the main descriptor's `sources`; its own descriptor (`ferceqr_datapackage.json`) carries it in `sources[0]`, including a `documentation` link.
+That page lists the EQR data dictionary editions and filing requirements; see [Data Access: EQR documentation and regulations](./data-access.md#eqr-documentation-and-regulations), which also covers the eCFR provisions.
 
 The **`name`** field is the short code used in:
 
@@ -78,7 +78,8 @@ The **`name`** field is the short code used in:
 ## jq examples
 
 ```bash
-PKG=assets/cache/pudl_parquet_datapackage.json
+CACHE=$(python scripts/fetch_descriptor.py --print-dir)
+PKG=$CACHE/pudl_parquet_datapackage.json
 
 # Find a source by keyword in the title or keyword list
 jq '[.sources[] | select(.title | test("balancing authority"; "i"))]' "$PKG"
@@ -89,6 +90,9 @@ jq '.sources[] | select(.title | test("CEMS"; "i")) | .name' "$PKG"
 
 # Get the docs URL for a known short code
 jq -r '.sources[] | select(.name == "ferc1") | .documentation' "$PKG"
+
+# Count the sources
+jq '.sources | length' "$PKG"
 
 # List all sources with no docs page yet
 jq '[.sources[] | select(.documentation == null) | .name]' "$PKG"
@@ -108,21 +112,17 @@ Each source with a `documentation` link has a page describing:
 - Known data quality issues and gaps
 - How PUDL processes and integrates it
 
-**Always append `.md` to the `documentation` URL before fetching it yourself.** PUDL
-publishes an LLM-optimized markdown mirror of every docs page (the `llms.txt`
-convention), and agents don't discover it automatically unless told — the raw field
-always points at the `.html` page. This `.html.md` URL is for *your* reading only —
+**Always append `.md` to the `documentation` URL before fetching it yourself** (giving a URL ending in `.html.md`).
+PUDL publishes an LLM-optimized markdown mirror of every docs page (the `llms.txt` convention), and agents don't discover it automatically unless told — the raw field always points at the `.html` page.
+Each release's mirror index is at `/pudl/en/{nightly,stable,latest}/llms.txt`; it lists every page but is mostly API reference, so prefer the `documentation` field to find a source's page.
+Two pages are very large (`data_dictionaries/pudl_db.html.md`, several MB, and `codes_and_labels`, ~160 KB): fetch them to a file and search them rather than reading them whole. This `.html.md` URL is for *your* reading only —
 if you share the link with the user, give them the plain `.html` URL from the field.
 See [PUDL Datapackage Extensions: Per-resource provenance](./metadata-and-querying.md#per-resource-provenance-sources)
 for exactly how that append works.
 
-**Exception: fetch the raw `.html` page (not `.md`) for the "Download additional
-documentation" links** — see
-[Blank forms and filer instructions](#blank-forms-and-filer-instructions) below for why.
-
 ```bash
 # Fetch a source's docs page (markdown version)
-jq -r '.sources[] | select(.name == "eia923") | .documentation + ".md"' "$PKG" | xargs curl -s
+curl -s "$(jq -r '.sources[] | select(.name == "eia923") | .documentation + ".md"' "$PKG")"
 ```
 
 Or use the `WebFetch` tool if available in your environment.
@@ -144,27 +144,24 @@ answer.
 
 ### Finding them
 
-Fetch the **raw `.html`** docs page for this section, not the `.md` mirror. The `.md`
-mirror does list the same files, but as relative links that don't resolve to a working
-URL; the `.html` page's links resolve to `https://docs.catalyst.coop/pudl/en/nightly/_downloads/<hash>/<filename>`,
-which does work. This is the one place on the docs site where the `.md`-first rule
-above should not be followed.
+Fetch the source's `.html.md` page and look at its "Download additional documentation" section.
+Its links are relative to the page URL (for example `../_downloads/<hash>/<filename>`), so resolve them against the page URL to get a working link:
 
 ```bash
-# Find the "Download additional documentation" section for a source
-curl -s "$(jq -r '.sources[] | select(.name == "ferc1") | .documentation' "$PKG")" |
-    grep -A50 'id="download-additional-documentation"'
+PAGE="$(jq -r '.sources[] | select(.name == "ferc1") | .documentation + ".md"' "$PKG")"
+curl -s "$PAGE" | grep -n '_downloads/'
+# Resolve a relative link against the page URL
+python -c 'import sys, urllib.parse as u; print(u.urljoin(*sys.argv[1:]))' "$PAGE" "../_downloads/<hash>/<filename>"
 ```
 
 Not every source has this section — most FERC forms and some EIA forms do; many
-sources don't, and some (e.g. `ferc2` at the time of writing) don't have a
-`documentation` page at all yet. If a source has neither, say so rather than guessing
+sources don't, and some don't have a
+`documentation` page at all (the jq recipe above lists them). If a source has neither, say so rather than guessing
 at or constructing a URL; point the user to the source agency's own page instead (the
 `path` field on that source's `sources` record).
 
-Python's `urllib` returns `403 Forbidden` fetching from `docs.catalyst.coop` with its
-default `User-Agent` string — override it with any other value. `curl` and `requests`
-both work fine with their own defaults.
+Python's `urllib` returns `403 Forbidden` fetching from `docs.catalyst.coop` with its default `User-Agent` string; override it with any other value.
+`curl` and `requests` both work with their own defaults.
 
 ### Choosing an edition
 
@@ -179,16 +176,17 @@ one (PDF), that's an extra reason to prefer it, not just its recency.
 HTML editions are plain text — fetch and read them directly, same as any other web page.
 PDFs and Word documents (`.docx`, occasionally used for cover memos or errata) need
 converting to text first.
-Download the file, then convert it with [markitdown](https://github.com/microsoft/markitdown)
-(`uv pip install "markitdown[pdf,docx]"` if not already available — the base package
-alone doesn't include PDF or docx support; add other extras the same way for other
-formats you run into):
+Download the file, then convert it with [markitdown](https://github.com/microsoft/markitdown).
+Run it without installing anything into the user's environment; the `pdf` and `docx` extras are needed because the base package can't read those formats, and `--python 3.14` is the newest Python markitdown's dependencies support:
 
 ```bash
 curl -s -o ferc1_blank_2019-12-31.pdf \
     "https://docs.catalyst.coop/pudl/en/nightly/_downloads/fd9ba713087c5c0be586ac51ba237731/ferc1_blank_2019-12-31.pdf"
-markitdown ferc1_blank_2019-12-31.pdf > ferc1_blank_2019-12-31.md
+uvx --python 3.14 --from "markitdown[pdf,docx]==0.1.10" markitdown ferc1_blank_2019-12-31.pdf > ferc1_blank_2019-12-31.md
 ```
+
+If `markitdown` is already available, use it directly.
+Add other extras (for example `xlsx`) the same way for other formats you run into.
 
 These forms often run 50-100+ pages; skim the converted markdown or search it for the
 schedule, line item, or term you need rather than reading it front to back.

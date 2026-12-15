@@ -52,8 +52,8 @@ class _FakeResponse:
     def __init__(self, data: bytes) -> None:
         self._data = data
 
-    def read(self) -> bytes:
-        return self._data
+    def read(self, size: int = -1) -> bytes:
+        return self._data if size < 0 else self._data[:size]
 
     def __enter__(self) -> Self:
         return self
@@ -64,15 +64,16 @@ class _FakeResponse:
 
 def test_ferceqr_uses_its_own_base_url() -> None:
     """Static routing check, no network: FERC EQR is hosted under a separate S3 prefix."""
-    assert fetch_descriptor._DESCRIPTOR_URLS[
-        "ferceqr_parquet_datapackage.json"
-    ].startswith(fetch_descriptor._FERCEQR)
+    assert (
+        fetch_descriptor._DESCRIPTOR_URLS["ferceqr_datapackage.json"]
+        == f"{fetch_descriptor._FERCEQR}/datapackage.json"
+    )
 
 
 def test_other_descriptors_use_the_nightly_base_url() -> None:
     """Static routing check, no network: every non-EQR descriptor is under /nightly."""
     for name in fetch_descriptor.DESCRIPTORS:
-        if name == "ferceqr_parquet_datapackage.json":
+        if name == "ferceqr_datapackage.json":
             continue
         assert fetch_descriptor._DESCRIPTOR_URLS[name].startswith(
             fetch_descriptor._NIGHTLY
@@ -193,3 +194,68 @@ def test_stale_cache_is_refetched(
 
     assert was_cached is False
     assert len(calls) == 1
+
+
+def test_unknown_or_traversing_filenames_are_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only allowlisted descriptor names are accepted; nothing is written or fetched."""
+    monkeypatch.setattr(fetch_descriptor, "CACHE_DIR", tmp_path / "cache")
+
+    def _no_network(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("network call for a rejected filename")
+
+    monkeypatch.setattr(fetch_descriptor.urllib.request, "urlopen", _no_network)
+    for bad in ("../../evil.json", "/etc/passwd", "nope.json"):
+        with pytest.raises(ValueError, match="Unknown descriptor"):
+            fetch_descriptor.fetch_one(bad)
+    assert not (tmp_path / "cache").exists()
+
+
+def test_cli_rejects_unknown_filenames(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("sys.argv", ["fetch_descriptor.py", "../../evil.json"])
+    with pytest.raises(SystemExit) as exc:
+        fetch_descriptor.main()
+    assert exc.value.code == 2
+
+
+@pytest.mark.parametrize("payload", [b"<html>not json</html>", b"[1, 2, 3]"])
+def test_non_object_json_does_not_replace_the_cache(
+    payload: bytes, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A download that isn't a JSON object fails and leaves no cache file behind."""
+    monkeypatch.setattr(fetch_descriptor, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(fetch_descriptor, "MAX_ATTEMPTS", 1)
+    monkeypatch.setattr(
+        fetch_descriptor.urllib.request,
+        "urlopen",
+        lambda *_a, **_k: _FakeResponse(payload),
+    )
+    with pytest.raises(RuntimeError):
+        fetch_descriptor.fetch_one(SMALLEST_DESCRIPTOR, force=True)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_default_cache_dir_is_per_user_and_outside_the_skill(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The cache location is per-user, honors overrides, and never sits in the skill."""
+    monkeypatch.delenv("PUDL_SKILL_CACHE", raising=False)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    assert (
+        fetch_descriptor.default_cache_dir() == tmp_path / "pudl-skill" / "descriptors"
+    )
+    monkeypatch.setenv("PUDL_SKILL_CACHE", str(tmp_path / "custom"))
+    assert fetch_descriptor.default_cache_dir() == tmp_path / "custom"
+    skill_dir = Path(fetch_descriptor.__file__).resolve().parent.parent
+    assert skill_dir not in fetch_descriptor.default_cache_dir().resolve().parents
+
+
+def test_print_dir_prints_the_cache_dir_and_fetches_nothing(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    monkeypatch.setattr(fetch_descriptor, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr("sys.argv", ["fetch_descriptor.py", "--print-dir"])
+    fetch_descriptor.main()
+    assert capsys.readouterr().out.strip() == str(tmp_path)
+    assert list(tmp_path.iterdir()) == []

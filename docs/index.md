@@ -14,6 +14,8 @@ For example:
 npx skills add catalyst-cooperative/agent-skills --skill <skill-name>
 ```
 
+See [Installing the Skills](installing-skills.md) for instructions for Claude, ChatGPT, Gemini, coding agents like Codex and OpenCode, and open-weight models.
+
 Many other agent skills can be found on [skills.sh](https://skills.sh/)
 
 ## Available skills
@@ -31,6 +33,7 @@ See [Using the Datapackage Skill](datapackage-skill.md) for installation instruc
 Guides your agent through [PUDL](https://github.com/catalyst-cooperative/pudl) metadata for interactive exploration.
 Can be used to query and load the referenced data into dataframes in a Jupyter or Marimo note.
 Covers discovering which tables exist, understanding column meanings and caveats, and loading data from S3 or a local PUDL download.
+It also knows the FERC forms' schedules and charts of accounts, the raw FERC data PUDL hasn't integrated yet, and the FERC EQR, and it says plainly when PUDL doesn't have the data you're asking about.
 For human-readable PUDL data documentation, see the [PUDL Data Documentation](https://docs.catalyst.coop/pudl/en/latest/data/index.html).
 
 Aimed at energy analysts and data users who want to work with PUDL open data products.

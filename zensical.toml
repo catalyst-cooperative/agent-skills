@@ -34,7 +34,7 @@ site_url = "https://docs.catalyst.coop/agent-skills"
 #
 # Read more: https://zensical.org/docs/setup/basics/#copyright
 copyright = """
-Copyright &copy; 2026 Catalyst COoperative
+Copyright &copy; 2026 Catalyst Cooperative
 """
 
 # Zensical supports both implicit navigation and explicitly defined navigation.
@@ -47,12 +47,14 @@ Copyright &copy; 2026 Catalyst COoperative
 nav = [
   { "Home" = "index.md" },
   { "Using the Skills" = [
+    { "Installing the Skills" = "installing-skills.md" },
     { "Datapackage Skill" = "datapackage-skill.md" },
     { "PUDL Skill" = "pudl-skill.md" },
   ] },
   { "Development" = [
     { "Agent Sandbox" = "agent-sandbox.md" },
     { "Datapackage Evals" = "datapackage-evals.md" },
+    { "PUDL Evals" = "pudl-evals.md" },
     { "Skill Evals" = "skill-evals.md" },
   ] },
 ]
