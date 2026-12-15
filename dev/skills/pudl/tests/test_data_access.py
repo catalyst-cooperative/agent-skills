@@ -176,6 +176,142 @@ def test_read_raw_ferc_xbrl_parquet_table_from_s3() -> None:
     assert not df.empty
 
 
+def _documented_xbrl_dedupe_sql() -> str:
+    """Return the documented "latest non-null value per context" SQL statement."""
+    match = re.search(
+        r"```sql\n(-- Context columns here.*?;)\n```",
+        DATA_ACCESS_DOC.read_text(encoding="utf-8"),
+        re.DOTALL,
+    )
+    assert match, "no documented XBRL revised-filings recipe found"
+    return match.group(1)
+
+
+def test_xbrl_dedupe_recipe_keeps_latest_non_null_value_per_context(
+    tmp_path: Path,
+) -> None:
+    """A later filing that blanks a value does not erase an earlier reported value."""
+    source = tmp_path / "xbrl_duration.parquet"
+    con = duckdb.connect()
+    con.execute(
+        f"""
+        COPY (
+            SELECT * FROM (VALUES
+                ('e1', 'f1', '2022-03-01 00:00:00', '2021-01-01', '2021-12-31', 'total', 1.0, 5.0),
+                ('e1', 'f2', '2022-06-01 00:00:00', '2021-01-01', '2021-12-31', 'total', 10.0, NULL),
+                ('e1', 'f3', '2023-03-01 00:00:00', '2021-01-01', '2021-12-31', 'total', NULL, NULL),
+                ('e2', 'f1', '2022-03-05 00:00:00', '2021-01-01', '2021-12-31', 'total', 3.0, 4.0),
+                ('e2', 'f1', '2022-03-05 00:00:00', '2021-01-01', '2021-12-31', 'other', 7.0, 8.0)
+            ) AS t(entity_id, filing_name, publication_time, start_date, end_date,
+                   miscellaneous_general_expenses_axis, industry_association_dues, other_value)
+        ) TO '{source}' (FORMAT parquet)
+        """
+    )
+    sql = re.sub(
+        r"read_parquet\('[^']*'\)",
+        f"read_parquet('{source}')",
+        _documented_xbrl_dedupe_sql(),
+    )
+    df = con.execute(sql).df()
+    got = {
+        (r.entity_id, r.miscellaneous_general_expenses_axis): (
+            r.industry_association_dues,
+            r.other_value,
+        )
+        for r in df.itertuples()
+    }
+    assert got == {
+        ("e1", "total"): (10.0, 5.0),
+        ("e2", "total"): (3.0, 4.0),
+        ("e2", "other"): (7.0, 8.0),
+    }
+
+
+def test_xbrl_dedupe_recipe_runs_on_the_published_table() -> None:
+    """On the real raw table the recipe leaves one row per context and keeps the dues."""
+    con = _anonymous_duckdb()
+    sql = _documented_xbrl_dedupe_sql()
+    con.execute(f"CREATE TEMP TABLE deduped AS {sql.rstrip(';')}")
+    total = con.execute(
+        "SELECT count(*) FROM read_parquet("
+        "'s3://pudl.catalyst.coop/nightly/ferc1_xbrl/"
+        "miscellaneous_general_expenses_335_duration.parquet')"
+    ).fetchone()
+    kept = con.execute("SELECT count(*) FROM deduped").fetchone()
+    assert total is not None and kept is not None
+    assert 0 < kept[0] < total[0]
+    dupes = con.execute(
+        "SELECT count(*) FROM (SELECT 1 FROM deduped GROUP BY entity_id, start_date, "
+        "end_date, miscellaneous_general_expenses_axis HAVING count(*) > 1)"
+    ).fetchone()
+    assert dupes == (0,)
+    # Most utilities report dues every year; keeping whole newest rows loses most of them.
+    reporters = con.execute(
+        "SELECT count(industry_association_dues) FROM deduped "
+        "WHERE miscellaneous_general_expenses_axis = 'total' AND end_date LIKE '2022%'"
+    ).fetchone()
+    assert reporters is not None and reporters[0] > 50
+
+
+def test_documented_multi_pattern_matching_idioms_work() -> None:
+    """Regex alternation matches several patterns; `ILIKE ANY` is not valid DuckDB."""
+    con = duckdb.connect()
+    assert con.execute(
+        "SELECT regexp_matches('Political action', 'lobby|campaign|political', 'i')"
+    ).fetchone() == (True,)
+    assert con.execute(
+        "SELECT 'Political action' ~* 'lobby|campaign|political'"
+    ).fetchone() == (True,)
+    with pytest.raises(duckdb.ParserException):
+        con.execute("SELECT 'a' ILIKE ANY ('a%')")
+
+
+METADATA_DOC = DATA_ACCESS_DOC.with_name("metadata-and-querying.md")
+
+
+def test_documented_xbrl_entity_id_crosswalk_resolves_ids_and_names() -> None:
+    """The documented crosswalk SQL maps raw XBRL entity_ids to PUDL IDs and names."""
+    match = re.search(
+        r"```sql\n(-- Raw XBRL: entity_id.*?;)\n```",
+        METADATA_DOC.read_text(encoding="utf-8"),
+        re.DOTALL,
+    )
+    assert match, "no documented entity_id crosswalk recipe found"
+    df = _anonymous_duckdb().execute(match.group(1)).df()
+    assert list(df.columns) == [
+        "entity_id",
+        "utility_id_ferc1",
+        "utility_id_pudl",
+        "utility_name_ferc1",
+        "utility_name_pudl",
+    ]
+    assert df["entity_id"].is_unique
+    assert df["utility_id_ferc1"].notna().mean() > 0.9
+    assert df["utility_name_ferc1"].notna().any()
+
+
+def test_documented_utility_type_patterns_hold_for_published_tables() -> None:
+    """`total` rows coexist with per-service rows in some Form 1 tables, not others."""
+    con = _anonymous_duckdb()
+
+    def kinds(table: str) -> set[str]:
+        url = f"s3://pudl.catalyst.coop/nightly/{table}.parquet"
+        rows = con.execute(
+            f"SELECT DISTINCT utility_type FROM read_parquet('{url}')"
+        ).fetchall()
+        return {r[0] for r in rows if r[0] is not None}
+
+    assert kinds("out_ferc1__yearly_balance_sheet_assets_sched110") == {"total"}
+    assert kinds("out_ferc1__yearly_operating_expenses_sched320") == {"electric"}
+    for table in (
+        "out_ferc1__yearly_income_statements_sched114",
+        "out_ferc1__yearly_utility_plant_summary_sched200",
+    ):
+        found = kinds(table)
+        assert "total" in found and "electric" in found
+    assert "total" not in kinds("out_ferc1__yearly_detailed_income_statements")
+
+
 POLARS_CLI = ["uvx", "--from", "polars-cli", "polars", "--read-only"]
 
 
