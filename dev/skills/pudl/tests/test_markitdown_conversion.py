@@ -23,10 +23,11 @@ Run:  pixi run pytest dev/skills/pudl/tests/test_markitdown_conversion.py -v
 import re
 import shlex
 import subprocess
-import urllib.request
 from pathlib import Path
 
 import pytest
+
+from .conftest import fetch_docs, skip_if_docs_blocked
 
 # Smallest instructions PDF found under any source's "Download additional
 # documentation" section (~120 KB) -- keeps the live download and PDF conversion fast.
@@ -101,11 +102,10 @@ def _convert(markitdown_venv: Path, path: Path) -> str:
 
 
 def _download(url: str, destination: Path) -> None:
-    # docs.catalyst.coop returns 403 for urllib's default User-Agent string; a
-    # non-empty one (as curl and browsers send by default) is accepted.
-    request = urllib.request.Request(url, headers={"User-Agent": "pudl-skill-tests"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        destination.write_bytes(response.read())
+    with skip_if_docs_blocked():
+        response = fetch_docs(url)
+    response.raise_for_status()
+    destination.write_bytes(response.content)
 
 
 def test_markitdown_converts_pdf(markitdown_venv: Path, tmp_path: Path) -> None:
