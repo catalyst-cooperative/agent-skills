@@ -249,6 +249,11 @@ def test_source_page_lists_data_dictionary_downloads(descriptor_path: Path) -> N
     import requests
 
     (page,) = jq_lines('.sources[0].documentation + ".md"', descriptor_path)
-    text = requests.get(page, timeout=30).text
+    response = requests.get(
+        page, headers={"User-Agent": "pudl-skill-link-check"}, timeout=30
+    )
+    if "Just a moment..." in response.text[:2000]:
+        pytest.skip("docs.catalyst.coop served a Cloudflare bot challenge to this host")
+    text = response.text
     assert "Download additional documentation" in text
     assert "Data Dictionary" in text and "_downloads/" in text
