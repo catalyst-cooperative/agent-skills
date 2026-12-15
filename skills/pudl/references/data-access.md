@@ -24,7 +24,11 @@ ones. Follow this decision tree every time you are about to generate data-loadin
         directories (e.g. `ferc1_dbf/`) sit alongside them
 
     Check that the directory is usable: the tables you need exist, and they look
-    recent (file modification times, or the local descriptor if one is present). If it
+    recent (file modification times, or the local descriptor if one is present). The
+    descriptor for the core tables is normally `$PUDL_OUTPUT/parquet/datapackage.json`
+    (same content as S3's `pudl_parquet_datapackage.json`, top-level `name` of `pudl`);
+    a FERC EQR run that writes to the same directory can replace it, so check
+    `jq -r .name` and use the cached S3 descriptor if it says `ferceqr`. If it
     is complete and recent, **use it by default without asking**. If it is partial,
     clearly old, or missing the tables you need, use S3 for those tables instead.
 
@@ -329,6 +333,33 @@ Notes on raw per-form directories and descriptors:
 - These descriptors follow Data Package v1 conventions and are less complete than the main PUDL descriptor: XBRL ones use `primary_key` rather than `primaryKey`, DBF ones declare no keys, some titles are placeholders, and there is no `provenance_metadata`.
     Do not assume the PUDL descriptor's richer structure here.
 
+#### Revised filings in raw XBRL tables
+
+A raw XBRL table holds every filing, so an entity that revised its report, or re-reported a prior year as a comparison in a later report, appears more than once for the same period, with the same values or different ones.
+Summing or counting such a table without deduplicating double-counts.
+Every raw XBRL table has `entity_id`, `filing_name`, and `publication_time` (an ISO-formatted timestamp that sorts as text), plus either `start_date` and `end_date` (duration tables, names ending `_duration`) or `date` (instant tables, names ending `_instant`).
+
+**Do not keep just the newest filing's rows.**
+A later filing often repeats a prior period with some facts left empty, so the newest row for a period can be null where an older one has the value.
+Keeping whole newest rows can silently drop most of a column's values.
+Instead take, for each column, the most recent *non-null* value within each context, which is also what PUDL does when it builds its integrated tables.
+The context is the table's `primary_key` in its descriptor, minus `filing_name` and `publication_time`.
+DuckDB's `arg_max(value, order_by)` ignores rows where `value` is NULL, and `COLUMNS(* EXCLUDE (...))` applies it to every other column:
+
+```sql
+-- Context columns here: the table's primary_key without filing_name and publication_time.
+-- (An instant table has `date` instead of `start_date, end_date`.)
+SELECT entity_id, start_date, end_date, miscellaneous_general_expenses_axis,
+    arg_max(COLUMNS(* EXCLUDE (entity_id, start_date, end_date, miscellaneous_general_expenses_axis, publication_time)), publication_time)
+FROM read_parquet('s3://pudl.catalyst.coop/nightly/ferc1_xbrl/miscellaneous_general_expenses_335_duration.parquet')
+GROUP BY entity_id, start_date, end_date, miscellaneous_general_expenses_axis;
+```
+
+In the result, `filing_name` is the latest filing that reported a non-null `filing_name`, not a statement that every value came from that filing.
+Prefer the integrated `core_ferc1__*` and `out_ferc1__*` tables when one answers the question, because they are already deduplicated; apply this recipe when you must use a raw XBRL table.
+This keeps a value that a later filing omitted or blanked out, which PUDL accepts because it is rare.
+Raw DBF tables hold one filing per respondent and year and need no such step.
+
 #### Finding out what raw columns and rows mean
 
 The raw descriptors carry little human-readable documentation, and what exists differs by era:
@@ -383,8 +414,24 @@ uvx --from polars-cli polars --help
 uv run --no-project --with "duckdb>=2" --with "polars>=2.2" python script.py
 ```
 
-Leave the DuckDB CLI's agent mode on (it turns on by itself when `AI_AGENT` is set and stdout isn't a terminal): its output is compact and carries the same information in fewer tokens.
+Leave the DuckDB CLI's agent mode on: its output is compact and carries the same information in fewer tokens (DuckDB measured about 59% fewer output tokens on a benchmark suite).
+It turns on by itself when an agent's environment variable is set (`AI_AGENT`, `CLAUDECODE`, `CODEX_CI`, `CURSOR_AGENT`, and others), stdout isn't a terminal, and no output-format flag is given.
+Passing `-csv`, `-json`, `-markdown`, or any other format flag turns it off, so leave format flags out of your own queries.
+`-agent` or `DUCKDB_AGENT_MODE=1` forces it on, and `-no-agent` or `DUCKDB_AGENT_MODE=0` forces it off.
 Use `-markdown` or `-no-agent` only for output meant for a person to read.
+
+In agent mode:
+
+- Results are compact markdown tables whose headers carry column types (`a:INTEGER`).
+    A result over 1000 rows or 10000 bytes shows only its first and last 20 rows, and the footer says so.
+    Read the footer before concluding anything from a large result, and aggregate or filter in SQL rather than raising `.maxrows` / `.maxbytes`.
+- Errors are JSON on stderr, with fields such as `exception_type`, `exception_message`, and `location`.
+- `DESCRIBE <query>` returns a query's result columns without running it, `SUMMARIZE <table-or-file>` profiles columns, and `SET max_execution_time=<ms>` bounds a slow query.
+- A statement expected to read about a million rows or more prints a cost estimate on stderr before it runs.
+- `.help agent` describes the mode in full, and `duckdb -manual <function>` documents a SQL function.
+
+DuckDB has no `ILIKE ANY (...)` (it is a syntax error).
+Match several patterns with a regular expression, e.g. `regexp_matches(col, 'lobby|campaign|political', 'i')` or `col ~* 'lobby|campaign|political'`.
 
 `uvx` and `uv run --with` cache the tools outside the user's environments.
 Say what is being downloaded the first time.
