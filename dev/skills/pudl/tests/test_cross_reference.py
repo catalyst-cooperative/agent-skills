@@ -6,6 +6,7 @@ Run:  pixi run pytest dev/skills/pudl/tests/test_cross_reference.py -v
 """
 
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,7 @@ from .conftest import (
     FERC2_ACCOUNTS,
     FERC2_SCHEDULES,
     KNOWN_ACCOUNT,
+    SKILL_ASSETS,
 )
 
 
@@ -141,3 +143,66 @@ def test_resolve_other_form_accounts_with_the_other_forms_chart() -> None:
     assert by_account["164.1"]
     # 117 is an implied parent: it resolves, with a null description.
     assert "117" in by_account and by_account["117"] is None
+
+
+SKILL_MD = SKILL_ASSETS.parent / "SKILL.md"
+
+
+def _documented_reverse_lookup(form: str, account: str) -> str:
+    """The SKILL.md reverse-lookup command, with FORM and ACCT set for this call."""
+    match = re.search(
+        r"```bash\n(FORM=1 ACCT=426\.4 .*?)\n```",
+        SKILL_MD.read_text(encoding="utf-8"),
+        re.DOTALL,
+    )
+    assert match, "no documented account reverse-lookup recipe found in SKILL.md"
+    return match.group(1).replace("FORM=1 ACCT=426.4", f"FORM={form} ACCT={account}", 1)
+
+
+def _reverse_lookup(form: str, account: str) -> list[dict[str, Any]]:
+    result = subprocess.run(
+        _documented_reverse_lookup(form, account),
+        shell=True,
+        capture_output=True,
+        text=True,
+        cwd=SKILL_ASSETS.parent,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return [json.loads(ln) for ln in result.stdout.splitlines() if ln]
+
+
+def test_reverse_lookup_finds_pudl_xbrl_and_dbf_tables_for_an_account() -> None:
+    """Account 426.4 resolves to the Form 1 income statement and its three table kinds."""
+    rows = _reverse_lookup("1", "426.4")
+    sched114 = [r for r in rows if r["form"] == "1" and r["schedule"] == "114"]
+    assert sched114
+    assert sched114[0]["pudl_tables"]
+    assert sched114[0]["xbrl_tables"]
+    assert sched114[0]["dbf_tables"]
+
+
+def test_reverse_lookup_reports_raw_only_schedules() -> None:
+    """930.2 reaches schedule 335, which has raw tables but no integrated table."""
+    rows = _reverse_lookup("1", "930.2")
+    sched335 = [r for r in rows if r["schedule"] == "335"]
+    assert sched335
+    assert sched335[0]["pudl_tables"] == []
+    assert sched335[0]["xbrl_tables"]
+
+
+def test_reverse_lookup_matches_a_parent_account_and_sub_accounts() -> None:
+    """A schedule citing 426 covers 426.4, and 426 finds schedules citing 426.x."""
+    assert {r["schedule"] for r in _reverse_lookup("1", "426.4")} == {
+        r["schedule"] for r in _reverse_lookup("1", "426")
+    }
+
+
+def test_reverse_lookup_includes_other_forms_citing_the_account() -> None:
+    """Form 1 schedule 110 cites Form 2 gas accounts; a Form 2 lookup finds it."""
+    rows = _reverse_lookup("2", "117.1")
+    assert {"1", "2"} <= {r["form"] for r in rows}
+
+
+def test_reverse_lookup_of_an_unknown_account_is_empty() -> None:
+    assert _reverse_lookup("1", "999.99") == []
