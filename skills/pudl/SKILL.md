@@ -18,7 +18,7 @@ compatibility: |
 metadata:
   author: Catalyst Cooperative
   email: hello@catalyst.coop
-  last-updated: "2026-12-15"
+  last-updated: '2026-12-15'
 ---
 
 # PUDL Data Explorer Guide
