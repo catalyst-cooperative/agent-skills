@@ -18,7 +18,7 @@ compatibility: |
 metadata:
   author: Catalyst Cooperative
   email: hello@catalyst.coop
-  last-updated: '2026-12-20'
+  last-updated: "2026-12-20"
 ---
 
 # PUDL Data Explorer Guide
@@ -128,8 +128,8 @@ the question at hand, not only when the user asks for it by name.
 1. **Check methodology before implementation details** — if the user is asking how
     PUDL cleans, imputes, allocates, reconciles, estimates, or models data, read
     [Methodology](./references/methodology.md) first and fetch the relevant public
-    methodology page (append `.md` to the URL for your own reading — but when pointing
-    the user to it, give them the plain `.html` link) before looking at source code,
+    methodology page (fetch the `.html.md` mirror of the page URL for your own reading — but when
+    pointing the user to it, give them the plain `.html` link) before looking at source code,
     docstrings, or implementation details. Summarize the public methodology page and
     point the user to it. Only dive into code-level implementation after the user has
     seen that write-up or if no methodology page exists for the topic.
