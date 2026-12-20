@@ -17,7 +17,7 @@ compatibility: |
 metadata:
   author: Catalyst Cooperative
   email: hello@catalyst.coop
-  last-updated: "2026-12-20"
+  last-updated: '2026-12-20'
 ---
 
 # Frictionless Data Package Guide
