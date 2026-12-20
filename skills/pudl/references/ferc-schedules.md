@@ -2,8 +2,9 @@
 
 # FERC Schedules and Their Tables
 
-Each FERC form is divided into numbered schedules, also called pages.
-The schedule number appears at the bottom of each blank form page, and users refer to schedules by it ("Schedule 301", "Page 400a").
+Each FERC form is divided into numbered schedules, and the CFR defines the schedule numbers.
+The blank form's page numbers are the schedule numbers: each page is labeled with the schedule whose contents it holds, rather than counting pages from the start of the form.
+Users refer to schedules either way ("Schedule 301", "Page 400a").
 `fercN_schedules.json` maps every schedule of a form to the PUDL, XBRL and DBF tables that hold its data and to the accounts it cites.
 
 **Do not read the JSON whole.**
@@ -23,7 +24,7 @@ See [Raw per-form Parquet directories](./ferc-raw-parquet.md#raw-per-form-parque
 ## Querying the schedule index
 
 Every file is a flat array of records with the same fields.
-`schedule` is the page key, and the table and account fields are typed arrays.
+`schedule` is the schedule number as printed on the form, and the table and account fields are typed arrays.
 Form 714 schedules are keyed `<part>_<schedule>` (for example `03_2`) to match its XBRL table names, and have no DBF tables.
 
 ```json

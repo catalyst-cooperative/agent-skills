@@ -141,7 +141,7 @@ The raw descriptors carry little human-readable documentation, and what exists d
 - **XBRL descriptors**: field descriptions are taken from the FERC XBRL taxonomy and are usually informative (definitions, units, allowed values).
     Table descriptions are taxonomy element names (e.g. `ferc:ScheduleTransmissionLinesAddedAbstract`), not prose.
 - **Literal tables inside the DBF Parquet directories** hold the row and column labels FERC printed on the original forms, one set per report year, so labels can change from year to year:
-    - Form 1: `f1_row_lit_tbl` (row labels per table and year), `f1_sched_lit_tbl` (schedule titles with page numbers; 1994–2001 only), and `f1_col_lit_tbl` (empty).
+    - Form 1: `f1_row_lit_tbl` (row labels per table and year), `f1_sched_lit_tbl` (schedule titles with their schedule numbers; 1994–2001 only), and `f1_col_lit_tbl` (empty).
     - Forms 2, 6, and 60: `f<N>_s0_row_literals` and `f<N>_s0_col_literals` (the column-literal tables have content for some years).
     - Many rows are labelled only "Line N", so the label alone often doesn't say what a row is.
 - When the descriptor and literal tables don't answer a question, use the form's blank forms and filer instructions (see [Blank forms and filer instructions](./blank-forms-and-instructions.md)), and the XBRL field descriptions for the same schedule in later years.
