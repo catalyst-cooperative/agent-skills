@@ -95,7 +95,7 @@ CREATE OR REPLACE SECRET pudl_public (
 );
 ```
 
-Every DuckDB SQL example below assumes this secret has been created.
+Every DuckDB SQL example in these references assumes this secret has been created.
 
 ## Getting the tools without changing the user's environment
 
@@ -105,7 +105,7 @@ Prefer approaches that don't modify an existing environment or project; if one d
 # DuckDB CLI: use the one on PATH if `duckdb --version` is 2.0 or newer, else run it ephemerally
 uvx --from "duckdb-cli>=2" duckdb
 
-# Polars CLI (SQL over Parquet; see below)
+# Polars CLI (SQL over Parquet; see [Loading Parquet](./loading-parquet.md))
 uvx --from polars-cli polars --help
 
 # Python scripts with DuckDB and/or Polars; --no-project leaves the user's project and lockfile alone

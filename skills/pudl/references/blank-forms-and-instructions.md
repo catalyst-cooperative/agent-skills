@@ -34,7 +34,7 @@ python -c 'import sys, urllib.parse as u; print(u.urljoin(*sys.argv[1:]))' "$PAG
 
 Not every source has this section — most FERC forms and some EIA forms do; many
 sources don't, and some don't have a
-`documentation` page at all (the jq recipe above lists them). If a source has neither, say so rather than guessing
+`documentation` page at all (the "no docs page yet" recipe in [Source metadata](./source-metadata.md) lists them). If a source has neither, say so rather than guessing
 at or constructing a URL; point the user to the source agency's own page instead (the
 `path` field on that source's `sources` record).
 

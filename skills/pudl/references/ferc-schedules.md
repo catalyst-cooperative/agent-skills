@@ -106,6 +106,6 @@ These `out_ferc1__*` tables combine several schedules and are often more useful 
 
 Titles and descriptions are compiled from each form's blank form (the XBRL list of schedules for Form 714).
 The blank form and filer instructions are also the best source for what a schedule or line item asks respondents to report.
-See [Data Sources: Blank forms and filer instructions](./blank-forms-and-instructions.md) for how to find the current and historical editions.
+See [Blank forms and filer instructions](./blank-forms-and-instructions.md) for how to find the current and historical editions.
 When a form's `sources` record has no `documentation` page, use the source agency's own page from its `path` field.
 The DBF table names for Form 1 are documented in the [FERC Form 1 DBF data dictionary](https://docs.catalyst.coop/pudl/en/nightly/data_dictionaries/ferc1_db.html).
