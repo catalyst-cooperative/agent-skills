@@ -97,12 +97,24 @@ Without the variable the `ferc_metadata` fixture downloads them from the nightly
 
 ## Running an eval headlessly
 
-`scripts/run_eval.py` runs one prompt from `evals/evals.json` through `claude -p` in a scratch project that has only the `datapackage` and `pudl` skills, and records which references the agent read, token totals, wall-clock time, and the final answer.
-Point `--skills-dir` at any `skills/` directory, for example a `git archive <rev> skills` checkout, to compare revisions, and repeat each run because single runs vary by tens of percent:
+`scripts/run_eval.py` runs one prompt from `evals/evals.json` through Claude Code (`--harness claude`) or the Pi coding agent (`--harness pi`) in a scratch project, and records which skills and reference files the agent read, the web pages it fetched, token totals (with reasoning tokens where the harness reports them), time, tool-call counts, errors, and the final answer.
+The two harnesses produce the same summary fields, so their runs can be compared directly.
+
+- `--skills-dir` installs the `datapackage` and `pudl` skills from that directory, which is the "with skills" arm. Leave it out for the "without skills" arm.
+    Point it at a `git archive <rev> skills` checkout to compare revisions.
+- `--model` and `--thinking` pick the model and its thinking level. For Pi the model is `provider/id`, as in `omlx/Qwen4-35B-A3B-oQ8e-mtp`, and the level is one of Pi's thinking levels. For Claude Code the level is passed as `--effort`.
+- `--local-metadata-dir` sets `PUDL_SKILL_LOCAL_DIR` in the "with skills" arm only, for metadata that PUDL has not published yet.
+- Pi runs use the `pi-web-access` package for web access, in retrieval-only mode so that it makes no model calls of its own. Claude Code gets `WebFetch` and `WebSearch`.
+    Install the package once with `pi install npm:pi-web-access`.
+- `scripts/compare_evals.py <results-dir>` prints a markdown table with one row per saved run.
+- Repeat each run, because single runs vary by tens of percent:
 
 ```bash
-PUDL_SKILL_LOCAL_DIR=$PUDL_OUTPUT pixi run python dev/skills/pudl/scripts/run_eval.py \
-    --skills-dir skills --label after --eval-id 6 --run 1 --out /tmp/evalbed/results
+pixi run python dev/skills/pudl/scripts/run_eval.py \
+    --harness pi --model inference.coop/deepseek-flash-green --thinking medium \
+    --skills-dir skills --local-metadata-dir $PUDL_OUTPUT \
+    --eval-id 3 --run 1 --out /tmp/evalbed/results
+pixi run python dev/skills/pudl/scripts/compare_evals.py /tmp/evalbed/results
 ```
 
 Run `python scripts/fetch_descriptor.py` once first so every run reads the same warm descriptor cache.

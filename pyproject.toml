@@ -171,6 +171,7 @@ python-platform = "linux"
 python-interpreter-path = ".pixi/envs/default/bin/python3"
 search-path = [
   "dev/skills/datapackage/scripts",
+  "dev/skills/pudl/scripts",
   "dev/tools",
   "skills/pudl/scripts",
 ]
