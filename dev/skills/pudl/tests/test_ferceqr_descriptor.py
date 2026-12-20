@@ -1,4 +1,4 @@
-"""Tests for the FERC EQR descriptor patterns documented in references/data-access.md.
+"""Tests for the FERC EQR descriptor patterns documented in references/ferc-eqr.md.
 
 The full EQR descriptor (~120 KB) is not checked into the repo. It is downloaded
 through the skill's own fetch_descriptor.py into its per-user cache directory
@@ -115,7 +115,7 @@ def test_table_descriptions_carry_most_recent_data_and_warnings(
 
 
 def test_documented_size_claims(descriptor: dict[str, Any]) -> None:
-    """The size warning in data-access.md: transactions ~114 GB, ~3.5 GB/quarter."""
+    """The size warning in ferc-eqr.md: transactions ~114 GB, ~3.5 GB/quarter."""
     transactions = resource(descriptor, TRANSACTIONS)
     assert 100e9 < transactions["bytes"] < 130e9
     recent = [p["bytes"] for p in transactions["parts"][-4:]]
@@ -141,7 +141,7 @@ def test_columns_used_in_documented_examples_exist(descriptor: dict[str, Any]) -
 
 
 # ---------------------------------------------------------------------------
-# jq snippets from data-access.md
+# jq snippets from ferc-eqr.md
 # ---------------------------------------------------------------------------
 
 
@@ -226,9 +226,7 @@ def test_skill_docs_use_current_descriptor_url() -> None:
     docs = [skill_dir / "SKILL.md", *(skill_dir / "references").glob("*.md")]
     for doc in docs:
         assert "ferceqr_parquet_datapackage" not in doc.read_text(encoding="utf-8"), doc
-    data_access = (skill_dir / "references" / "data-access.md").read_text(
-        encoding="utf-8"
-    )
+    data_access = (skill_dir / "references" / "ferc-eqr.md").read_text(encoding="utf-8")
     assert f"{EQR_BASE_URL}/datapackage.json" in data_access
 
 

@@ -88,11 +88,11 @@ jq '[.[] | select((.description // "") | test("regulatory"; "i"))] | .[] | {acco
     $CACHE/ferc1_accounts.json
 ```
 
-To join accounts with the schedules that cite them, see [Cross-referencing FERC schedules and accounts](../SKILL.md#cross-referencing-ferc-schedules-and-accounts) in `SKILL.md` and [Joining schedules to accounts](#joining-schedules-to-accounts) below.
+To join accounts with the schedules that cite them, see [Cross-referencing FERC schedules and accounts](./ferc-cross-referencing.md) and [Joining schedules to accounts](#joining-schedules-to-accounts) below.
 
 ## Joining schedules to accounts
 
-Each `fercN_schedules.json` record has two fields (see [Cross-referencing FERC schedules and accounts](../SKILL.md#cross-referencing-ferc-schedules-and-accounts)):
+Each `fercN_schedules.json` record has two fields (see [Cross-referencing FERC schedules and accounts](./ferc-cross-referencing.md)):
 
 - `ferc_accounts`: references that resolve in the form's own chart (listed accounts, implied parents, and for Form 60 the `500-598` and `800-894` ranges).
 - `other_form_accounts`: references that resolve in another form's chart, keyed by form number.

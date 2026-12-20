@@ -1,4 +1,4 @@
-"""Tests for SKILL.md's "Cross-referencing FERC schedules and accounts" section.
+"""Tests for references/ferc-cross-referencing.md.
 
 Covers the jq patterns for joining ferc1/ferc2_schedules.json against ferc1_accounts.json.
 
@@ -151,17 +151,19 @@ def test_resolve_other_form_accounts_with_the_other_forms_chart() -> None:
     assert "117" in by_account and by_account["117"] is None
 
 
-SKILL_MD = SKILL_ASSETS.parent / "SKILL.md"
+SKILL_MD = SKILL_ASSETS.parent / "references" / "ferc-cross-referencing.md"
 
 
 def _documented_reverse_lookup(form: str, account: str) -> str:
-    """The SKILL.md reverse-lookup command, with FORM and ACCT set for this call."""
+    """The reverse-lookup command, with FORM and ACCT set for this call."""
     match = re.search(
         r"```bash\n(FORM=1 ACCT=426\.4 .*?)\n```",
         SKILL_MD.read_text(encoding="utf-8"),
         re.DOTALL,
     )
-    assert match, "no documented account reverse-lookup recipe found in SKILL.md"
+    assert match, (
+        "no documented account reverse-lookup recipe found in ferc-cross-referencing.md"
+    )
     return match.group(1).replace("FORM=1 ACCT=426.4", f"FORM={form} ACCT={account}", 1)
 
 

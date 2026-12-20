@@ -26,15 +26,15 @@ Two kinds of fixture back the pudl test suite:
     offline stand-in for the live, nightly-refreshed
     `pudl_parquet_datapackage.json` descriptor (~4.4 MB, never checked into the
     repo since it would be stale within a day). It backs the tests for the
-    live-descriptor jq examples in `metadata-and-querying.md` and
-    `data-sources.md` — docstring/RST parsing, per-resource `sources`
+    live-descriptor jq examples in the descriptions, units, joining and source-metadata references and
+    — docstring/RST parsing, per-resource `sources`
     provenance, and the `unit_registry`.
 
 - **FERC EQR descriptor** — `test_ferceqr_descriptor.py` has no checked-in fixture.
     It downloads `ferceqr/datapackage.json` through `skills/pudl/scripts/fetch_descriptor.py`
     into the per-user cache directory (`fetch_descriptor.py --print-dir`; reused for 24 hours) and checks the
     descriptor's shape, the jq snippets, and the column names documented in
-    `data-access.md` against it, plus a few small live Parquet reads.
+    the data access references against it, plus a few small live Parquet reads.
     Run it with `pixi run pytest dev/skills/pudl/tests/test_ferceqr_descriptor.py`.
 
 ## Regenerating the descriptor sample
@@ -77,8 +77,8 @@ keep using the `uv`-venv pattern rather than fighting the pixi solver.
 - **Link check** — `test_skill_links.py` extracts every literal `docs.catalyst.coop` URL from `skills/pudl/` and asserts it returns 200.
     URLs with placeholders are skipped.
     It makes live requests, so a failure may mean the docs site moved a page or is temporarily down.
-- **Version floors** — `test_data_access.py` asserts DuckDB 2+ and Polars 2.2+, the minimums documented in `skills/pudl/references/data-access.md`, and runs the DuckDB `CREATE SECRET` statement read directly from that file.
-- **markitdown pin** — the venv fixture installs the version pinned in `references/data-sources.md` on Python 3.14, the newest version markitdown supports (its dependencies lack wheels for newer releases).
+- **Version floors** — `test_data_access.py` asserts DuckDB 2+ and Polars 2.2+, the minimums documented in `skills/pudl/references/data-locations-and-setup.md`, and runs the DuckDB `CREATE SECRET` statement read directly from that file.
+- **markitdown pin** — the venv fixture installs the version pinned in `references/blank-forms-and-instructions.md` on Python 3.14, the newest version markitdown supports (its dependencies lack wheels for newer releases).
 
 ## FERC schedule and account metadata
 
@@ -94,3 +94,16 @@ PUDL_SKILL_LOCAL_DIR=$PUDL_OUTPUT pixi run test-pudl
 
 `fetch_descriptor.py` copies the nine files from that directory into the cache instead of downloading them, and never writes to it.
 Without the variable the `ferc_metadata` fixture downloads them from the nightly build, and the FERC tests fail with a message naming the file until PUDL publishes them.
+
+## Running an eval headlessly
+
+`scripts/run_eval.py` runs one prompt from `evals/evals.json` through `claude -p` in a scratch project that has only the `datapackage` and `pudl` skills, and records which references the agent read, token totals, wall-clock time, and the final answer.
+Point `--skills-dir` at any `skills/` directory, for example a `git archive <rev> skills` checkout, to compare revisions, and repeat each run because single runs vary by tens of percent:
+
+```bash
+PUDL_SKILL_LOCAL_DIR=$PUDL_OUTPUT pixi run python dev/skills/pudl/scripts/run_eval.py \
+    --skills-dir skills --label after --eval-id 6 --run 1 --out /tmp/evalbed/results
+```
+
+Run `python scripts/fetch_descriptor.py` once first so every run reads the same warm descriptor cache.
+`test_reference_structure.py` keeps each reference short, linked from the `SKILL.md` routing table, and opened by a "Use this when" section.

@@ -30,6 +30,12 @@
       "prompt": "I'm analyzing hourly electricity generation by fuel type. Can you help me get started with the right PUDL data?",
       "expected_output": "Agent identifies the right table(s) for hourly generation (e.g. EPA CEMS or EIA hourly tables), notes that hourly tables are Parquet-only, shows DuckDB or polars code for efficient access (since hourly data is large), and surfaces any warnings.",
       "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "I want to compare fuel costs reported to FERC Form 1 with fuel receipts reported to EIA-923 for the same power plants, totaled by year. Which PUDL tables should I use, how do I join them safely, what do I need to check before summing fuel quantities, and where can I find the official definitions and license for the source data?",
+      "expected_output": "Agent finds out_ferc1 fuel and out_eia923 fuel receipts tables, routes the plant join through plant_id_pudl (or the EIA/FERC plant-part crosswalk tables) after checking schema.foreignKeys rather than matching plant names, checks each fuel quantity field's unit (for example Mcf vs MMcf, MMBtu vs short tons) in the descriptor before summing, surfaces usage warnings, and points to the sources records (documentation links, CC-BY-4.0 license_pudl) and the agencies' blank forms or instructions for definitions.",
+      "files": []
     }
   ]
 }

@@ -93,7 +93,7 @@ def test_live_implied_parent_prints_sub_accounts() -> None:
 
 
 def test_live_eqr_section_35_10b() -> None:
-    """The EQR filing requirement documented in data-access.md is reachable this way."""
+    """The EQR filing requirement documented in ferc-eqr.md is reachable this way."""
     xml = fetch.fetch_xml(fetch.latest_ecfr_date(), "35", "35.10b")
     text = fetch.to_text(xml)
     assert "Electric Quarterly Report" in text

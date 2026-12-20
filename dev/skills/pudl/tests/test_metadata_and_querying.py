@@ -1,4 +1,4 @@
-"""Tests for the jq examples in references/metadata-and-querying.md.
+"""Tests for the jq examples in the descriptions, units, joining and source-metadata references.
 
 Runs each documented query against the small offline descriptor fixture (see
 ../scripts/build_metadata_fixture.py) rather than the live nightly descriptor,
@@ -213,7 +213,7 @@ def test_mmbtu_and_mcf_worked_failure_mode() -> None:
 
     Loads the real unit_registry definitions (as an agent would) and reproduces
     both the wrong (magnitude-only) and right (unit-aware) totals documented in
-    metadata-and-querying.md's "Using units safely when combining data" section.
+    units.md's "Using units safely when combining data" section.
     """
     descriptor = json.loads(SAMPLE_DESCRIPTOR.read_text(encoding="utf-8"))
     ureg = pint.UnitRegistry()

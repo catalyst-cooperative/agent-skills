@@ -1,4 +1,4 @@
-"""Tests for the jq examples in references/data-sources.md.
+"""Tests for the jq examples in references/source-metadata.md and source-documentation.md.
 
 Runs each documented query against the small offline descriptor fixture (see
 ../scripts/build_metadata_fixture.py) rather than the live nightly descriptor,

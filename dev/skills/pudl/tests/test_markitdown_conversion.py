@@ -1,5 +1,5 @@
 """Tests for the markitdown-based file-to-text conversion pattern documented in
-references/data-sources.md, under "Blank forms and filer instructions" -> "Reading
+references/blank-forms-and-instructions.md, under "Blank forms and filer instructions" -> "Reading
 them".
 
 The skill documents running markitdown on demand in a throwaway environment rather than
@@ -11,7 +11,7 @@ does.
 
 Two tests make a real network call, downloading the smallest real PDF and HTML "blank
 form"/"instructions" documents linked from live PUDL source documentation pages, to
-prove the conversion pattern against real PUDL resources (see references/data-sources.md
+prove the conversion pattern against real PUDL resources (see references/blank-forms-and-instructions.md
 for how these URLs are normally discovered). The other two tests convert locally
 generated .xlsx and .docx files -- binary, non-text formats PUDL doesn't itself
 distribute as documentation -- with no network call, to cover formats beyond PDF/HTML
@@ -65,8 +65,11 @@ DOCS_DIR = Path(__file__).parents[4] / "skills/pudl/references"
 
 
 def _documented_markitdown_version() -> str:
-    """The markitdown version pinned in references/data-sources.md."""
-    doc = Path(__file__).parents[4] / "skills/pudl/references/data-sources.md"
+    """The markitdown version pinned in references/blank-forms-and-instructions.md."""
+    doc = (
+        Path(__file__).parents[4]
+        / "skills/pudl/references/blank-forms-and-instructions.md"
+    )
     match = re.search(r"markitdown\[pdf,docx\]==([\d.]+)", doc.read_text("utf-8"))
     assert match, "markitdown install line with a pinned version not found"
     return match.group(1)
@@ -76,7 +79,7 @@ def _documented_markitdown_version() -> str:
 def markitdown_venv(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Build the throwaway venv the documented pattern calls for, once per module.
 
-    references/data-sources.md documents `uv pip install "markitdown[pdf,docx]"` into
+    references/blank-forms-and-instructions.md documents `uv pip install "markitdown[pdf,docx]"` into
     a scratch environment rather than assuming markitdown is already present. This
     fixture runs that pattern (plus the [xlsx] extra and python-docx, needed only to
     generate the .xlsx/.docx fixtures below, not to run markitdown itself).
@@ -120,8 +123,8 @@ def test_markitdown_converts_pdf(markitdown_venv: Path, tmp_path: Path) -> None:
 
 
 def test_documented_uvx_command_converts_pdf(tmp_path: Path) -> None:
-    """The ephemeral `uvx` command documented in data-sources.md runs as written."""
-    doc = (DOCS_DIR / "data-sources.md").read_text(encoding="utf-8")
+    """The ephemeral `uvx` command documented in blank-forms-and-instructions.md runs as written."""
+    doc = (DOCS_DIR / "blank-forms-and-instructions.md").read_text(encoding="utf-8")
     match = re.search(
         r"^uvx (--python \S+ --from \"markitdown\S+\") markitdown ", doc, re.MULTILINE
     )

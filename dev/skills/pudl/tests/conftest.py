@@ -4,7 +4,7 @@ Paths point at the compiled FERC schedule and account indexes in the descriptor 
 (the way an agent reads them; ``ferc_metadata`` below puts them there) and at the small
 offline descriptor fixture
 built by ../scripts/build_metadata_fixture.py (for the live-descriptor
-examples in metadata-and-querying.md and data-sources.md, which would
+examples in the descriptor-querying references, which would
 otherwise require a network fetch).
 """
 

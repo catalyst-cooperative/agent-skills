@@ -1,5 +1,6 @@
 """Tests for the DuckDB/polars/Polars CLI S3 query patterns documented in
-references/data-access.md.
+the data access references (data-locations-and-setup.md,
+loading-parquet.md, ferc-raw-parquet.md).
 
 All tests make a real network call against the live PUDL S3 bucket, following the
 same live-call precedent as test_fetch_descriptor.py: this suite exists specifically
@@ -31,14 +32,17 @@ import duckdb
 import polars as pl
 import pytest
 
-DATA_ACCESS_DOC = Path(__file__).parents[4] / "skills/pudl/references/data-access.md"
+REFERENCES = Path(__file__).parents[4] / "skills/pudl/references"
+SETUP_DOC = REFERENCES / "data-locations-and-setup.md"
+RAW_FERC_DOC = REFERENCES / "ferc-raw-parquet.md"
+JOINING_DOC = REFERENCES / "joining-tables.md"
 
 
 def _documented_duckdb_secret_sql() -> str:
     """Return the first ``CREATE OR REPLACE SECRET`` statement in the reference doc."""
     match = re.search(
         r"```sql\n(CREATE OR REPLACE SECRET .*?;)\n```",
-        DATA_ACCESS_DOC.read_text(encoding="utf-8"),
+        SETUP_DOC.read_text(encoding="utf-8"),
         re.DOTALL,
     )
     assert match, "no documented CREATE OR REPLACE SECRET block found"
@@ -180,7 +184,7 @@ def _documented_xbrl_dedupe_sql() -> str:
     """Return the documented "latest non-null value per context" SQL statement."""
     match = re.search(
         r"```sql\n(-- Context columns here.*?;)\n```",
-        DATA_ACCESS_DOC.read_text(encoding="utf-8"),
+        RAW_FERC_DOC.read_text(encoding="utf-8"),
         re.DOTALL,
     )
     assert match, "no documented XBRL revised-filings recipe found"
@@ -266,14 +270,11 @@ def test_documented_multi_pattern_matching_idioms_work() -> None:
         con.execute("SELECT 'a' ILIKE ANY ('a%')")
 
 
-METADATA_DOC = DATA_ACCESS_DOC.with_name("metadata-and-querying.md")
-
-
 def test_documented_xbrl_entity_id_crosswalk_resolves_ids_and_names() -> None:
     """The documented crosswalk SQL maps raw XBRL entity_ids to PUDL IDs and names."""
     match = re.search(
         r"```sql\n(-- Raw XBRL: entity_id.*?;)\n```",
-        METADATA_DOC.read_text(encoding="utf-8"),
+        JOINING_DOC.read_text(encoding="utf-8"),
         re.DOTALL,
     )
     assert match, "no documented entity_id crosswalk recipe found"
