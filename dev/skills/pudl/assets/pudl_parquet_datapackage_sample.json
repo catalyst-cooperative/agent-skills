@@ -38,9 +38,11 @@
       ],
       "sources": [
         {
+          "name": "eia860",
           "title": "EIA Form 860 -- Annual Electric Generator Report"
         },
         {
+          "name": "eia923",
           "title": "EIA Form 923 -- Power Plant Operations Report"
         }
       ],
@@ -127,9 +129,11 @@
       ],
       "sources": [
         {
+          "name": "eia860",
           "title": "EIA Form 860 -- Annual Electric Generator Report"
         },
         {
+          "name": "censuspep",
           "title": "Population Estimates Program's (PEP) Federal Information Processing Series (FIPS) Codes"
         }
       ],
@@ -236,6 +240,7 @@
       ],
       "sources": [
         {
+          "name": "eia923",
           "title": "EIA Form 923 -- Power Plant Operations Report"
         }
       ],
@@ -364,6 +369,7 @@
       ],
       "sources": [
         {
+          "name": "ferc1",
           "title": "FERC Form 1 -- Annual Report of Major Electric Utilities"
         }
       ],
@@ -451,12 +457,15 @@
       ],
       "sources": [
         {
+          "name": "ferc714",
           "title": "FERC Form 714 -- Annual Electric Balancing Authority Area and Planning Area Report"
         },
         {
+          "name": "censusdp1tract",
           "title": "Census DP1 -- Profile of General Demographic Characteristics"
         },
         {
+          "name": "eia861",
           "title": "EIA Form 861 -- Annual Electric Power Industry Report"
         }
       ],
