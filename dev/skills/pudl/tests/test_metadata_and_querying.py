@@ -81,21 +81,22 @@ def test_full_description_has_usage_warnings_section() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_resource_sources_are_titles_matching_package_sources() -> None:
-    """Each resource source is a title that matches a package-level source's title."""
-    titles = jq("[.sources[].title]")
-    resource_titles = jq("[.resources[].sources[].title]")
-    assert resource_titles
-    assert set(resource_titles) <= set(titles)
+def test_resource_sources_are_names_matching_package_sources() -> None:
+    """Each resource source has a name and title matching a package-level source."""
+    package = {s["name"]: s["title"] for s in jq(".sources")}
+    resource_sources = jq("[.resources[].sources[]]")
+    assert resource_sources
+    for source in resource_sources:
+        assert package[source["name"]] == source["title"]
 
 
-def test_full_provenance_for_one_table_joins_on_title() -> None:
+def test_full_provenance_for_one_table_joins_on_name() -> None:
     """The documented jq join returns name, documentation, and license_pudl."""
     rows = jq(
         r"""
         . as $pkg
-        | [.resources[] | select(.name == "out_eia923__generation") | .sources[].title] as $titles
-        | [$pkg.sources[] | select(.title as $x | $titles | index($x))
+        | [.resources[] | select(.name == "out_eia923__generation") | .sources[].name] as $names
+        | [$pkg.sources[] | select(.name as $x | $names | index($x))
            | {name, documentation, license_pudl: .license_pudl.name}]
         """
     )
