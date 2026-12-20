@@ -54,7 +54,8 @@ jq -r '.resources[] | select(.name == "core_eia860__scd_generators") | .descript
 ## Source provenance: package-level `sources`, referenced by resources
 
 Each resource's `sources` array holds a short `name` (such as `eia860`) and a `title` for each source dataset it draws on.
-The full provenance record for each source lives once, in the package-level `sources` array, and is found by matching on `name`, the same field the package-level records use:
+The full provenance record for each source lives once, in the package-level `sources` array, and is found by matching on `name`, the same field the package-level records use.
+Descriptors published before the `name` field was added carry only the `title`, so the recipes below use `(.name // .title)` as the key and match it against either field of the package record:
 
 ```jsonc
 {
@@ -76,7 +77,7 @@ The full provenance record for each source lives once, in the package-level `sou
 
 - `documentation` — a direct link to that source's PUDL docs page.
     Prefer this over constructing a docs URL from the short code.
-    **Append `.md` only when *you* are fetching the page**, giving a path ending in `.html.md` (PUDL publishes an LLM-optimized markdown mirror of every docs page).
+    **Use the `.html.md` path only when *you* are fetching the page** (PUDL publishes an LLM-optimized markdown mirror of every docs page at that path, and nowhere else).
     Examples:
 
     ```text
@@ -87,14 +88,14 @@ The full provenance record for each source lives once, in the package-level `sou
     If you share this link with the user, give them the plain `.html` URL from the field — the `.html.md` version is for your own reading, not theirs.
 
 ```bash
-# Source names behind one table
-jq -r '.resources[] | select(.name == "out_eia923__generation") | .sources[].name' "$PKG"
+# Source keys behind one table (the name, or the title in older descriptors)
+jq -r '.resources[] | select(.name == "out_eia923__generation") | .sources[] | .name // .title' "$PKG"
 
 # Full provenance (name, documentation, license_pudl) for the sources behind one table
 jq --arg t "out_eia923__generation" '
     . as $pkg
-    | [.resources[] | select(.name == $t) | .sources[].name] as $names
-    | [$pkg.sources[] | select(.name as $x | $names | index($x))
+    | [.resources[] | select(.name == $t) | .sources[] | .name // .title] as $keys
+    | [$pkg.sources[] | select(.name as $n | .title as $x | $keys | any(. == $n or . == $x))
        | {name, documentation, license_pudl: .license_pudl.name}]' "$PKG"
 ```
 

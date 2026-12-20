@@ -25,20 +25,20 @@ per-resource (see
 The **rich schema PUDL populates it with** is the PUDL-specific part, layered on top of
 the bare `name`/`title` the spec requires. Every record in the top-level array has:
 
-| Field           | Meaning                                                                                                                                        |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`          | short code identifier (e.g. `eia860`) — the same short code used elsewhere in PUDL                                                             |
-| `title`         | human-readable full name of the source                                                                                                         |
-| `path`          | the source's homepage URL (not a data file)                                                                                                    |
-| `description`   | one-sentence description of what the source contains                                                                                           |
-| `email`         | contact email for the source agency, if known                                                                                                  |
-| `keywords`      | list of search terms associated with the source                                                                                                |
-| `concept_doi`   | Zenodo **concept DOI** for the raw input archive's lineage as a whole — see [Zenodo and DOI conventions](#zenodo-and-doi-conventions)          |
-| `license_raw`   | the license the *original* agency published the data under                                                                                     |
-| `license_pudl`  | the license PUDL republishes the data under (almost always CC-BY-4.0)                                                                          |
-| `contributors`  | list of contributor/publisher records (usually just Catalyst Cooperative)                                                                      |
-| `doi`           | DOI for this dataset within PUDL's own citation record                                                                                         |
-| `documentation` | link to the source's PUDL docs page (`.html`); `null` if no docs page exists yet — **append `.md` to fetch the LLM-optimized version instead** |
+| Field           | Meaning                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`          | short code identifier (e.g. `eia860`) — the same short code used elsewhere in PUDL                                                    |
+| `title`         | human-readable full name of the source                                                                                                |
+| `path`          | the source's homepage URL (not a data file)                                                                                           |
+| `description`   | one-sentence description of what the source contains                                                                                  |
+| `email`         | contact email for the source agency, if known                                                                                         |
+| `keywords`      | list of search terms associated with the source                                                                                       |
+| `concept_doi`   | Zenodo **concept DOI** for the raw input archive's lineage as a whole — see [Zenodo and DOI conventions](#zenodo-and-doi-conventions) |
+| `license_raw`   | the license the *original* agency published the data under                                                                            |
+| `license_pudl`  | the license PUDL republishes the data under (almost always CC-BY-4.0)                                                                 |
+| `contributors`  | list of contributor/publisher records (usually just Catalyst Cooperative)                                                             |
+| `doi`           | DOI for this dataset within PUDL's own citation record                                                                                |
+| `documentation` | link to the source's PUDL docs page (`.html`); `null` if no docs page exists yet — **fetch the `.html.md` mirror instead**            |
 
 **Example record** (`eia860`, `keywords` truncated for brevity):
 
@@ -112,8 +112,9 @@ Each source with a `documentation` link has a page describing:
 - Known data quality issues and gaps
 - How PUDL processes and integrates it
 
-**Always append `.md` to the `documentation` URL before fetching it yourself** (giving a URL ending in `.html.md`).
-PUDL publishes an LLM-optimized markdown mirror of every docs page (the `llms.txt` convention), and agents don't discover it automatically unless told — the raw field always points at the `.html` page.
+**Always fetch the `.html.md` mirror of the `documentation` URL yourself** (replace the trailing `.html` with `.html.md`).
+PUDL publishes an LLM-optimized markdown mirror of every docs page, and only at the `.html.md` path (the `llms.txt` convention).
+Agents don't discover it automatically unless told — the raw field always points at the `.html` page.
 Each release's mirror index is at `/pudl/en/{nightly,stable,latest}/llms.txt`; it lists every page but is mostly API reference, so prefer the `documentation` field to find a source's page.
 Two pages are very large (`data_dictionaries/pudl_db.html.md`, several MB, and `codes_and_labels`, ~160 KB): fetch them to a file and search them rather than reading them whole. This `.html.md` URL is for *your* reading only —
 if you share the link with the user, give them the plain `.html` URL from the field.

@@ -90,19 +90,36 @@ def test_resource_sources_are_names_matching_package_sources() -> None:
         assert package[source["name"]] == source["title"]
 
 
+PROVENANCE_JOIN = r"""
+    . as $pkg
+    | [.resources[] | select(.name == "out_eia923__generation") | .sources[] | .name // .title] as $keys
+    | [$pkg.sources[] | select(.name as $n | .title as $x | $keys | any(. == $n or . == $x))
+       | {name, documentation, license_pudl: .license_pudl.name}]
+"""
+
+
 def test_full_provenance_for_one_table_joins_on_name() -> None:
     """The documented jq join returns name, documentation, and license_pudl."""
-    rows = jq(
-        r"""
-        . as $pkg
-        | [.resources[] | select(.name == "out_eia923__generation") | .sources[].name] as $names
-        | [$pkg.sources[] | select(.name as $x | $names | index($x))
-           | {name, documentation, license_pudl: .license_pudl.name}]
-        """
-    )
+    rows = jq(PROVENANCE_JOIN)
     assert [r["name"] for r in rows] == ["eia923"]
     assert rows[0]["documentation"].startswith("https://docs.catalyst.coop/")
     assert rows[0]["license_pudl"] == "CC-BY-4.0"
+
+
+def test_full_provenance_join_falls_back_to_title(tmp_path: Path) -> None:
+    """Descriptors whose resource sources have only a title give the same result."""
+    descriptor = json.loads(SAMPLE_DESCRIPTOR.read_text(encoding="utf-8"))
+    for resource in descriptor["resources"]:
+        for source in resource.get("sources", []):
+            source.pop("name", None)
+    legacy = tmp_path / "datapackage.json"
+    legacy.write_text(json.dumps(descriptor), encoding="utf-8")
+    assert jq(PROVENANCE_JOIN, legacy) == jq(PROVENANCE_JOIN)
+    keys = jq(
+        '[.resources[] | select(.name == "out_eia923__generation") | .sources[] | .name // .title]',
+        legacy,
+    )
+    assert keys == ["EIA Form 923 -- Power Plant Operations Report"]
 
 
 def test_license_pudl_for_known_source() -> None:
