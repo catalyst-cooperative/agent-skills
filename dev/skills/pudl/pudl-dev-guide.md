@@ -106,4 +106,4 @@ PUDL_SKILL_LOCAL_DIR=$PUDL_OUTPUT pixi run python dev/skills/pudl/scripts/run_ev
 ```
 
 Run `python scripts/fetch_descriptor.py` once first so every run reads the same warm descriptor cache.
-`test_reference_structure.py` keeps each reference short, linked from the `SKILL.md` routing table, and opened by a "Use this when" section.
+`dev/tests/test_reference_structure.py` keeps each reference short, linked from the `SKILL.md` routing table, and opened by a "Use this when" section.

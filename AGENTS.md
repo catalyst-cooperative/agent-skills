@@ -60,7 +60,7 @@ agent-skills/
 │   ├── datapackage/     # Generic Frictionless Data Package exploration skill
 │   │   ├── SKILL.md           # Skill descriptor (YAML front matter) + usage guide
 │   │   ├── assets/            # Distributed JSON schemas and skill assets
-│   │   ├── references/        # frictionless-validate.md, metadata-querying.md, storage-backends.md
+│   │   ├── references/        # locating-descriptor.md, querying-resources-and-fields.md, joining-resources.md, loading-with-duckdb.md, validate-basics.md, ...
 │   │   └── scripts/           # utility scripts (Python or shell) for use at runtime by agents
 │   ├── pudl/            # PUDL data-user skill (read tables, explore metadata)
 ├── docs/                # Zensical documentation site source (markdown)

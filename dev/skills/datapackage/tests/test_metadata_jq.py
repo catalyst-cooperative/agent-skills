@@ -1,4 +1,4 @@
-"""Tests for jq query patterns documented in references/metadata-querying.md.
+"""Tests for jq query patterns documented in references/querying-resources-and-fields.md.
 
 Exercises each jq command from that reference against our example packages,
 verifying that the queries return the expected values.  A failing test names
@@ -66,7 +66,7 @@ def test_resource_count() -> None:
     """.resources | length → 2."""
     assert jq(".resources | length", PKG) == 2, (
         "Expected 2 resources (stations, daily-readings). "
-        "See Step 2 in metadata-querying.md."
+        "See Step 2 in querying-resources-and-fields.md."
     )
 
 
@@ -172,7 +172,7 @@ def test_all_keys_on_resource() -> None:
     for key in ("bytes", "hash"):
         assert key in keys, (
             f"Missing integrity field '{key}' on stations resource. "
-            "See integrity section of metadata-querying.md."
+            "See integrity section of locating-descriptor.md."
         )
 
 
@@ -190,7 +190,7 @@ def test_integrity_fields_format() -> None:
     )
     assert ":" in resource["hash"], (
         f"Expected hash in 'algorithm:hex' format (e.g. 'md5:abc...'), "
-        f"got: {resource['hash']!r}. See metadata-querying.md."
+        f"got: {resource['hash']!r}. See querying-resources-and-fields.md."
     )
     algorithm, hex_digest = resource["hash"].split(":", 1)
     assert algorithm == "md5"
@@ -244,7 +244,7 @@ def test_package_top_level_keys() -> None:
     for key in ("name", "title", "licenses", "sources", "$schema"):
         assert key in meta, (
             f"Missing package-level key {key!r} in v2 descriptor. "
-            "See metadata-querying.md."
+            "See querying-resources-and-fields.md."
         )
 
 

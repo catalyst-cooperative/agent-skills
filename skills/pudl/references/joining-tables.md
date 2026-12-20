@@ -13,7 +13,7 @@ The jq examples assume `PKG=$(python scripts/fetch_descriptor.py --print-dir)/pu
 **Before joining two PUDL resources, check `schema.foreignKeys` on each — don't join
 on matching column names, and never join on a name/label field when an ID field is
 available.** This is the general `datapackage` skill rule (see its
-[Metadata Querying: Joining resources](../../datapackage/references/metadata-querying.md#joining-resources-primary-keys-and-foreign-keys)),
+[Joining resources](../../datapackage/references/joining-resources.md)),
 and it applies with extra force in PUDL because the same real-world entity (a
 utility, a plant) is reported under **different ID systems by different source
 agencies** — FERC assigns its own utility IDs, EIA assigns its own, and they don't

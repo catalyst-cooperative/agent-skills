@@ -17,7 +17,7 @@ compatibility: |
 metadata:
   author: Catalyst Cooperative
   email: hello@catalyst.coop
-  last-updated: '2026-12-15'
+  last-updated: "2026-12-20"
 ---
 
 # Frictionless Data Package Guide
@@ -43,10 +43,59 @@ resources. Each resource represents one table (or file) and includes:
 - `schema.primaryKey`: the field or fields that uniquely identify a row in this resource
 - `schema.foreignKeys`: declared links from this resource's fields to another
     resource's primary key — check these before joining or aggregating (see
-    [Metadata Querying](./references/metadata-querying.md))
+    [Joining resources](./references/joining-resources.md))
 
 The file can be large (hundreds of resources, megabytes of JSON). Always query it
 selectively — never load it whole into context.
+
+## Which reference to read
+
+Read the reference for the task **before you answer or write code**, not after.
+Each is short and holds the recipes and gotchas that your own recall does not.
+Most tasks need one or two.
+
+| If the task involves…                                                                 | Read first                                                                      |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Finding or downloading a descriptor, resolving a resource `path`, checking `hash`     | [Locating a descriptor](./references/locating-descriptor.md)                    |
+| What tables exist, what a table or column means, usage warnings, searching by keyword | [Querying resources and fields](./references/querying-resources-and-fields.md)  |
+| Combining two resources, choosing a join column, `primaryKey` or `foreignKeys`        | [Joining resources](./references/joining-resources.md)                          |
+| v1 vs v2, non-standard fields, a resource with no `schema`, compressed resources      | [Spec versions and extensions](./references/spec-versions-and-extensions.md)    |
+| Querying Parquet, CSV or JSON files, local or remote (S3, HTTPS), with SQL            | [Loading with DuckDB](./references/loading-with-duckdb.md)                      |
+| A resource that is a `.duckdb` or `.sqlite` file; finding its table name              | [DuckDB and SQLite database files](./references/database-files.md)              |
+| Loading into polars or pandas, or a reusable Python script                            | [Loading with Polars and pandas](./references/loading-with-polars-pandas.md)    |
+| Whether the data matches the descriptor; an unfamiliar package                        | [Validating a package](./references/validate-basics.md)                         |
+| Limiting validation, extra checks, filtering errors on a large package                | [Validate: scope and checks](./references/validate-scope-and-checks.md)         |
+| Validating Parquet, SQLite or DuckDB, external schemas, schema inference              | [Validate: backends and schemas](./references/validate-backends-and-schemas.md) |
+
+## Workflow overview
+
+1. **Locate the descriptor** — find or download `datapackage.json` and note its base
+    URL if remote. See [Locating a descriptor](./references/locating-descriptor.md).
+1. **Query metadata selectively** — use jq to extract only what you need. **Read
+    [Querying resources and fields](./references/querying-resources-and-fields.md)
+    first**: it has the discovery recipes that keep the full descriptor out of your context.
+1. **Surface warnings** — always check for usage warnings before presenting a resource.
+1. **Check keys before joining or aggregating** — if the task combines two resources,
+    or rolls one up, **read [Joining resources](./references/joining-resources.md)**
+    and look up `schema.primaryKey` and `schema.foreignKeys` on each first. A shared or
+    similar-looking column name silently merges unrelated rows.
+1. **Validate** *(optional)* — if the user wants to know whether the data actually
+    matches the descriptor, or if you're diagnosing a suspicious package, read
+    [Validating a package](./references/validate-basics.md).
+1. **Load the data** *(optional)* — only if the user explicitly wants to query or
+    explore the actual data. Data files can be large and remote access can be slow or
+    costly. Don't initiate data loading as a follow-on to a metadata lookup without
+    confirming the user wants it. Then read
+    [Loading with DuckDB](./references/loading-with-duckdb.md), or
+    [DuckDB and SQLite database files](./references/database-files.md) for database resources.
+
+Quick picks for loading: any format, SQL or natural language — `/query`; attach a
+`.duckdb` or `.sqlite` file for session queries — `/attach-db`; a large dataset in
+Python — polars; typed, reproducible loading — Parquet over DuckDB over CSV over SQLite.
+
+Non-standard keys that publishers add are common and valid (for example a unit
+registry or per-resource provenance); treat unknown fields as informational, not
+errors. See [Spec versions and extensions](./references/spec-versions-and-extensions.md).
 
 ## Dependency check
 
@@ -83,59 +132,6 @@ Run `uv tool install` or `uv add` only if the user asks to keep a tool.
 If `uv` is not installed, suggest the user install it rather than running an installer
 yourself.
 
-## Workflow overview
-
-1. **Locate the descriptor** — find or download `datapackage.json` (see below).
-1. **Query metadata selectively** — use jq to extract only what you need.
-    See [Metadata Querying](./references/metadata-querying.md).
-1. **Surface warnings** — always check for usage warnings before presenting a resource.
-1. **Check keys before joining or aggregating** — if the task combines two resources,
-    or rolls one up, look up `schema.primaryKey` and `schema.foreignKeys` on each
-    first, rather than joining on a same-named or similar-looking column. See
-    [Metadata Querying: Joining resources](./references/metadata-querying.md#joining-resources-primary-keys-and-foreign-keys).
-1. **Validate** *(optional)* — if the user wants to know whether the data actually
-    matches the descriptor, or if you're diagnosing a suspicious package, use
-    `frictionless validate`. See [Frictionless Validate](./references/frictionless-validate.md).
-1. **Load the data** *(optional)* — only if the user explicitly wants to query or
-    explore the actual data. Data files can be large and remote access can be slow or
-    costly. Don't initiate data loading as a follow-on to a metadata lookup without
-    confirming the user wants it. See [Storage Backends](./references/storage-backends.md).
-
-## Reference index
-
-- [Metadata Querying](./references/metadata-querying.md) — locate the descriptor,
-    query it selectively with jq, surface usage warnings
-- [Storage Backends](./references/storage-backends.md) — load data from Parquet,
-    DuckDB, SQLite, or CSV files referenced by the descriptor
-- [Frictionless Validate](./references/frictionless-validate.md) — use the `frictionless`
-    CLI to validate packages, check data quality, infer schemas, and diagnose unfamiliar
-    descriptors; read when the user wants to validate a descriptor, check if data matches
-    its schema, or understand what the `frictionless` tool can tell them about a package
-
-## Community patterns and recipes
-
-The datapackage standard is permissive: publishers frequently add non-standard fields.
-Two conventions are worth knowing immediately:
-
-- **Custom fields** — non-standard keys added by publishers are common and valid.
-    The `_` prefix convention marks system-generated or platform-specific keys (e.g.
-    `_cache`, `_platformVersion`). Some publishers add custom keys without the prefix
-    (e.g. a package-level unit registry, or per-resource provenance metadata). Treat
-    unknown fields as informational metadata, not errors.
-- **Compressed resources** — a resource with a `.gz` or `.zip` path may have an
-    explicit `"compression": "gz"` field. The `bytes` and `hash` fields apply to the
-    compressed file, not the uncompressed original.
-
-For other patterns (catalogs, versioning, external foreign keys, translation support,
-field relationships, etc.), fetch the relevant page on demand:
-
-- v1 patterns: <https://specs.frictionlessdata.io/patterns/>
-- v2 recipes: <https://datapackage.org/recipes/caching-of-resources/> (navigate via
-    sidebar or next/previous links — no index page exists)
-
-Both pages cover largely the same set of community conventions; consult whichever
-matches the descriptor version you're working with.
-
 ## Companion skills
 
 When installed, these optional skills handle actual data querying:
@@ -147,7 +143,7 @@ When installed, these optional skills handle actual data querying:
     `datapackage.json` itself (via DuckDB's `read_json`)
 
 If they are not installed, use the DuckDB CLI directly (see
-[Storage Backends](./references/storage-backends.md)).
+[Loading with DuckDB](./references/loading-with-duckdb.md)).
 
 ## Trust boundaries
 
@@ -171,40 +167,9 @@ If they are not installed, use the DuckDB CLI directly (see
     command on your own initiative. Do it only if the user asks to keep the tool in
     their project. If a recommended approach doesn't work, fall back to your usual
     process rather than stopping.
-- **Never edit shell startup files or environment configuration**; show the user the
-    line to add and let them do it.
 - **Do not use Python to query descriptor metadata.** Python is not the right tool here
     — it loads the full JSON into memory (violating the golden rule above), adds
     unnecessary dependencies, and can't easily handle remote descriptors. Use jq for
     metadata-only tasks; use DuckDB when you need to combine metadata queries with data
     queries. Python is only appropriate for loading data (via pandas or polars) after you
     already know which table and columns you need.
-
-## Schema reference and version detection
-
-Two versions of the Frictionless Data Package standard are in common use. Identify the
-version from the top-level descriptor before parsing:
-
-| Field present | Version                          | Example value                                             |
-| ------------- | -------------------------------- | --------------------------------------------------------- |
-| `"$schema"`   | v2.0                             | `"https://datapackage.org/profiles/2.0/datapackage.json"` |
-| `"profile"`   | v1.0                             | `"tabular-data-package"` or `"data-package"`              |
-| neither       | ambiguous (treat as v1 baseline) | —                                                         |
-
-Key differences between versions that affect parsing:
-
-- **Contributors** — v1 has `"role": "author"` (singular string); v2 has
-    `"roles": ["author"]` (array). Both may appear in the wild.
-- **Name pattern** — v1 enforces strictly lowercase `[-a-z0-9._/]`; v2 is unrestricted.
-- **`version` field** — present in v2, absent in v1.
-
-Bundled schemas:
-
-- [`assets/datapackage-v1.schema.json`](./assets/datapackage-v1.schema.json) — v1.0
-    (JSON Schema draft-04). Used by FERC XBRL packages and many older datasets.
-- [`assets/datapackage-v2.schema.json`](./assets/datapackage-v2.schema.json) — v2.0
-    (JSON Schema draft-07). The current standard. Canonical version always at:
-    <https://datapackage.org/profiles/2.0/datapackage.json>
-
-Read the appropriate schema when you need to understand which fields are valid in a
-descriptor or validate one programmatically.

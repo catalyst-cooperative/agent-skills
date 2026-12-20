@@ -1,4 +1,4 @@
-"""Tests for backend-loading workflows documented in references/storage-backends.md.
+"""Tests for backend-loading workflows documented in the loading and database-files references.
 
 These tests stay focused on the documented loading patterns themselves. Fresh
 generation and descriptor validation of the example assets are covered
@@ -95,7 +95,7 @@ def test_duckdb_read_csv_readings(version: str) -> None:
 #
 # The resource's sqlite_table extension field identifies which table inside the
 # .sqlite file corresponds to this resource.  Using it is the correct approach
-# per storage-backends.md.
+# per database-files.md.
 # ---------------------------------------------------------------------------
 
 
@@ -115,7 +115,7 @@ def test_duckdb_attach_sqlite(
     descriptor = load_descriptor(version, "sqlite")
     resource = resource_by_name(descriptor, resource_name)
 
-    # Use the sqlite_table extension field as documented in storage-backends.md
+    # Use the sqlite_table extension field as documented in database-files.md
     table_name = resource["sqlite_table"]
     db_path = str(EXAMPLES / version / "sqlite" / resource["path"])
 
@@ -150,7 +150,7 @@ def test_duckdb_attach_duckdb_file(
     descriptor = load_descriptor(version, "duckdb")
     resource = resource_by_name(descriptor, resource_name)
 
-    # Use the duckdb_table extension field as documented in storage-backends.md
+    # Use the duckdb_table extension field as documented in database-files.md
     table_name = resource["duckdb_table"]
     db_path = str(EXAMPLES / version / "duckdb" / resource["path"])
 

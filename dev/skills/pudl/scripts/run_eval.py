@@ -24,18 +24,21 @@ import tempfile
 import time
 from pathlib import Path
 
-EVALS = Path(__file__).resolve().parents[1] / "evals" / "evals.json"
+REPO = Path(__file__).resolve().parents[4]
 ALLOWED_TOOLS = "Bash Read Grep Glob Skill WebFetch Write Edit"
 
 
-def load_prompt(eval_id: int) -> str:
-    """Return the prompt text of the eval with the given id."""
-    evals = json.loads(EVALS.read_text(encoding="utf-8"))["evals"]
-    return next(e["prompt"] for e in evals if e["id"] == eval_id)
+def load_eval(skill: str, eval_id: int) -> dict:
+    """Return the eval with the given id from ``dev/skills/<skill>/evals/evals.json``."""
+    path = REPO / "dev" / "skills" / skill / "evals" / "evals.json"
+    evals = json.loads(path.read_text(encoding="utf-8"))["evals"]
+    return next(e for e in evals if e["id"] == eval_id)
 
 
-def stage_bed(skills_dir: Path, bed: Path) -> None:
-    """Install the datapackage and pudl skills into a fresh scratch project."""
+def stage_bed(skills_dir: Path, bed: Path, data_dir: Path | None) -> None:
+    """Install the datapackage and pudl skills, and any fixture data, into a scratch project."""
+    if data_dir:
+        shutil.copytree(data_dir, bed / "data")
     target = bed / ".claude" / "skills"
     target.mkdir(parents=True)
     for name in ("datapackage", "pudl"):
@@ -97,6 +100,7 @@ def main() -> None:
     """Run the requested eval once and write the transcript and summary."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--skills-dir", type=Path, required=True)
+    parser.add_argument("--skill", default="pudl", help="whose evals.json to read")
     parser.add_argument("--label", required=True)
     parser.add_argument("--eval-id", type=int, required=True)
     parser.add_argument("--run", type=int, default=1)
@@ -104,17 +108,19 @@ def main() -> None:
     parser.add_argument("--timeout", type=int, default=900)
     args = parser.parse_args()
 
-    out = args.out / f"{args.label}-eval{args.eval_id}-run{args.run}"
+    out = args.out / f"{args.label}-{args.skill}{args.eval_id}-run{args.run}"
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="pudl-eval-") as tmp:
         bed = Path(tmp)
-        stage_bed(args.skills_dir.resolve(), bed)
+        case = load_eval(args.skill, args.eval_id)
+        data_dir = REPO / case["data_dir"] if "data_dir" in case else None
+        stage_bed(args.skills_dir.resolve(), bed, data_dir)
         start = time.monotonic()
         proc = subprocess.run(
             [
                 "claude",
                 "-p",
-                load_prompt(args.eval_id),
+                case["prompt"],
                 "--output-format",
                 "stream-json",
                 "--verbose",
@@ -138,7 +144,7 @@ def main() -> None:
         wall = time.monotonic() - start
     (out / "transcript.jsonl").write_text(proc.stdout, encoding="utf-8")
     transcript = [json.loads(line) for line in proc.stdout.splitlines() if line]
-    names = {p.name for p in (args.skills_dir / "pudl" / "references").glob("*.md")}
+    names = {p.name for p in args.skills_dir.glob("*/references/*.md")}
     summary = summarize(transcript, names) | {"wall_s": round(wall, 1)}
     (out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(

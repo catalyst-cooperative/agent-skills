@@ -1,4 +1,4 @@
-"""Tests for jq-to-DuckDB handoff patterns from references/metadata-querying.md.
+"""Tests for jq-to-DuckDB handoff patterns from references/loading-with-duckdb.md.
 
 The metadata workflow is jq-first: use jq to discover resource paths from
 `datapackage.json`, then use DuckDB to query the referenced data files.

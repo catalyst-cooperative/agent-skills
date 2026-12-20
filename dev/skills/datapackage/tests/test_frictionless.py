@@ -1,4 +1,4 @@
-"""Tests for frictionless validate patterns documented in references/frictionless-validate.md.
+"""Tests for frictionless validate patterns documented in the validate-* references.
 
 Each test exercises a specific CLI pattern from that reference so a failing test
 immediately tells an agent which documented command broke and what the actual
@@ -130,7 +130,7 @@ def test_json_output_structure_csv() -> None:
         assert task["type"] == "table", (
             f"Expected type='table' for CSV resource '{task['name']}', "
             f"got '{task['type']}'. "
-            "See 'Storage backend behavior' in frictionless-validate.md."
+            "See 'Storage backend behavior' in validate-backends-and-schemas.md."
         )
         assert task["stats"]["errors"] == 0
 
@@ -264,7 +264,7 @@ def test_db_backends_produce_type_file(version: str, backend: str) -> None:
         assert task["type"] == "file", (
             f"{version}/{backend} resource '{task['name']}': "
             f"expected type='file', got '{task['type']}'. "
-            "See 'Storage backend behavior' in frictionless-validate.md."
+            "See 'Storage backend behavior' in validate-backends-and-schemas.md."
         )
 
 
