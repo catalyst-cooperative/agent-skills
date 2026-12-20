@@ -8,14 +8,15 @@ The schedule number appears at the bottom of each blank form page, and users ref
 
 **Do not read the JSON whole.**
 Query it with jq, as below, so that only the matching schedules enter context.
+`python scripts/fetch_descriptor.py` caches the files, and the queries read them from `$CACHE`, the directory that `python scripts/fetch_descriptor.py --print-dir` prints.
 
-| Form | Filers                        | Schedules | Schedule index                                               | PUDL tables  | Raw Parquet directories                       |
-| ---- | ----------------------------- | --------- | ------------------------------------------------------------ | ------------ | --------------------------------------------- |
-| 1    | Electric utilities            | 76        | [`ferc1_schedules.json`](../assets/ferc1_schedules.json)     | 20 schedules | `nightly/ferc1_xbrl/`, `nightly/ferc1_dbf/`   |
-| 2    | Natural gas companies         | 84        | [`ferc2_schedules.json`](../assets/ferc2_schedules.json)     | none         | `nightly/ferc2_xbrl/`, `nightly/ferc2_dbf/`   |
-| 6    | Oil pipelines                 | 42        | [`ferc6_schedules.json`](../assets/ferc6_schedules.json)     | none         | `nightly/ferc6_xbrl/`, `nightly/ferc6_dbf/`   |
-| 60   | Centralized service companies | 23        | [`ferc60_schedules.json`](../assets/ferc60_schedules.json)   | none         | `nightly/ferc60_xbrl/`, `nightly/ferc60_dbf/` |
-| 714  | Balancing authorities         | 10        | [`ferc714_schedules.json`](../assets/ferc714_schedules.json) | 2 schedules  | `nightly/ferc714_xbrl/` (no DBF)              |
+| Form | Filers                        | Schedules | Schedule index           | PUDL tables  | Raw Parquet directories                       |
+| ---- | ----------------------------- | --------- | ------------------------ | ------------ | --------------------------------------------- |
+| 1    | Electric utilities            | 76        | `ferc1_schedules.json`   | 20 schedules | `nightly/ferc1_xbrl/`, `nightly/ferc1_dbf/`   |
+| 2    | Natural gas companies         | 84        | `ferc2_schedules.json`   | none         | `nightly/ferc2_xbrl/`, `nightly/ferc2_dbf/`   |
+| 6    | Oil pipelines                 | 42        | `ferc6_schedules.json`   | none         | `nightly/ferc6_xbrl/`, `nightly/ferc6_dbf/`   |
+| 60   | Centralized service companies | 23        | `ferc60_schedules.json`  | none         | `nightly/ferc60_xbrl/`, `nightly/ferc60_dbf/` |
+| 714  | Balancing authorities         | 10        | `ferc714_schedules.json` | 2 schedules  | `nightly/ferc714_xbrl/` (no DBF)              |
 
 See [Raw per-form Parquet directories](./data-access.md#raw-per-form-parquet-directories) for how to load the raw tables.
 
@@ -49,23 +50,25 @@ Form 714 schedules are keyed `<part>_<schedule>` (for example `03_2`) to match i
     Resolve each reference against the chart named by its key; see [FERC Charts of Accounts](./ferc-accounts-general.md).
 
 ```bash
+CACHE=$(python scripts/fetch_descriptor.py --print-dir)
+
 # Find schedules whose description mentions a topic
 jq '[.[] | select(.description | test("storage"; "i"))] | .[] | {schedule, title}' \
-    assets/ferc2_schedules.json
+    $CACHE/ferc2_schedules.json
 
 # Find schedules linked to a specific FERC account number
 jq '[.[] | select(.ferc_accounts[] == "182.3")] | .[] | {schedule, title}' \
-    assets/ferc1_schedules.json
+    $CACHE/ferc1_schedules.json
 
 # Get the PUDL tables for a specific schedule
-jq '.[] | select(.schedule == "204") | .pudl_tables[]' assets/ferc1_schedules.json
+jq '.[] | select(.schedule == "204") | .pudl_tables[]' $CACHE/ferc1_schedules.json
 
 # Get the XBRL and DBF tables for a specific schedule
-jq '.[] | select(.schedule == "300") | {xbrl_tables, dbf_tables}' assets/ferc2_schedules.json
+jq '.[] | select(.schedule == "300") | {xbrl_tables, dbf_tables}' $CACHE/ferc2_schedules.json
 
 # List the schedules that have integrated PUDL tables
 jq '[.[] | select(.pudl_tables | length > 0)] | .[] | {schedule, title, pudl_tables}' \
-    assets/ferc1_schedules.json
+    $CACHE/ferc1_schedules.json
 ```
 
 Joining a schedule to the definitions of its accounts takes two files; see [Cross-referencing FERC schedules and accounts](../SKILL.md#cross-referencing-ferc-schedules-and-accounts) in `SKILL.md`.

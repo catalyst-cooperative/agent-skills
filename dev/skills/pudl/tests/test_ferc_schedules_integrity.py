@@ -1,29 +1,25 @@
-"""Integrity tests for the shipped fercN_schedules.json files (Forms 1, 2, 6, 60, 714).
+"""Consistency checks on the published fercN_schedules.json files (Forms 1, 2, 6, 60, 714).
 
-These check the structure every file promises (see skills/pudl/SKILL.md), that each
-schedule carries a real description, and that the compiler's account extraction
-behaves as documented.
-Where locally cached descriptors exist (see fetch_descriptor.CACHE_DIR), table names are also verified against them.
+The PUDL repository compiles and tests these files; these checks cover what the skill
+relies on when it queries them: the structure the recipes assume, informative text,
+accounts that resolve in the right chart, and table names that exist in the published
+descriptors (when those are cached; see fetch_descriptor.CACHE_DIR).
 
 Run:  pixi run pytest dev/skills/pudl/tests/test_ferc_schedules_integrity.py -v
 """
 
-import importlib.util
 import json
 import re
-import sys
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-from .conftest import SKILL_ASSETS
+from .conftest import FERC_METADATA_DIR, fetch_descriptor
 
-sys.path.insert(0, str(SKILL_ASSETS.parent / "scripts"))
-
-import fetch_descriptor
+pytestmark = pytest.mark.usefixtures("ferc_metadata")
 
 FORMS = ["1", "2", "6", "60", "714"]
+CHART_FORMS = ["1", "2", "6", "60"]
 KEYS = {
     "title",
     "description",
@@ -36,17 +32,19 @@ KEYS = {
 }
 ACCOUNT_RE = re.compile(r"^\d{2,3}(\.\d+)?$")
 CACHE = fetch_descriptor.CACHE_DIR
-
-_SCRIPT = Path(__file__).parent.parent / "scripts" / "compile_ferc_schedules.py"
-_spec = importlib.util.spec_from_file_location("compile_ferc_schedules", _SCRIPT)
-assert _spec is not None and _spec.loader is not None
-compiler = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(compiler)
+# Charts a form's schedules may cite besides its own.
+CITABLE = {"1": {"2"}, "2": {"1"}, "6": set(), "60": {"1", "2"}, "714": set()}
 
 
 def load(form: str) -> list[dict[str, Any]]:
-    """Load a shipped schedules file."""
-    return json.loads((SKILL_ASSETS / f"ferc{form}_schedules.json").read_text())
+    """Load a published schedules file."""
+    return json.loads((FERC_METADATA_DIR / f"ferc{form}_schedules.json").read_text())
+
+
+def accounts(form: str) -> set[str]:
+    """Return the account numbers in a form's published chart of accounts."""
+    path = FERC_METADATA_DIR / f"ferc{form}_accounts.json"
+    return {r["account"] for r in json.loads(path.read_text())}
 
 
 def resource_names(name: str) -> set[str] | None:
@@ -70,7 +68,9 @@ def test_schedule_entries_have_expected_structure(form: str) -> None:
             assert isinstance(e[field], list)
             assert e[field] == sorted(set(e[field])) or field == "ferc_accounts"
         for a in e["ferc_accounts"]:
-            assert ACCOUNT_RE.match(a), f"ferc{form} {e['schedule']}: bad account {a!r}"
+            assert ACCOUNT_RE.match(a) or "-" in a, (
+                f"ferc{form} {e['schedule']}: bad account {a!r}"
+            )
 
 
 @pytest.mark.parametrize("form", FORMS)
@@ -131,6 +131,28 @@ def test_form714_has_no_dbf_tables_and_links_pudl_tables() -> None:
     assert "core_ferc714__hourly_planning_area_demand" in entries["03_2"]["pudl_tables"]
 
 
+@pytest.mark.parametrize("form", CHART_FORMS)
+def test_accounts_resolve_in_the_right_chart(form: str) -> None:
+    """ferc_accounts are in the form's own chart; other_form_accounts in a citable one."""
+    own = accounts(form)
+    for e in load(form):
+        for a in e["ferc_accounts"]:
+            assert a in own, f"ferc{form} {e['schedule']}: {a} not in Form {form} chart"
+        for other, listed in e["other_form_accounts"].items():
+            assert other in CITABLE[form], f"ferc{form} cites Form {other}'s chart"
+            for a in listed:
+                assert a in accounts(other), (
+                    f"ferc{form} {e['schedule']}: {a} not in Form {other} chart"
+                )
+
+
+def test_form714_cites_no_accounts() -> None:
+    """Form 714 has no chart of accounts, so no schedule cites one."""
+    assert all(
+        not e["ferc_accounts"] and not e["other_form_accounts"] for e in load("714")
+    )
+
+
 def test_form60_schedules_map_to_pages() -> None:
     """Form 60 keys are page numbers; the comparative balance sheet is page 101."""
     entries = {e["schedule"]: e for e in load("60")}
@@ -138,65 +160,3 @@ def test_form60_schedules_map_to_pages() -> None:
     assert entries["101"]["xbrl_tables"] == ["comparative_balance_sheet_001_instant"]
     assert entries["101"]["dbf_tables"] == ["f60_i_comp_bal"]
     assert {"457", "457.1"} <= set(entries["307"]["ferc_accounts"])
-
-
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ("Report in Accounts 101-103 and 106", {"101-103", "106"}),
-        ("Account 182.3, Other Regulatory Assets", {"182.3"}),
-        ("accounts 500, 510, and 520", {"500", "510", "520"}),
-        ("Utility Plant (101-106, 114)", {"101-106", "114"}),
-        ("Accounts 480-495", {"480-495"}),
-        ("Accounts 700-798", {"700-798"}),
-        ("Rents (801.5)", {"801.5"}),
-        ("Account | 10 | 11 | Line No. 12", set()),
-        ("See page 204 for details", set()),
-    ],
-)
-def test_extract_accounts(text: str, expected: set[str]) -> None:
-    """Account extraction keeps ranges as tokens and ignores column and page numbers."""
-    assert compiler.extract_accounts(text) == expected
-
-
-def test_extract_accounts_two_digit_mode() -> None:
-    """Form 6 uses two-digit accounts such as Account No. 30."""
-    got = compiler.extract_accounts("Account Nos. 30 and 540, Carrier Property", 2)
-    assert got == {"30", "540"}
-
-
-def test_extract_cell_accounts_skips_page_references() -> None:
-    """Cells that follow a 'Page' label are cross-references, not accounts."""
-    text = "Line | 2 | Account | 101 | Plant | Page | 103 | 404-405 | 107"
-    got = compiler.extract_cell_accounts(text, "101")
-    assert got == {"101", "404-405", "107"}
-
-
-@pytest.mark.parametrize(
-    ("table", "expected"),
-    [
-        ("control_over_respondent_102_duration", "102"),
-        ("identification_001_duration", "1"),
-        ("extraordinary_property_losses_account_182_1_230b_instant", "230b"),
-        ("notes_to_financial_statements_122_1_duration", "122.1"),
-        ("important_changes_during_the_quarter_year_108_1_duration", "108"),
-        (
-            "securities_issued_or_assumed_and_securities_refunded_or_retired_during_the_year_255_1_duration",
-            "255.1",
-        ),
-        ("shipper_supplied_gas_for_the_current_quarter_521_m2_duration", "521"),
-        ("system_map_522_duration", "522.1"),
-        ("investments_in_subsidiary_companies_account_123_1_224_instant", "224"),
-    ],
-)
-def test_xbrl_schedule_key(table: str, expected: str) -> None:
-    """XBRL table names map to schedule keys, including Form 2's irregular names."""
-    assert compiler.xbrl_schedule_key(table, set()) == expected
-
-
-def test_dbf_schedule_keys() -> None:
-    """Form 6 DBF tables use the ported mapping; Form 2 tables use the embedded page."""
-    assert compiler.dbf_schedule_keys("f6_invest_affil", set()) == ["202", "204"]
-    assert compiler.dbf_schedule_keys("f2_204_gas_plant", {"204"}) == ["204"]
-    assert compiler.dbf_schedule_keys("f2_204_gas_plant", set()) == []
-    assert compiler.dbf_schedule_keys("f2_s0_sched_info", {"204"}) == []

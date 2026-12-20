@@ -6,19 +6,25 @@ Run:  pixi run pytest dev/skills/pudl/tests/test_cross_reference.py -v
 """
 
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from .conftest import (
     FERC1_ACCOUNTS,
     FERC1_SCHEDULES,
     FERC2_ACCOUNTS,
     FERC2_SCHEDULES,
+    FERC_METADATA_DIR,
     KNOWN_ACCOUNT,
     SKILL_ASSETS,
 )
+
+pytestmark = pytest.mark.usefixtures("ferc_metadata")
 
 
 def run_shell(command: str) -> str:
@@ -166,6 +172,7 @@ def _reverse_lookup(form: str, account: str) -> list[dict[str, Any]]:
         capture_output=True,
         text=True,
         cwd=SKILL_ASSETS.parent,
+        env={**os.environ, "CACHE": str(FERC_METADATA_DIR)},
         check=False,
     )
     assert result.returncode == 0, result.stderr

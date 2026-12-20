@@ -12,7 +12,11 @@ import json
 import re
 import subprocess
 
-from .conftest import FERC2_ACCOUNTS, SKILL_ASSETS, SKILL_SCRIPTS
+import pytest
+
+from .conftest import FERC2_ACCOUNTS, SKILL_ASSETS, SKILL_SCRIPTS, fetch_descriptor
+
+pytestmark = pytest.mark.usefixtures("ferc_metadata")
 
 REFERENCE = SKILL_ASSETS.parent / "references" / "ferc-accounts-general.md"
 
@@ -67,7 +71,7 @@ def test_every_form_row_links_its_page() -> None:
         assert (REFERENCE.parent / page).exists()
         assert f"./{page}" in rows[form][4]
     assert "./ferc714-accounts.md" in rows["714"][3]
-    assert not (SKILL_ASSETS / "ferc714_accounts.json").exists()
+    assert "ferc714_accounts.json" not in fetch_descriptor.METADATA
 
 
 def test_ecfr_recipes_live_in_their_own_page() -> None:

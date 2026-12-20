@@ -26,6 +26,8 @@ from .conftest import (
     SKILL_ASSETS,
 )
 
+pytestmark = pytest.mark.usefixtures("ferc_metadata")
+
 REFERENCE = SKILL_ASSETS.parent / "references" / "ferc-schedules.md"
 
 SCHEDULE_FILES = {

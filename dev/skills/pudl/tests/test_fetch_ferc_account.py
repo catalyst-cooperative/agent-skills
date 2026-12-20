@@ -98,3 +98,39 @@ def test_live_eqr_section_35_10b() -> None:
     text = fetch.to_text(xml)
     assert "Electric Quarterly Report" in text
     assert "de minimis" in text
+
+
+FORM60 = [
+    {
+        "account": "930.2",
+        "implied": False,
+        "parent": None,
+        "cfr_cite": "18 CFR 367.9302",
+    },
+    {"account": "407", "implied": True, "parent": None, "cfr_cite": "18 CFR 367.4073"},
+    {
+        "account": "407.3",
+        "implied": False,
+        "parent": "407",
+        "cfr_cite": "18 CFR 367.4073",
+    },
+    {
+        "account": "407.4",
+        "implied": False,
+        "parent": "407",
+        "cfr_cite": "18 CFR 367.4074",
+    },
+]
+
+
+def test_form60_account_maps_to_its_section() -> None:
+    assert fetch.form60_sections("930.2", FORM60) == ["367.9302"]
+
+
+def test_form60_implied_parent_maps_to_its_sub_accounts_sections() -> None:
+    assert fetch.form60_sections("407", FORM60) == ["367.4073", "367.4074"]
+
+
+def test_form60_unknown_account_exits() -> None:
+    with pytest.raises(SystemExit):
+        fetch.form60_sections("999", FORM60)

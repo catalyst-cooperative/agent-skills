@@ -12,7 +12,11 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from .conftest import FERC2_ACCOUNTS, FERC6_ACCOUNTS, FERC60_ACCOUNTS
+
+pytestmark = pytest.mark.usefixtures("ferc_metadata")
 
 COMMON_FIELDS = {
     "account",

@@ -16,7 +16,11 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from .conftest import FERC1_ACCOUNTS, KNOWN_ACCOUNT
+
+pytestmark = pytest.mark.usefixtures("ferc_metadata")
 
 
 def jq(expr: str, path: Path) -> Any:

@@ -6,7 +6,7 @@
 [18 C.F.R. Part 367 on eCFR](https://www.ecfr.gov/current/title-18/chapter-I/subchapter-U/part-367)
 
 Form 60's numbering resembles Form 1's, but the accounts are defined separately.
-Always resolve a Form 60 schedule's `ferc_accounts` against [`ferc60_accounts.json`](../assets/ferc60_accounts.json).
+Always resolve a Form 60 schedule's `ferc_accounts` against `ferc60_accounts.json` in `$CACHE`.
 The fields and generic queries are in [FERC Charts of Accounts](./ferc-accounts-general.md), and the eCFR recipes in [Reading the eCFR](./ferc-ecfr.md).
 
 `chart` is one of `balance_sheet`, `service_company_property`, `income`, `retained_earnings`, `operating_revenue`, `om_expenses`.
@@ -15,13 +15,15 @@ There is no `major_only` or `nonmajor_only`, and `section` is always `null`.
 Part 367 has one eCFR section per account, so `cfr_cite` points straight at it (account `930.2` is also at `https://www.ecfr.gov/current/title-18/section-367.9302`).
 
 ```bash
+CACHE=$(python scripts/fetch_descriptor.py --print-dir)
+
 # List current and accrued liability accounts
 jq '[.[] | select(.chart == "balance_sheet" and .group == "Current and Accrued Liabilities")] |
-    .[] | {account, description}' assets/ferc60_accounts.json
+    .[] | {account, description}' $CACHE/ferc60_accounts.json
 
 # List accounts that the CFR defines only as a range
 jq '[.[] | select(.account | test("-"))] | .[] | {account, description, cfr_cite}' \
-    assets/ferc60_accounts.json
+    $CACHE/ferc60_accounts.json
 
 # Print the full text of one account
 python scripts/fetch_ferc_account.py 60 930.2

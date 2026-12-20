@@ -8,14 +8,15 @@ Resolve an account against the file for the same form.
 
 **Do not read an eCFR page or a whole CFR part into context.**
 Query the account file with jq for the number and title, then print the text of the one account you need with `scripts/fetch_ferc_account.py`; see [Reading the eCFR](./ferc-ecfr.md).
+`python scripts/fetch_descriptor.py` caches the account files, and the queries read them from `$CACHE`, the directory that `python scripts/fetch_descriptor.py --print-dir` prints.
 
-| Form | Filers                        | Regulation      | Account file                                             | Form page                                | Full text of one account                      |
-| ---- | ----------------------------- | --------------- | -------------------------------------------------------- | ---------------------------------------- | --------------------------------------------- |
-| 1    | Electric utilities            | 18 CFR Part 101 | [`ferc1_accounts.json`](../assets/ferc1_accounts.json)   | [Form 1 accounts](./ferc1-accounts.md)   | Heading in the part (no per-account sections) |
-| 2    | Natural gas companies         | 18 CFR Part 201 | [`ferc2_accounts.json`](../assets/ferc2_accounts.json)   | [Form 2 accounts](./ferc2-accounts.md)   | Heading in the part (no per-account sections) |
-| 6    | Oil pipelines                 | 18 CFR Part 352 | [`ferc6_accounts.json`](../assets/ferc6_accounts.json)   | [Form 6 accounts](./ferc6-accounts.md)   | Heading in the part (no per-account sections) |
-| 60   | Centralized service companies | 18 CFR Part 367 | [`ferc60_accounts.json`](../assets/ferc60_accounts.json) | [Form 60 accounts](./ferc60-accounts.md) | One eCFR section per account                  |
-| 714  | Balancing authorities         | 18 CFR § 141.51 | none: [no chart of accounts](./ferc714-accounts.md)      | [Form 714](./ferc714-accounts.md)        | Not applicable: no chart of accounts          |
+| Form | Filers                        | Regulation      | Account file                                        | Form page                                | Full text of one account                      |
+| ---- | ----------------------------- | --------------- | --------------------------------------------------- | ---------------------------------------- | --------------------------------------------- |
+| 1    | Electric utilities            | 18 CFR Part 101 | `ferc1_accounts.json`                               | [Form 1 accounts](./ferc1-accounts.md)   | Heading in the part (no per-account sections) |
+| 2    | Natural gas companies         | 18 CFR Part 201 | `ferc2_accounts.json`                               | [Form 2 accounts](./ferc2-accounts.md)   | Heading in the part (no per-account sections) |
+| 6    | Oil pipelines                 | 18 CFR Part 352 | `ferc6_accounts.json`                               | [Form 6 accounts](./ferc6-accounts.md)   | Heading in the part (no per-account sections) |
+| 60   | Centralized service companies | 18 CFR Part 367 | `ferc60_accounts.json`                              | [Form 60 accounts](./ferc60-accounts.md) | One eCFR section per account                  |
+| 714  | Balancing authorities         | 18 CFR § 141.51 | none: [no chart of accounts](./ferc714-accounts.md) | [Form 714](./ferc714-accounts.md)        | Not applicable: no chart of accounts          |
 
 The form pages hold only what is specific to one form: its `chart` values, field differences, example queries and quirks.
 Read the page for the form in question and the sections below as needed.
@@ -70,19 +71,21 @@ Notes that apply to every chart:
 ## Querying an account file
 
 ```bash
+CACHE=$(python scripts/fetch_descriptor.py --print-dir)
+
 # Look up a specific account
-jq '.[] | select(.account == "182.3")' assets/ferc1_accounts.json
+jq '.[] | select(.account == "182.3")' $CACHE/ferc1_accounts.json
 
 # List the accounts in a numeric range
 jq '[.[] | select(.account | test("^18[0-9]"))] | .[] | {account, description}' \
-    assets/ferc1_accounts.json
+    $CACHE/ferc1_accounts.json
 
 # List the sub-accounts of a parent
-jq '.[] | select(.parent == "117") | {account, description}' assets/ferc2_accounts.json
+jq '.[] | select(.parent == "117") | {account, description}' $CACHE/ferc2_accounts.json
 
 # Search titles by keyword
 jq '[.[] | select((.description // "") | test("regulatory"; "i"))] | .[] | {account, description}' \
-    assets/ferc1_accounts.json
+    $CACHE/ferc1_accounts.json
 ```
 
 To join accounts with the schedules that cite them, see [Cross-referencing FERC schedules and accounts](../SKILL.md#cross-referencing-ferc-schedules-and-accounts) in `SKILL.md` and [Joining schedules to accounts](#joining-schedules-to-accounts) below.

@@ -9,7 +9,8 @@ part of 18 C.F.R.:
     Form 6  (oil pipelines)      Part 352
     Form 60 (service companies)  Part 367
 
-The compact account listings are in ``assets/fercN_accounts.json``.
+The compact account listings are the ``fercN_accounts.json`` files that
+``fetch_descriptor.py`` caches.
 Use this script when you need the regulatory definition of a single account.
 Form 60 accounts are fetched as a single eCFR section.
 A parent that the CFR defines only through its sub-accounts (``117`` for ``117.1`` to
@@ -22,7 +23,9 @@ Usage:
     python fetch_ferc_account.py 60 930.2
     python fetch_ferc_account.py 6 19-5 --date 2026-01-02
 
-Requires network access to www.ecfr.gov.
+Requires network access to www.ecfr.gov, and for Form 60 the cached
+``ferc60_accounts.json``, which this script downloads through ``fetch_descriptor.py`` if
+it is not already cached.
 Only the Python standard library is used.
 """
 
@@ -33,11 +36,12 @@ import json
 import re
 import sys
 import urllib.request
-from pathlib import Path
+
+import fetch_descriptor
 
 API = "https://www.ecfr.gov/api/versioner/v1"
 PARTS = {"1": "101", "2": "201", "6": "352", "60": "367"}
-ASSETS = Path(__file__).resolve().parent.parent / "assets"
+ACCOUNTS_FILE = "ferc60_accounts.json"
 
 
 def http_get(url: str) -> bytes:
@@ -103,13 +107,23 @@ def account_text(xml: str, account: str) -> str:
     )
 
 
-def form60_sections(account: str) -> list[str]:
-    """Look up the eCFR section(s) for a Form 60 account in ferc60_accounts.json.
+def load_form60_accounts() -> list[dict]:
+    """Return the Form 60 account records, fetching them into the cache if needed."""
+    fetch_descriptor.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        fetch_descriptor.fetch_one(ACCOUNTS_FILE)
+    except RuntimeError as err:
+        sys.exit(str(err))
+    path = fetch_descriptor.CACHE_DIR / ACCOUNTS_FILE
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def form60_sections(account: str, records: list[dict]) -> list[str]:
+    """Look up the eCFR section(s) for a Form 60 account in its account records.
 
     An implied parent (``407``) has no section of its own; its sub-accounts' sections
     are returned.
     """
-    records = json.loads((ASSETS / "ferc60_accounts.json").read_text(encoding="utf-8"))
     for rec in records:
         if rec["account"] == account and not rec["implied"]:
             return [rec["cfr_cite"].removeprefix("18 CFR ")]
@@ -117,7 +131,7 @@ def form60_sections(account: str) -> list[str]:
         r["cfr_cite"].removeprefix("18 CFR ") for r in records if r["parent"] == account
     ]
     if not children:
-        sys.exit(f"Account {account} is not in ferc60_accounts.json.")
+        sys.exit(f"Account {account} is not in {ACCOUNTS_FILE}.")
     return children
 
 
@@ -131,7 +145,7 @@ def main() -> None:
     date = args.date or latest_ecfr_date()
     part = PARTS[args.form]
     if args.form == "60":
-        for section in form60_sections(args.account):
+        for section in form60_sections(args.account, load_form60_accounts()):
             print(to_text(fetch_xml(date, part, section)))
     else:
         print(account_text(fetch_xml(date, part), args.account))
