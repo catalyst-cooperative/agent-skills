@@ -25,6 +25,9 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 - `pudl`: the descriptor fetch script validates file names, sizes, and contents and writes atomically.
 - Claude plugin marketplace: plugins now install only the `skills/` directory instead of the whole repository, and carry descriptions, keywords, and links.
 - Pinned `duckdb-skills` updated to the latest upstream commit.
+- The skills declare the MIT license, matching the repository's `LICENSE`.
+- The PUDL evals docs page describes the `pudl` evals; it was a copy of the datapackage evals page.
+- README: `dignified-python` removed from the related skills (it no longer exists upstream) and `dataviz-skills` added.
 - Development environment: DuckDB 2, Polars 2, newer tool versions, `markitdown` added, and the macOS floor raised to 14.
 
 ### Removed

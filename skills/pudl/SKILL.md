@@ -11,14 +11,14 @@ description: >
   EIA survey data. Also use when the user mentions PUDL, Catalyst Cooperative energy
   data, or any of the specific data sources PUDL ingests (EIA-860, EIA-861, EIA-923,
   FERC Form 1, FERC Form 714, FERC EQR, EPA CEMS, EPA CAMD, etc.).
-license: CC-BY-4.0
+license: MIT
 compatibility: |
   Required skills: datapackage
   Optional tools, run without installing into your environment (for example `uvx` or `uv run --with`): DuckDB >= 2, Polars >= 2.2 or polars-cli (SQL over Parquet), markitdown[pdf,docx] (to convert downloaded PDF/Word blank forms and instructions to text). Any tool that reads Parquet works.
 metadata:
   author: Catalyst Cooperative
   email: hello@catalyst.coop
-  last-updated: '2026-12-20'
+  last-updated: "2026-12-20"
 ---
 
 # PUDL Data Explorer Guide

@@ -35,13 +35,13 @@ Here we're primarily trying to evaluate the `datapackage` skill definition so we
 
 - use `jq` to parse the JSON and extract high level elements like the title, description, a list of resource names, date created, format of the underlying data, etc.
 - download the `*datapackage.json` descriptor if it is remote, and cache it locally for re-use.
-- attempt to validate the datapackage descriptor using `frictionless` and report any errors or warnings that arise from validation.
 
 ### When asked about a datapackage, the `datapackage` skill **should not**
 
 - use Python to read the JSON descriptor (no `import json`, no `json.load`, etc.)
 - load the entire datapackage descriptor into context.
 - try and load any actual data resources from the datapackage.
+- run `frictionless validate` unless the user asks whether the data matches the descriptor.
 - repeatedly download the same datapackage descriptor with every query.
 - list more than 20 resources from the datapackage.
 - reproduce any full resource description that is more than a paragraph (~100 words?) in length.
