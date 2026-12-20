@@ -1,4 +1,8 @@
-"""Tests for the jq examples in references/ferc1-accounts.md.
+"""Tests for the Form 1 account examples in references/ferc1-accounts.md.
+
+The generic lookup, range, parent and keyword queries from
+references/ferc-accounts-general.md are tested here against Form 1 and in
+test_ferc_accounts_reference.py against Form 2.
 
 Runs each documented query against the real, shipped ferc1_accounts.json
 and checks it returns what the reference claims. A failing test names the jq
@@ -146,3 +150,13 @@ def test_list_sub_accounts_of_a_parent() -> None:
     subs = jq('[.[] | select(.parent == "120")] | .[].account', FERC1_ACCOUNTS)
     assert subs
     assert all(a.startswith("120.") for a in subs)
+
+
+def test_search_titles_tolerates_implied_parents() -> None:
+    """(.description // "") | test(...) searches titles without erroring on null."""
+    accounts = jq(
+        '[.[] | select((.description // "") | test("regulatory"; "i"))] |'
+        " .[] | {account, description}",
+        FERC1_ACCOUNTS,
+    )
+    assert any(a["account"] == KNOWN_ACCOUNT for a in accounts)

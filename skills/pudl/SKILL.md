@@ -18,7 +18,7 @@ compatibility: |
 metadata:
   author: Catalyst Cooperative
   email: hello@catalyst.coop
-  last-updated: '2026-12-15'
+  last-updated: '2026-12-20'
 ---
 
 # PUDL Data Explorer Guide
@@ -172,46 +172,33 @@ the question at hand, not only when the user asks for it by name.
     allocates, estimates, or models data. Fetch the specific public methodology page,
     summarize it, and point the user there before diving into implementation details
     from code or docstrings
+- [FERC Schedules and Their Tables](./references/ferc-schedules.md) — the schedule
+    indexes for Forms 1, 2, 6, 60 and 714: the record fields, jq recipes, which forms have
+    integrated PUDL tables, how to choose between PUDL and raw tables, and the Form 1
+    composite tables. Read when a user references a schedule by number or name (e.g.
+    "Schedule 301", "Page 400a", "plant in service schedule"), then **query the JSON, not
+    the page**:
+    [ferc1_schedules.json](./assets/ferc1_schedules.json) (76 schedules),
+    [ferc2_schedules.json](./assets/ferc2_schedules.json) (84),
+    [ferc6_schedules.json](./assets/ferc6_schedules.json) (42),
+    [ferc60_schedules.json](./assets/ferc60_schedules.json) (23), and
+    [ferc714_schedules.json](./assets/ferc714_schedules.json) (10). Use jq to find
+    schedules by keyword, account number, or table name without loading a whole file
+    into context
 - FERC charts of accounts — each form has its own independent chart, defined in a
     different part of 18 C.F.R. Resolve a schedule's `ferc_accounts` against the account
     file for the *same* form. Read the page for the form in question when interpreting
-    its financial data or when a user asks what an account number means — prefer querying
-    the JSON file over reading the page. Each page links to the canonical eCFR part and
-    explains how to print one account's full text with `scripts/fetch_ferc_account.py`
-    rather than loading the CFR. Start with
-    [FERC Charts of Accounts and the eCFR](./references/ferc-accounts-and-ecfr.md) for the
-    form-to-regulation table, the account file fields, and the eCFR API recipes, then the
-    page for the form:
+    its financial data or when a user asks what an account number means, and prefer
+    querying the JSON file over reading the page. Start with
+    [FERC Charts of Accounts](./references/ferc-accounts-general.md) for the
+    form-to-regulation table, the account file fields, generic jq queries and how schedules
+    join to accounts, then read only the page for the form:
     [Form 1 accounts](./references/ferc1-accounts.md) (electric, Part 101),
     [Form 2 accounts](./references/ferc2-accounts.md) (natural gas, Part 201),
-    [Form 6 accounts](./references/ferc6-accounts.md) (oil pipelines, Part 352), and
+    [Form 6 accounts](./references/ferc6-accounts.md) (oil pipelines, Part 352), or
     [Form 60 accounts](./references/ferc60-accounts.md) (service companies, Part 367).
-    [Form 714](./references/ferc714-accounts.md) has no chart of accounts
-- [FERC Form 1 Schedules](./references/ferc1-schedules.md) — all 76 Form 1 schedules
-    with titles, descriptions, and table mappings; read when a user references a schedule
-    by number or name (e.g. "Schedule 301", "Page 400a", "plant in service schedule") —
-    prefer querying `ferc1_schedules.json` over reading this file
-- [ferc1_schedules.json](./assets/ferc1_schedules.json) — **query this first** for any
-    FERC Form 1 schedule or table lookup; use jq to find
-    schedules by keyword, account number, or PUDL table name without loading the full
-    markdown into context
-- [FERC Form 2 Schedules](./references/ferc2-schedules.md) — all 84 Form 2 schedules
-    with titles, descriptions, and XBRL table mappings (Form 2 is not yet integrated into
-    PUDL); read when a user references a Form 2 schedule or asks about natural gas
-    pipeline financial or operational data — prefer querying `ferc2_schedules.json` over
-    reading this file
-- [ferc2_schedules.json](./assets/ferc2_schedules.json) — **query this first** for any
-    FERC Form 2 schedule or table lookup; use jq to find
-    schedules by keyword, account number, or XBRL table name without loading the full
-    markdown into context
-- [ferc6_schedules.json](./assets/ferc6_schedules.json),
-    [ferc60_schedules.json](./assets/ferc60_schedules.json), and
-    [ferc714_schedules.json](./assets/ferc714_schedules.json) — **query these first** for
-    FERC Form 6 (oil pipelines), Form 60 (centralized service companies), and Form 714
-    (balancing authority and planning area) schedule lookups.
-    They use the same fields as the Form 1 and Form 2 files; Form 714 schedules are
-    keyed `<part>_<schedule>` (for example `03_2`) to match its XBRL table names, and
-    have no DBF tables
+    [Form 714](./references/ferc714-accounts.md) has no chart of accounts. To read the
+    regulation text of one account, see [Reading the eCFR](./references/ferc-ecfr.md)
 - [ferc1_accounts.json](./assets/ferc1_accounts.json),
     [ferc2_accounts.json](./assets/ferc2_accounts.json),
     [ferc6_accounts.json](./assets/ferc6_accounts.json), and

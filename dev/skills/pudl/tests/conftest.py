@@ -29,6 +29,7 @@ FERC1_SCHEDULES = SKILL_ASSETS / "ferc1_schedules.json"
 FERC2_SCHEDULES = SKILL_ASSETS / "ferc2_schedules.json"
 FERC6_SCHEDULES = SKILL_ASSETS / "ferc6_schedules.json"
 FERC60_SCHEDULES = SKILL_ASSETS / "ferc60_schedules.json"
+FERC714_SCHEDULES = SKILL_ASSETS / "ferc714_schedules.json"
 
 # Small offline stand-in for pudl_parquet_datapackage.json (see build_metadata_fixture.py
 # for how it was derived from a live descriptor).

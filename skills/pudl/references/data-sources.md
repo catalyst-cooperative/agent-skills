@@ -21,7 +21,7 @@ separate file to keep up to date.
 
 `sources` itself is a standard Frictionless Data Package field — it also appears
 per-resource (see
-[PUDL Datapackage Extensions](./metadata-and-querying.md#per-resource-provenance-sources)).
+[PUDL Datapackage Extensions](./metadata-and-querying.md#source-provenance-package-level-sources-referenced-by-resources)).
 The **rich schema PUDL populates it with** is the PUDL-specific part, layered on top of
 the bare `name`/`title` the spec requires. Every record in the top-level array has:
 
@@ -117,7 +117,7 @@ PUDL publishes an LLM-optimized markdown mirror of every docs page (the `llms.tx
 Each release's mirror index is at `/pudl/en/{nightly,stable,latest}/llms.txt`; it lists every page but is mostly API reference, so prefer the `documentation` field to find a source's page.
 Two pages are very large (`data_dictionaries/pudl_db.html.md`, several MB, and `codes_and_labels`, ~160 KB): fetch them to a file and search them rather than reading them whole. This `.html.md` URL is for *your* reading only —
 if you share the link with the user, give them the plain `.html` URL from the field.
-See [PUDL Datapackage Extensions: Per-resource provenance](./metadata-and-querying.md#per-resource-provenance-sources)
+See [PUDL Datapackage Extensions: Source provenance](./metadata-and-querying.md#source-provenance-package-level-sources-referenced-by-resources)
 for exactly how that append works.
 
 ```bash
