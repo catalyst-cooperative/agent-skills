@@ -53,8 +53,8 @@ jq -r '.resources[] | select(.name == "core_eia860__scd_generators") | .descript
 
 ## Source provenance: package-level `sources`, referenced by resources
 
-Each resource's `sources` array holds only a `title` for each source dataset it draws on (the standard Frictionless `title` field).
-The full provenance record for each source lives once, in the package-level `sources` array, and is found by matching on `title`:
+Each resource's `sources` array holds a short `name` (such as `eia860`) and a `title` for each source dataset it draws on.
+The full provenance record for each source lives once, in the package-level `sources` array, and is found by matching on `name`, the same field the package-level records use:
 
 ```jsonc
 {
@@ -87,14 +87,14 @@ The full provenance record for each source lives once, in the package-level `sou
     If you share this link with the user, give them the plain `.html` URL from the field — the `.html.md` version is for your own reading, not theirs.
 
 ```bash
-# Source titles behind one table
-jq -r '.resources[] | select(.name == "out_eia923__generation") | .sources[].title' "$PKG"
+# Source names behind one table
+jq -r '.resources[] | select(.name == "out_eia923__generation") | .sources[].name' "$PKG"
 
 # Full provenance (name, documentation, license_pudl) for the sources behind one table
 jq --arg t "out_eia923__generation" '
     . as $pkg
-    | [.resources[] | select(.name == $t) | .sources[].title] as $titles
-    | [$pkg.sources[] | select(.title as $x | $titles | index($x))
+    | [.resources[] | select(.name == $t) | .sources[].name] as $names
+    | [$pkg.sources[] | select(.name as $x | $names | index($x))
        | {name, documentation, license_pudl: .license_pudl.name}]' "$PKG"
 ```
 
