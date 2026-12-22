@@ -5,8 +5,64 @@
 - Combining any two PUDL tables, especially FERC-sourced with EIA-sourced ones.
 - Choosing between a name column and an ID column as a join key, or asking whether an ID is stable.
 - Mapping raw FERC Form 1 IDs to `utility_id_ferc1` and `utility_id_pudl`.
+- Deciding which ID, generator, boiler or unit column identifies an entity, and whether it is safe to keep across PUDL releases.
+- Matching names from a spreadsheet or a question to PUDL entities.
 
 The jq examples assume `PKG=$(python scripts/fetch_descriptor.py --print-dir)/pudl_parquet_datapackage.json`.
+
+## Procedure for any join or ID question
+
+1. **Use the exact column and table names the user gave.**
+    Search every resource in the descriptor for that exact name before reading about similar ones.
+    `unit_id_pudl`, `utility_id_pudl`, `plant_id_pudl` and `unit_id_eia` are different columns; never answer about a similar column and conclude the requested one does not exist.
+1. **Read each table's `primaryKey` and `foreignKeys`** with jq (below).
+    The descriptor is the only place these are declared.
+    The `primaryKey` lists every column of the grain, including the date column.
+1. **Pick the join column.**
+    If both tables declare a foreign key to the same entity table (for example both point `plant_id_pudl` at `core_pudl__entity_plants_pudl`), join on that column.
+    Otherwise route through the crosswalk tables in the next section.
+1. **Run the join in DuckDB** (or polars) over the Parquet files.
+    See [Loading PUDL Parquet Tables](./loading-parquet.md) for the S3 setup, sampling and size checks, and [Units](./units.md) before summing quantities.
+
+## Which ID identifies what
+
+Agencies assign their own IDs, and PUDL adds its own.
+PUDL-assigned IDs link the agencies together, but their values can change between PUDL releases; the agency IDs are the durable ones.
+
+| Entity    | Agency IDs                                                  | PUDL-assigned ID  | Hub or crosswalk                                                                                                 |
+| --------- | ----------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Utility   | `utility_id_eia`; `utility_id_ferc1` (itself PUDL-assigned) | `utility_id_pudl` | `core_pudl__entity_utilities_pudl`, `core_pudl__assn_eia_pudl_utilities`, `core_pudl__assn_ferc1_pudl_utilities` |
+| Plant     | `plant_id_eia`; `plant_id_ferc1` and `plant_name_ferc1`     | `plant_id_pudl`   | `core_pudl__entity_plants_pudl`, `core_pudl__assn_eia_pudl_plants`, `core_pudl__assn_ferc1_pudl_plants`          |
+| Generator | `generator_id`, unique only within a `plant_id_eia`         | none              | `core_eia__entity_generators`                                                                                    |
+| Boiler    | `boiler_id`, unique only within a `plant_id_eia`            | none              | `core_eia860__assn_boiler_generator` links boilers to generators                                                 |
+| Unit      | `unit_id_eia` (EIA-reported where available)                | `unit_id_pudl`    | built from the boiler-generator association; unique only within a `plant_id_eia`                                 |
+
+- The descriptor carries a warning on each PUDL-assigned ID, for example `plant_id_pudl` "May not be constant over time", `utility_id_pudl` "May not be stable over time", `utility_id_ferc1` "is not expected to be stable from year to year", `unit_id_pudl` "is not guaranteed to be static long term".
+- Within one release, use the PUDL IDs to link agencies.
+    Across releases, store the agency IDs and look the PUDL ID up again in each release through the `core_pudl__assn_*` tables.
+- `generator_id`, `boiler_id` and the unit IDs are only meaningful together with `plant_id_eia`, and a unit ID can be NULL where PUDL could not assign one.
+- To find an entity from a name, search the entity tables (`core_pudl__entity_utilities_pudl`, `core_eia__entity_plants`), confirm the match, and use its ID from then on.
+
+### Time columns
+
+FERC Form 1 tables are yearly and carry `report_year`; EIA tables carry `report_date`, monthly or yearly.
+Read the grain from each table's `primaryKey`, and truncate or aggregate the finer side to the coarser one before joining.
+
+```sql
+-- Monthly generation next to each generator's yearly attributes.
+-- The join columns are the shared parts of both primary keys.
+WITH gen AS (
+    SELECT plant_id_eia, generator_id, date_trunc('year', report_date) AS report_date,
+        sum(net_generation_mwh) AS net_generation_mwh
+    FROM read_parquet('s3://pudl.catalyst.coop/nightly/out_eia923__monthly_generation.parquet')
+    WHERE report_date >= '2022-01-01'
+    GROUP BY ALL
+)
+SELECT gen.*, g.capacity_mw
+FROM gen
+LEFT JOIN read_parquet('s3://pudl.catalyst.coop/nightly/out_eia__yearly_generators.parquet') AS g
+    USING (plant_id_eia, generator_id, report_date);
+```
 
 ## Joining PUDL tables: use declared foreign keys, and PUDL's ID crosswalks
 
@@ -25,6 +81,12 @@ match.
 jq '.resources[] | select(.name == "out_ferc1__yearly_income_statements_sched114") | {primaryKey: (.schema.primaryKey // []), foreignKeys: (.schema.foreignKeys // [])}' "$PKG"
 ```
 
+To see how two tables relate, list the foreign keys of both and look for a shared target:
+
+```bash
+jq -r '.resources[] | select(.name == "out_eia923__monthly_generation" or .name == "out_eia__yearly_generators") | "\(.name)  pk=\(.schema.primaryKey // [])\n" + ((.schema.foreignKeys // []) | map("  \(.fields) -> \(.reference.resource)") | join("\n"))' "$PKG"
+```
+
 PUDL resolves the multi-agency-ID problem with a **crosswalk hub**:
 `utility_id_pudl` (and `plant_id_pudl` for plants) is PUDL's own surrogate ID, and
 `core_pudl__assn_*` tables declare the links from each source system's ID to it —
@@ -41,6 +103,9 @@ out_ferc1__...(utility_id_ferc1)
   → core_pudl__assn_eia_pudl_utilities (utility_id_pudl → utility_id_eia)
   → core_eia861__... (utility_id_eia)
 ```
+
+**Many `out_*` tables already carry `utility_id_pudl` and `plant_id_pudl`.**
+When both tables you want to join carry the same PUDL ID with a declared foreign key to the same entity table, join on that column directly; the crosswalk hops above are for raw and `core_*` tables that only have the agency ID.
 
 **Declared `foreignKeys` coverage varies by table and can change over time** — a
 table may carry a `utility_id_eia` or `plant_id_eia` column with no `foreignKeys`

@@ -291,6 +291,22 @@ def test_documented_xbrl_entity_id_crosswalk_resolves_ids_and_names() -> None:
     assert df["utility_name_ferc1"].notna().any()
 
 
+def test_documented_monthly_to_yearly_generator_join_runs() -> None:
+    """The documented composite-key join returns generator-years with capacity."""
+    match = re.search(
+        r"```sql\n(-- Monthly generation next to.*?;)\n```",
+        JOINING_DOC.read_text(encoding="utf-8"),
+        re.DOTALL,
+    )
+    assert match, "no documented monthly-to-yearly generator join found"
+    df = _anonymous_duckdb().execute(match.group(1)).df()
+    assert {"plant_id_eia", "generator_id", "report_date", "capacity_mw"} <= set(
+        df.columns
+    )
+    assert not df.duplicated(["plant_id_eia", "generator_id", "report_date"]).any()
+    assert df["capacity_mw"].notna().mean() > 0.9
+
+
 def test_documented_utility_type_patterns_hold_for_published_tables() -> None:
     """`total` rows coexist with per-service rows in some Form 1 tables, not others."""
     con = _anonymous_duckdb()
