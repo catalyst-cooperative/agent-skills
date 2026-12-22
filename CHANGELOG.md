@@ -28,6 +28,8 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 - Claude plugin marketplace: plugins now install only the `skills/` directory instead of the whole repository, and carry descriptions, keywords, and links.
 - `SKILL.md` `metadata` is a string map, as the Agent Skills specification requires.
 - Pinned `duckdb-skills` updated to the latest upstream commit.
+- The skills declare the MIT license, matching the repository's `LICENSE`.
+- README: `dignified-python` removed from the related skills (it no longer exists upstream) and `dataviz-skills` added.
 - Development environment: DuckDB 2, newer tool versions, `markitdown` added, and the macOS floor raised to 14.
 
 ### Removed
