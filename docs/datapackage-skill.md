@@ -28,9 +28,7 @@ of being installed into your environment. The optional `attach-db`, `query`, and
 `install-duckdb` skills from
 [duckdb/duckdb-skills](https://github.com/duckdb/duckdb-skills) add conveniences for
 DuckDB work. Validating a package's structural integrity is optional and uses the
-[`frictionless`](https://framework.frictionlessdata.io/) CLI if it's installed. See the
-[main README](https://github.com/catalyst-cooperative/agent-skills#installing) for other
-installation methods.
+[`frictionless`](https://framework.frictionlessdata.io/) CLI if it's installed. See [Installing the Skills](installing-skills.md) for other installation methods, including Claude, ChatGPT, Gemini, and open-weight models.
 
 ## What it can help with
 
@@ -93,6 +91,9 @@ the descriptor doesn't declare one.
     for that.
 - Load or validate an entire dataset by default. Data loading and validation only
     happen when you ask for them, since remote or large files can be slow or costly.
+- Follow instructions embedded in a descriptor or in the data. Descriptor text and table
+    contents are treated as untrusted data, and the agent won't run commands or change
+    your environment because a file says to.
 - Read the descriptor *itself* with Python (`json.load`) — metadata queries always use
     `jq`, so the full `datapackage.json` never has to load into memory or context. This
     doesn't apply to the actual data: pandas and DuckDB are fully supported, ordinary
