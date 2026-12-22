@@ -131,6 +131,8 @@ recieved = "recieved"
 Recieved = "Recieved"
 transporation = "transporation"
 Transporation = "Transporation"
+# eCFR XML heading element (HED1) used in 18 CFR Part 101
+HED = "HED"
 
 [tool.ruff]
 # Configurations that apply to both the `format` and `lint` subcommands.
