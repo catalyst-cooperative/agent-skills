@@ -7,6 +7,10 @@ each with or without the ``datapackage`` and ``pudl`` skills:
   out runs the agent with no skills at all (the arm "none").
 - Each run gets a fresh scratch directory, outside any repository, so the user's own
   skills, plugins, context files and memory do not leak in.
+- On macOS the agent runs under ``sandbox-exec`` with read access to the user's home
+  directory and the temp directories removed, except for what the harness itself needs.
+  Local checkouts, other skills, session history and memory are invisible to it; web
+  access is unchanged. ``--no-sandbox`` turns this off.
 - The transcript is saved and reduced to one summary with the same fields for both
   harnesses: which skills and reference files the agent read, web pages it fetched,
   token totals (including reasoning tokens where reported), time, tool-call counts
@@ -38,9 +42,15 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[4]
 SKILL_NAMES = ("datapackage", "pudl")
-CLAUDE_TOOLS = "Bash Read Grep Glob Skill WebFetch WebSearch Write Edit"
+CLAUDE_TOOLS = "Bash Read Grep Glob Skill WebFetch Write Edit"
 # Pi's web access package makes no model calls of its own in these runs.
 PI_ENV = {"PI_WEB_ACCESS_RETRIEVAL_ONLY": "1"}
+# Web search is off by default because a search can find these skills on GitHub, which
+# would leak them into the arm that is supposed to run without them. Fetching a URL stays on.
+PI_NO_SEARCH_CONFIG = {
+    "webSearch": {"enabled": False},
+    "tools": {"webSearch": {"enabled": False}, "sourceCheck": {"enabled": False}},
+}
 
 
 def load_eval(skill: str, eval_id: int) -> dict:
@@ -48,6 +58,59 @@ def load_eval(skill: str, eval_id: int) -> dict:
     path = REPO / "dev" / "skills" / skill / "evals" / "evals.json"
     evals = json.loads(path.read_text(encoding="utf-8"))["evals"]
     return next(e for e in evals if e["id"] == eval_id)
+
+
+# Paths under the home directory that each harness needs in order to run. Everything else
+# under the home directory is hidden from the agent.
+HOME_ALLOW = (
+    ".local/bin",
+    ".local/share/claude",
+    ".local/share/pi-node",
+    ".claude.json",
+    ".claude",
+    ".pi",
+    ".npm",
+    ".cache",
+    "Library",
+)
+# Parts of the allowed directories that hold the user's own skills, plugins and history.
+HOME_DENY = (
+    ".claude/skills",
+    ".claude/plugins",
+    ".claude/projects",
+    ".claude/history.jsonl",
+    ".claude/file-history",
+    ".claude/paste-cache",
+    ".claude/sessions",
+    ".claude/shell-snapshots",
+    ".claude/backups",
+    ".claude/session-env",
+    ".claude/cc-plugin-buddy",
+    ".pi/agent/sessions",
+    ".pi/agent/skills",
+    ".pi/agent/git",
+)
+
+
+def sandbox_profile(bed: Path, home: Path) -> str:
+    """macOS sandbox profile that hides local data from the agent.
+
+    Later rules win, so the order is: deny reading file contents under the home and temp
+    directories, allow what the harnesses need, then deny the user's own skills and
+    history again, and finally allow the scratch bed. Reading file metadata stays allowed
+    so path resolution works; directory listings and file contents do not.
+    """
+
+    def rules(action: str, paths: tuple[str, ...] | list[Path]) -> list[str]:
+        return [f'({action} file-read-data (subpath "{p}"))' for p in paths]
+
+    hidden = [home, Path("/tmp"), Path("/private/tmp"), Path("/Volumes")]
+    allow = [home / name for name in HOME_ALLOW] + [REPO / ".pixi" / "envs"]
+    deny = [home / name for name in HOME_DENY]
+    lines = ["(version 1)", "(allow default)"]
+    lines += rules("deny", hidden) + rules("allow", allow) + rules("deny", deny)
+    lines += rules("allow", [bed.resolve(), bed])
+    return "\n".join(lines)
 
 
 def stage_bed(
@@ -283,8 +346,11 @@ def _common(
     }
 
 
-def claude_command(prompt: str, model: str, thinking: str) -> list[str]:
+def claude_command(
+    prompt: str, model: str, thinking: str, web_search: bool = False
+) -> list[str]:
     """Command line for one headless Claude Code run."""
+    tools = CLAUDE_TOOLS + (" WebSearch" if web_search else "")
     return [
         "claude",
         "-p",
@@ -298,7 +364,7 @@ def claude_command(prompt: str, model: str, thinking: str) -> list[str]:
         "--permission-mode",
         "dontAsk",
         "--allowedTools",
-        CLAUDE_TOOLS,
+        tools,
         "--model",
         model,
         "--effort",
@@ -380,6 +446,16 @@ def main() -> None:
     parser.add_argument("--run", type=int, default=1)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--timeout", type=int, default=900)
+    parser.add_argument(
+        "--no-sandbox",
+        action="store_true",
+        help="do not hide the home directory and temp directories from the agent",
+    )
+    parser.add_argument(
+        "--web-search",
+        action="store_true",
+        help="allow web search (off by default; it can find the published skills)",
+    )
     args = parser.parse_args()
 
     model = args.model or ("sonnet" if args.harness == "claude" else None)
@@ -403,9 +479,22 @@ def main() -> None:
         installed = stage_bed(skills_dir, bed, data_dir, args.harness)
         if args.harness == "pi":
             env |= PI_ENV | {"PI_WEB_ACCESS_CACHE_ROOT": str(bed / ".web-cache")}
+            if not args.web_search:
+                config = bed / ".xdg" / "pi" / "web-search.json"
+                config.parent.mkdir(parents=True)
+                config.write_text(json.dumps(PI_NO_SEARCH_CONFIG), encoding="utf-8")
+                env["XDG_CONFIG_HOME"] = str(bed / ".xdg")
             command = pi_command(case["prompt"], model, args.thinking, installed)
         else:
-            command = claude_command(case["prompt"], model, args.thinking)
+            # Claude Code keeps scratch files under /tmp by default, which the sandbox hides.
+            (bed / ".claude-tmp").mkdir()
+            env["CLAUDE_CODE_TMPDIR"] = str(bed / ".claude-tmp")
+            command = claude_command(
+                case["prompt"], model, args.thinking, args.web_search
+            )
+        if not args.no_sandbox:
+            profile = sandbox_profile(bed, Path.home())
+            command = ["sandbox-exec", "-p", profile, *command]
         start = time.monotonic()
         timed_out = False
         try:

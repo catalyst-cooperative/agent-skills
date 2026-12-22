@@ -104,8 +104,10 @@ The two harnesses produce the same summary fields, so their runs can be compared
     Point it at a `git archive <rev> skills` checkout to compare revisions.
 - `--model` and `--thinking` pick the model and its thinking level. For Pi the model is `provider/id`, as in `omlx/Qwen4-35B-A3B-oQ8e-mtp`, and the level is one of Pi's thinking levels. For Claude Code the level is passed as `--effort`.
 - `--local-metadata-dir` sets `PUDL_SKILL_LOCAL_DIR` in the "with skills" arm only, for metadata that PUDL has not published yet.
-- Pi runs use the `pi-web-access` package for web access, in retrieval-only mode so that it makes no model calls of its own. Claude Code gets `WebFetch` and `WebSearch`.
+- Pi runs use the `pi-web-access` package for web access, in retrieval-only mode so that it makes no model calls of its own. Claude Code gets `WebFetch`.
     Install the package once with `pi install npm:pi-web-access`.
+- Web search is off in both arms by default, so that an agent cannot find the skill content itself on the web. Page fetching stays on. Pass `--web-search` to turn search on.
+- On macOS each run executes under `sandbox-exec`, which hides the home directory, `/tmp` and mounted volumes except for what the harness needs and the scratch project, and hides the user's own skills and session history. Pass `--no-sandbox` to disable it.
 - `scripts/compare_evals.py <results-dir>` prints a markdown table with one row per saved run.
 - Repeat each run, because single runs vary by tens of percent:
 

@@ -201,7 +201,19 @@ def test_claude_command_sets_effort_model_and_web_tools() -> None:
     assert cmd[cmd.index("--effort") + 1] == "medium"
     assert cmd[cmd.index("--model") + 1] == "sonnet"
     tools = cmd[cmd.index("--allowedTools") + 1].split()
-    assert {"WebFetch", "WebSearch"} <= set(tools)
+    assert "WebFetch" in tools
+    assert "WebSearch" not in tools
+
+
+def test_claude_command_can_allow_web_search() -> None:
+    cmd = run_eval.claude_command("hello", "sonnet", "medium", web_search=True)
+    assert "WebSearch" in cmd[cmd.index("--allowedTools") + 1].split()
+
+
+def test_pi_search_is_disabled_but_fetching_is_not() -> None:
+    config = run_eval.PI_NO_SEARCH_CONFIG
+    assert config["webSearch"] == {"enabled": False}
+    assert set(config["tools"]) == {"webSearch", "sourceCheck"}
 
 
 def test_stage_bed_none_arm_installs_no_skills(tmp_path: Path) -> None:
@@ -249,3 +261,16 @@ def test_compare_table_has_a_row_per_run(tmp_path: Path) -> None:
     assert len(lines) == 3
     assert "usage-warnings.md" in lines[2]
     assert "395" in lines[2]
+
+
+def test_sandbox_profile_hides_home_but_allows_bed(tmp_path: Path) -> None:
+    profile = run_eval.sandbox_profile(tmp_path, Path("/Users/someone"))
+    lines = profile.splitlines()
+    deny_home = '(deny file-read-data (subpath "/Users/someone"))'
+    allow_bed = f'(allow file-read-data (subpath "{tmp_path}"))'
+    assert lines[1] == "(allow default)"
+    assert deny_home in lines
+    assert allow_bed in lines
+    # Later rules win, so the bed must be allowed after the home directory is denied.
+    assert lines.index(allow_bed) > lines.index(deny_home)
+    assert '(deny file-read-data (subpath "/Users/someone/.claude/skills"))' in lines

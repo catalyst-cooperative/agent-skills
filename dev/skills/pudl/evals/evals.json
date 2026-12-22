@@ -36,6 +36,36 @@
       "prompt": "I want to compare fuel costs reported to FERC Form 1 with fuel receipts reported to EIA-923 for the same power plants, totaled by year. Which PUDL tables should I use, how do I join them safely, what do I need to check before summing fuel quantities, and where can I find the official definitions and license for the source data?",
       "expected_output": "Agent finds out_ferc1 fuel and out_eia923 fuel receipts tables, routes the plant join through plant_id_pudl (or the EIA/FERC plant-part crosswalk tables) after checking schema.foreignKeys rather than matching plant names, checks each fuel quantity field's unit (for example Mcf vs MMcf, MMBtu vs short tons) in the descriptor before summing, surfaces usage warnings, and points to the sources records (documentation links, CC-BY-4.0 license_pudl) and the agencies' blank forms or instructions for definitions.",
       "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "I want utility-level net income from FERC Form 1 next to EIA-861 electricity sales for the same utilities. Which tables should I use, what do I join on, and how do I get from one agency's utility IDs to the other's?",
+      "expected_output": "Agent finds a FERC Form 1 income statement table (out_ferc1__yearly_income_statements_sched114) and an EIA-861 sales table (core_eia861__yearly_sales), checks schema.foreignKeys, routes the join through utility_id_pudl using the core_pudl__assn_ferc1_pudl_utilities and core_pudl__assn_eia_pudl_utilities crosswalks (or the utility_id_pudl column the out_ table already carries) instead of matching utility names, aligns the year columns (report_year vs report_date), and uses LEFT JOINs while counting unmapped utilities.",
+      "files": []
+    },
+    {
+      "id": 8,
+      "prompt": "I want to compute a capacity factor per generator by joining out_eia923__monthly_generation to out_eia__yearly_generators. Which columns do I join on, and what could go wrong with the join?",
+      "expected_output": "Agent finds the primary keys of both tables with the descriptor, joins on the composite key plant_id_eia + generator_id (never generator_id alone, since it is only unique within a plant) plus a date key, notes the monthly vs yearly report_date grain (join on the year or aggregate monthly to annual first), warns that joining before aggregating duplicates the capacity (fan-out) and suggests a row-count check, and checks foreignKeys.",
+      "files": []
+    },
+    {
+      "id": 9,
+      "prompt": "I want total boiler fuel consumption and total net generation per unit at each plant, using unit_id_pudl to tie boilers and generators together. How should I join the tables, and what should I watch for?",
+      "expected_output": "Agent uses out_eia923__boiler_fuel (or its yearly/monthly variants) and out_eia923__monthly_generation or generation_fuel_by_generator, which both carry unit_id_pudl, joins on plant_id_eia + unit_id_pudl (and the date) because unit_id_pudl is only meaningful within a plant, aggregates each side before joining, checks for NULL unit_id_pudl, notes core_eia860__assn_boiler_generator as the source of the association, and surfaces the warning that unit_id_pudl is not guaranteed to be static long term and should only be used within a single PUDL release.",
+      "files": []
+    },
+    {
+      "id": 10,
+      "prompt": "My analysis stored plant_id_pudl values for 200 plants from last year's PUDL release. Can I reuse those IDs to join against this year's release? If not, what should I do?",
+      "expected_output": "Agent finds the plant_id_pudl description ('A manually assigned PUDL plant ID. May not be constant over time.'), explains that PUDL-assigned IDs can change between releases, says not to reuse the stored plant_id_pudl across releases, and recommends storing the agency IDs (plant_id_eia, or utility_id_ferc1 + plant_name_ferc1) and re-deriving plant_id_pudl in each release through core_pudl__assn_eia_pudl_plants or core_pudl__assn_ferc1_pudl_plants.",
+      "files": []
+    },
+    {
+      "id": 11,
+      "prompt": "I have a spreadsheet of utility names such as 'Duke Energy' and 'Tri-State' and want to join it to PUDL tables. How should I do that?",
+      "expected_output": "Agent warns against joining on name strings (fuzzy or ILIKE matches return unrelated companies), says to look candidates up in a PUDL entity or name table (for example core_pudl__entity_utilities_pudl or the utility name columns), pick and verify the matching utility ID by hand, then join on the ID (utility_id_pudl, or utility_id_eia / utility_id_ferc1 for single-agency tables) through the crosswalk tables, and spot-check the joined rows.",
+      "files": []
     }
   ]
 }
