@@ -11,6 +11,7 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 - `pudl`: notes on raw FERC data (revised XBRL filings and how to deduplicate them, `utility_type` total rows, and linking raw respondent IDs to PUDL IDs and names).
 - `pudl`: an instruction to use the most integrated table that answers a question and to fall back to the raw FERC data, saying so, rather than refusing.
 - Every script answers `-h` and `--help`, and a test checks it.
+- A test that every relative link between the skill files resolves, including the heading a `#` fragment names.
 
 ### Changed
 
@@ -25,3 +26,7 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 ### Removed
 
 - The pandas, `s3fs`, polars and Polars CLI examples for reading PUDL data: DuckDB is the documented tool.
+
+### Fixed
+
+- `pudl`: the two links from the data sources reference to the source provenance section, broken when that heading was renamed.
