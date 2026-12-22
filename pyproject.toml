@@ -39,6 +39,10 @@ description = "Check that relative links between the skill files resolve"
 cmd = "pytest dev/tests/test_distribution.py -v"
 description = "Check that only the intended files are distributed to users"
 
+[tool.pixi.tasks.check-external-links]
+cmd = "lychee 'plugins/catalyst-cooperative/skills/**/*.md' 'plugins/catalyst-cooperative/skills/**/*.py'"
+description = "Check that the external links in the skills resolve (needs network; settings in lychee.toml)"
+
 [tool.pixi.tasks.test]
 depends-on = [
   "test-datapackage",
@@ -128,6 +132,7 @@ ripgrep = ">=15.1.0"
 duckdb-cli = ">=2,<3"
 pyyaml = ">=6.0.5,<7"
 jsonschema = ">=4.26.0,<5"
+lychee = ">=0.24.2,<0.25"
 
 [tool.mdformat]
 # Use "no" wrapping so paragraphs stay as single long lines, soft-wrapped in the editor.

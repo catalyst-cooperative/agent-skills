@@ -20,6 +20,7 @@ AGENTS.md export-ignore
 CLAUDE.md export-ignore
 dev export-ignore
 docs export-ignore
+lychee.toml export-ignore
 pixi.lock export-ignore
 prompts export-ignore
 pyproject.toml export-ignore

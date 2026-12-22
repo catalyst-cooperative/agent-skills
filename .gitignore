@@ -28,3 +28,6 @@ commit.txt
 
 # Longer PR description scratch file
 pr-description.md
+
+# lychee link-check cache
+.lycheecache

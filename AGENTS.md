@@ -25,6 +25,7 @@ Important top-level paths:
 - `pyproject.toml` - Pixi environment, tool dependencies, and `mdformat` config
 - `.pre-commit-config.yaml` - canonical lint, format, and check definitions
 - `.markdownlint.yaml` - Markdown lint rules tuned to the repo's formatting style
+- `lychee.toml` - external link checker settings
 - `skills-lock.json` - pinned external skill dependencies and metadata
 - `zensical.toml` - documentation site configuration
 
@@ -211,6 +212,7 @@ Useful repo tasks:
 - `pixi run test-pudl` - run the pudl reference-example test suite
 - `pixi run test-links` - check that relative links between the skill files resolve, including `#` fragments
 - `pixi run test-distribution` - check that only the intended files are distributed to users
+- `pixi run check-external-links` - check that the external links in the skill Markdown and scripts resolve, with lychee (needs network)
 - `pixi run test` - run every test suite in one command
 
 The tests are not a pre-commit hook, because they take too long to run on every commit.
@@ -266,8 +268,14 @@ If a task touches multiple file types, prefer `pixi run prek run --files ...` on
     It runs whenever a skill file changes, or on demand with `pixi run prek run skill-validator --all-files`; add `--verbose` to see the full report.
     Errors block the commit; warnings do not, until the `pudl` references fit under the 25,000-token warning threshold and the hook switches to `--strict`.
     The `skill-validator` workflow runs the latest release on pull requests that change the skills, annotates errors and warnings on the pull request, and writes the full report, with per-file token counts, to the job summary.
-    Neither checks external links.
+    Neither checks external links; lychee does (see below).
     To accept a finding on purpose, add the matching `skill-validator check` flag (such as `--allow-dirs` or `--exclude-token-paths`) to the hook's `args` and the workflow, and say why in a comment.
+- **External links**: `pixi run check-external-links` checks every external link in the skill Markdown and scripts with lychee, configured in `lychee.toml`.
+    It includes URLs in code spans and code blocks, which agents are most likely to fetch; `s3://` URIs are reported as unsupported.
+    It is not a pre-commit hook, because it needs network access and pre-commit.ci has none.
+    The `external-links` workflow runs it on pull requests that change the skills, and weekly, because links break whether or not the skills change.
+    Results are cached in `.lycheecache` for a day; pass `--cache=false` to recheck everything.
+    To skip a URL that is not a link, such as a base URL a script builds requests from, add an anchored regex to `exclude` in `lychee.toml`, with a comment saying why.
 - **Typos**: The `typos` checker excludes `plugins/catalyst-cooperative/skills/*/assets/` and certain generated reference tables because upstream data may contain canonical misspellings.
     Do not add spurious typo suppressions elsewhere.
 - **Line endings**: LF only. The `mixed-line-ending` hook enforces this; do not commit CRLF line endings.
