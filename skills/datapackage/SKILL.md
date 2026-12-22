@@ -9,7 +9,7 @@ description: >
   when the user has a datapackage.json and wants to know what's in it, how to query it
   efficiently, or how to connect its metadata to actual data files. Pairs well with
   dataset-specific skills (like `pudl`) that layer domain knowledge on top.
-license: CC-BY-4.0
+license: MIT
 compatibility: |
   Required CLI tools: jq >= 1.8
   Optional tools, run without installing into your environment (for example `uvx` or `uv run --with`): DuckDB >= 2 CLI, frictionless >= 5.19 (with fastparquet for Parquet support), pandas. Any tool that reads the data files works.
