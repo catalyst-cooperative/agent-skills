@@ -179,7 +179,8 @@ All paths are relative to the descriptor's own directory. Use `parts` to list th
 quarters and estimate how much data a query will read:
 
 ```bash
-PKG=assets/cache/ferceqr_datapackage.json
+CACHE=$(python scripts/fetch_descriptor.py --print-dir)
+PKG=$CACHE/ferceqr_datapackage.json
 
 # Most recent quarter and total size for each table
 jq -r '.resources[] | [.name, .parts[-1].path, .bytes] | @tsv' "$PKG"
@@ -214,14 +215,17 @@ tables (2006–present) are available for Form 714.
 
 ### PUDL integration status
 
-Always check whether a PUDL integrated table exists before falling back to raw
-per-form data. Integrated tables are cleaned, entity-resolved, and span all years with
-a uniform schema.
+Always give the user the most integrated version of a data product that answers their
+question. Integrated tables are cleaned, entity-resolved, subject to more quality
+controls, and span all years with a uniform schema, so check whether one exists before
+falling back to raw per-form data. If nothing integrated covers the question, use the
+raw data rather than stopping, and say that you did, so the user knows it is less
+processed.
 
 - **FERC Form 1**: Only some schedules have been integrated. See
     [FERC Form 1 Schedules](./ferc1-schedules.md) for the per-schedule breakdown.
-    For unintegrated Form 1 schedules, use the raw DBF- or XBRL-derived Parquet files
-    below. Only provide raw Form 1 data if a user **explicitly** requests it.
+    For unintegrated Form 1 schedules that are responsive to the question, use the raw
+    DBF- or XBRL-derived Parquet files below.
 - **FERC Forms 2, 6, and 60**: None of this data has been integrated into PUDL.
     It is only available through the raw per-form Parquet files.
 - **FERC Form 714**: Only the integrated PUDL tables span pre-2021 years.

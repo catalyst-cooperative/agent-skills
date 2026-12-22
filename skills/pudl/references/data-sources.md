@@ -13,7 +13,7 @@ PUDL's `pudl_parquet_datapackage.json` descriptor carries a top-level `sources` 
 listing every dataset PUDL ingests, each with source-level provenance, licensing, and a
 docs link. Locate or fetch it the same way as any other PUDL metadata — see step 1 of
 the workflow in `SKILL.md`, or run `python scripts/fetch_descriptor.py` for an offline
-copy cached at `assets/cache/pudl_parquet_datapackage.json`. Querying this array
+copy cached as `pudl_parquet_datapackage.json` in the descriptor cache directory. Querying this array
 directly keeps this reference synced with PUDL's nightly build automatically, with no
 separate file to keep up to date.
 
@@ -77,7 +77,8 @@ The **`name`** field is the short code used in:
 ## jq examples
 
 ```bash
-PKG=assets/cache/pudl_parquet_datapackage.json
+CACHE=$(python scripts/fetch_descriptor.py --print-dir)
+PKG=$CACHE/pudl_parquet_datapackage.json
 
 # Find a source by keyword in the title or keyword list
 jq '[.sources[] | select(.title | test("balancing authority"; "i"))]' "$PKG"

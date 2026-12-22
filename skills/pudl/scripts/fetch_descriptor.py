@@ -2,8 +2,11 @@
 """Download and cache PUDL datapackage descriptors from the nightly S3 build.
 
 Descriptors are updated nightly and are never bundled with the skill — they would
-become stale immediately. This script downloads copies into skills/pudl/assets/cache/
-for use in evals and offline testing.
+become stale immediately. This script downloads copies into a per-user cache directory
+outside the skill, so it works the same whether the skill is installed read-only,
+shared between projects, or developed in a checkout. The directory is
+$PUDL_SKILL_CACHE if set, else $XDG_CACHE_HOME/pudl-skill/descriptors, else
+~/.cache/pudl-skill/descriptors. Run with --print-dir to see where it is.
 
 A cached file younger than CACHE_TTL_SECONDS is reused as-is, with no network call —
 safe to re-run freely (e.g. once per agent turn) without re-downloading every time.
@@ -13,13 +16,12 @@ Usage:
     python scripts/fetch_descriptor.py                  # all descriptors, cache-aware
     python scripts/fetch_descriptor.py pudl_parquet_datapackage.json  # one file
     python scripts/fetch_descriptor.py --force           # bypass the cache
+    python scripts/fetch_descriptor.py --print-dir       # print the cache directory
 
 Only the descriptor filenames listed in _DESCRIPTOR_URLS are accepted; each maps to a
-fixed HTTPS URL on the public PUDL S3 bucket, and files are written only inside
-assets/cache/. Downloads are size-capped and must parse as a JSON object before they
+fixed HTTPS URL on the public PUDL S3 bucket, and files are written only inside the
+cache directory. Downloads are size-capped and must parse as a JSON object before they
 replace the cached copy. The script reads and writes nothing else.
-
-The cached files are gitignored.
 """
 
 import argparse
@@ -56,7 +58,17 @@ _DESCRIPTOR_URLS: dict[str, str] = {
 
 DESCRIPTORS: list[str] = list(_DESCRIPTOR_URLS)
 
-CACHE_DIR = Path(__file__).parent.parent / "assets" / "cache"
+
+def default_cache_dir() -> Path:
+    """Return the per-user descriptor cache directory (not inside the skill)."""
+    override = os.environ.get("PUDL_SKILL_CACHE")
+    if override:
+        return Path(override).expanduser()
+    base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+    return Path(base) / "pudl-skill" / "descriptors"
+
+
+CACHE_DIR = default_cache_dir()
 
 # S3 latency is occasionally spiky (observed multi-second time-to-first-byte, and
 # rare full stalls). These descriptors are at most a few MB; a real transfer that's
@@ -143,7 +155,15 @@ def main() -> None:
         action="store_true",
         help="Bypass the cache and refetch even if a fresh copy already exists.",
     )
+    parser.add_argument(
+        "--print-dir",
+        action="store_true",
+        help="Print the cache directory and exit without fetching anything.",
+    )
     args = parser.parse_args()
+    if args.print_dir:
+        print(CACHE_DIR)
+        return
     targets = args.files or DESCRIPTORS
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
