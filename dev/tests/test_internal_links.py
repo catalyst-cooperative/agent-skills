@@ -1,7 +1,8 @@
 """Check that relative links between the distributed skill files resolve.
 
-Every relative Markdown link in ``skills/`` must point at a file that exists, and a
-link with a ``#fragment`` must name a heading in the target file. Fragments are
+Every relative Markdown link in ``plugins/catalyst-cooperative/skills/`` must point at
+a file that exists, and a link with a ``#fragment`` must name a heading in the target
+file. Fragments are
 compared with the anchors GitHub generates from headings, which is also how agents
 and readers navigate the raw files. Links inside fenced code blocks are ignored, and
 so are ``#`` comment lines in those blocks, which are not headings. Needs no network.
@@ -14,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-SKILLS_DIR = Path(__file__).parents[2] / "skills"
+SKILLS_DIR = Path(__file__).parents[2] / "plugins" / "catalyst-cooperative" / "skills"
 MARKDOWN_FILES = sorted(SKILLS_DIR.glob("*/**/*.md"))
 
 FENCE_RE = re.compile(r"^\s*(```|~~~)")

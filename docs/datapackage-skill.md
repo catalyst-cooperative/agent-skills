@@ -102,5 +102,5 @@ the descriptor doesn't declare one.
 ## Learn more
 
 - [Frictionless Data Package specification](https://datapackage.org/)
-- [Skill source](https://github.com/catalyst-cooperative/agent-skills/tree/main/skills/datapackage)
+- [Skill source](https://github.com/catalyst-cooperative/agent-skills/tree/main/plugins/catalyst-cooperative/skills/datapackage)
 - [Using the PUDL Skill](pudl-skill.md) — PUDL-specific knowledge layered on top

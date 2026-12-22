@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "catalyst-cooperative",
+  "displayName": "Catalyst Cooperative",
+  "version": "2026.12.0",
+  "description": "Skills for working with open energy system data from Catalyst Cooperative's Public Utility Data Liberation (PUDL) project, and with any dataset described by a Frictionless Data Package.",
+  "author": {
+    "name": "Catalyst Cooperative",
+    "email": "hello@catalyst.coop",
+    "url": "https://catalyst.coop"
+  },
+  "homepage": "https://docs.catalyst.coop/agent-skills",
+  "repository": "https://github.com/catalyst-cooperative/agent-skills",
+  "license": "MIT",
+  "keywords": [
+    "pudl",
+    "catalyst-cooperative",
+    "energy",
+    "electricity",
+    "utilities",
+    "ferc",
+    "eia",
+    "epa",
+    "open-data",
+    "datapackage",
+    "frictionless",
+    "parquet",
+    "duckdb"
+  ]
+}

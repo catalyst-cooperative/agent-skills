@@ -23,6 +23,14 @@ jobs:
             exit 1
           fi
 
+      - name: Require that the tag matches the plugin version
+        run: |
+          version=$(jq -r .version plugins/catalyst-cooperative/plugin.json)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match plugin.json version $version; refusing to release." >&2
+            exit 1
+          fi
+
       - name: Build skill ZIPs
         run: |
           dev/scripts/build-skill-zips.sh dist "$GITHUB_SHA"

@@ -10,7 +10,7 @@ edited, only the *set* of resources/sources/fields is narrowed) so the tests can
 exercise the same query patterns without a network call.
 
 Usage:
-    python skills/pudl/scripts/fetch_descriptor.py pudl_parquet_datapackage.json
+    python plugins/catalyst-cooperative/skills/pudl/scripts/fetch_descriptor.py pudl_parquet_datapackage.json
     python dev/skills/pudl/scripts/build_metadata_fixture.py
 
 Rerun both commands whenever the fixture needs to reflect a newer PUDL schema
@@ -23,7 +23,10 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).parent.parent.parent.parent.parent
-sys.path.insert(0, str(REPO_ROOT / "skills" / "pudl" / "scripts"))
+sys.path.insert(
+    0,
+    str(REPO_ROOT / "plugins" / "catalyst-cooperative" / "skills" / "pudl" / "scripts"),
+)
 
 import fetch_descriptor
 
@@ -125,7 +128,7 @@ def main() -> None:
     if not CACHE.exists():
         raise SystemExit(
             f"Missing {CACHE}. Fetch it first:\n"
-            "  python skills/pudl/scripts/fetch_descriptor.py pudl_parquet_datapackage.json"
+            "  python plugins/catalyst-cooperative/skills/pudl/scripts/fetch_descriptor.py pudl_parquet_datapackage.json"
         )
     descriptor = json.loads(CACHE.read_text(encoding="utf-8"))
 

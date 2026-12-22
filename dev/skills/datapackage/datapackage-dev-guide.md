@@ -74,4 +74,4 @@ pixi run test-datapackage
 
 - Keep distributed skill docs free of references to dev-only paths and scripts.
 - If runtime agent guidance genuinely depends on an artifact, move that artifact
-    into distributed `skills/datapackage/` content first.
+    into distributed `plugins/catalyst-cooperative/skills/datapackage/` content first.

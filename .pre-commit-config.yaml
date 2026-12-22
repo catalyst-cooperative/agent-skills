@@ -86,7 +86,7 @@ repos:
       - id: last-updated
         name: update `last-updated` metadata in SKILL.md
         language: system
-        files: ^skills/.*/SKILL\.md$
+        files: ^plugins/.*/skills/.*/SKILL\.md$
         pass_filenames: true
         entry: |-
           bash -c '
