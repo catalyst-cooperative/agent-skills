@@ -174,6 +174,7 @@ Python in this repository is mostly utility scripting. Follow the style already 
 - prefer small helper functions over large inline script bodies
 - keep top-of-file module docstrings accurate when behavior changes
 - use UTF-8 when reading or writing text files
+- every script answers `-h` and `--help` with usage information and does nothing else (`dev/skills/pudl/tests/test_scripts_help.py` checks this for every script)
 - prefer standard library solutions unless a repo dependency is already the right fit
 
 When changing substantive script behavior, update docstrings and inline usage guidance to match.

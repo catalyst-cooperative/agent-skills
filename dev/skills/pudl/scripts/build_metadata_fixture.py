@@ -17,6 +17,7 @@ Rerun both commands whenever the fixture needs to reflect a newer PUDL schema
 (e.g. a field, description, or the unit registry changed upstream).
 """
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -118,6 +119,9 @@ def trim_resource(resource: dict, fields: list[str] | None) -> dict:
 
 
 def main() -> None:
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args()
     if not CACHE.exists():
         raise SystemExit(
             f"Missing {CACHE}. Fetch it first:\n"
