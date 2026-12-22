@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the skills in this repository are recorded here.
+All notable changes to the skills in this repository are recorded here, one entry per change as it is made.
 The plugin carries one version, the date tag of its release without the leading `v` (tag `v2026.12.0` is plugin version `2026.12.0`).
 The skills are not versioned separately; each `SKILL.md` carries a `last-updated` date.
 
@@ -29,10 +29,10 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 - The repository is now a single plugin, `catalyst-cooperative`, that follows the Agent Plugins 1.1.0 specification (`plugins/catalyst-cooperative/plugin.json`, with an icon), and the Claude marketplace lists only that plugin.
     Installs copy only the plugin directory instead of the whole repository.
     Existing users of `pudl-data` or `frictionless-datapackage` should install `catalyst-cooperative` instead; the skills appear as `catalyst-cooperative:pudl` and `catalyst-cooperative:datapackage`.
-- `SKILL.md` `metadata` is a string map, as the Agent Skills specification requires.
-- Pinned `duckdb-skills` updated to the latest upstream commit.
 - The skills declare the MIT license, matching the repository's `LICENSE`.
 - README: `dignified-python` removed from the related skills (it no longer exists upstream) and `dataviz-skills` added.
+- `SKILL.md` `metadata` is a string map, as the Agent Skills specification requires.
+- Pinned `duckdb-skills` updated to the latest upstream commit.
 - Development environment: DuckDB 2, newer tool versions, `markitdown` added, and the macOS floor raised to 14.
 
 ### Removed
