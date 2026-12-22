@@ -192,7 +192,7 @@ Three kinds of documentation explain what the EQR tables contain and who files t
     [§ 35.41, Market behavior rules](https://www.ecfr.gov/current/title-18/section-35.41) also references the reports.
     The regulation points to FERC's website guidance for the report format and defines no fields, so it cannot replace the data dictionary.
     The eCFR never uses the name "Form 920" for the EQR.
-    Fetch just that section from the link above rather than the whole part.
+    Print one section with the API recipe in [Reading the eCFR](./ferc-ecfr.md#the-ecfr-versioner-api), using `part=35&section=35.10b`.
 
 - **FERC's own EQR page** — the descriptor's `sources[0].path` links to it, for the current filing guidance and software.
 
