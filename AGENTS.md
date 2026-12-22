@@ -196,6 +196,7 @@ Useful repo tasks:
 - `pixi run install-skills` - install the external skills pinned in `skills-lock.json`
 - `pixi run test-datapackage` - run the datapackage reference-example test suite
 - `pixi run test-pudl` - run the pudl reference-example test suite
+- `pixi run test-links` - check that relative links between the skill files resolve, including `#` fragments
 - `pixi run test` - run every skill's test suite in one command
 
 This repository targets modern Python only; do not add `from __future__ import annotations`.

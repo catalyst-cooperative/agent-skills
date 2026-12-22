@@ -26,8 +26,12 @@ description = "Run the datapackage skill test suite"
 cmd = "pytest dev/skills/pudl/tests/ -v"
 description = "Run the pudl skill test suite"
 
+[tool.pixi.tasks.test-links]
+cmd = "pytest dev/tests/test_internal_links.py -v"
+description = "Check that relative links between the skill files resolve"
+
 [tool.pixi.tasks.test]
-depends-on = ["test-datapackage", "test-pudl"]
+depends-on = ["test-datapackage", "test-pudl", "test-links"]
 description = "Run every skill's test suite. Add new per-skill test tasks to depends-on here."
 
 [tool.pixi.tasks.docs-build]

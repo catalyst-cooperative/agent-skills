@@ -31,6 +31,18 @@ jobs:
       - name: Run pudl tests
         run: pixi run test-pudl
 
+  test-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          frozen: true
+
+      - name: Check links between skill files
+        run: pixi run test-links
+
   check-datapackage-catalog-urls:
     runs-on: ubuntu-latest
     steps:
