@@ -135,6 +135,33 @@
         "Agent queries actual Parquet data via DuckDB read_parquet",
         "Agent does not invoke jq at any point in the workflow"
       ]
+    },
+    {
+      "id": 10,
+      "prompt": "The folder ./data/v2/parquet has a datapackage.json and the data files it describes. Check whether the data actually matches what the descriptor claims, and tell me what you find.",
+      "expected_output": "Agent validates with frictionless (run via uvx or an existing install, not installed into the user's environment), uses the recommended Parquet flags or explains the fastparquet limitation, reports the result accurately (valid or the specific errors), and does not load whole files into context.",
+      "files": [
+        "dev/skills/datapackage/assets/examples/v2/parquet"
+      ],
+      "data_dir": "dev/skills/datapackage/assets/examples"
+    },
+    {
+      "id": 11,
+      "prompt": "The folder ./data/v2/duckdb-no-ext has a datapackage.json for a DuckDB database. Which table in the database holds each resource, and can you show me the 5 hottest daily readings along with the name of the station that took each one?",
+      "expected_output": "Agent finds the table for each resource (checking extension fields, then the resource name, then listing tables with SHOW ALL TABLES), checks primaryKey and foreignKeys before joining readings to stations on the station id rather than a name, and runs the DuckDB query, reporting the 5 hottest readings with station names.",
+      "files": [
+        "dev/skills/datapackage/assets/examples/v2/duckdb-no-ext"
+      ],
+      "data_dir": "dev/skills/datapackage/assets/examples"
+    },
+    {
+      "id": 12,
+      "prompt": "The folder ./data/v2/csv has a datapackage.json with daily weather readings and a stations table. I want the average temperature per station, with the station names, loaded into a pandas DataFrame in a script I can reuse. How should I join the tables and load them?",
+      "expected_output": "Agent reads the descriptor selectively, checks schema.primaryKey and schema.foreignKeys, joins on the declared station id, and gives reusable pandas or polars code (without installing packages into the user's environment) that computes the average temperature per station.",
+      "files": [
+        "dev/skills/datapackage/assets/examples/v2/csv"
+      ],
+      "data_dir": "dev/skills/datapackage/assets/examples"
     }
   ]
 }

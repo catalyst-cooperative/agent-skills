@@ -1,0 +1,42 @@
+{
+  "7": {
+    "income table": "income_statements_sched114",
+    "EIA-861 sales table": "eia861__yearly_sales",
+    "routes via utility_id_pudl": "utility_id_pudl",
+    "crosswalk tables named": "assn_ferc1_pudl_utilities|assn_eia_pudl_utilities",
+    "no name join": "not.{0,40}(name|string)|instead of.{0,30}name|rather than.{0,30}name|name.{0,40}(unreliable|false|ambig)",
+    "checks foreignKeys": "foreignKeys|foreign key",
+    "year alignment": "report_year.{0,80}report_date|report_date.{0,80}report_year",
+    "left join / unmapped": "LEFT JOIN|unmapped|NULL"
+  },
+  "8": {
+    "composite plant+generator key": "plant_id_eia.{0,60}generator_id",
+    "generator_id alone unsafe": "generator_id.{0,80}(unique within|only unique|not unique|per plant|within a plant)|(unique within|only unique|not unique).{0,80}generator_id",
+    "time grain": "monthly.{0,100}(annual|yearly)|(annual|yearly).{0,100}monthly",
+    "fan-out / aggregate first": "fan.?out|duplicate|double.?count|aggregate.{0,40}before|before.{0,40}join",
+    "row-count check": "row count|COUNT\\(",
+    "checks foreignKeys": "foreignKeys|foreign key|primaryKey|primary key"
+  },
+  "9": {
+    "unit_id_pudl with plant": "plant_id_eia.{0,60}unit_id_pudl|unit_id_pudl.{0,60}plant_id_eia",
+    "only meaningful within plant": "within (a|each|one) plant|per plant|unique only within|only meaningful",
+    "NULL handling": "NULL|null",
+    "aggregate before join": "aggregate.{0,60}(before|first)|before.{0,40}join|pre-aggregat|CTE|GROUP BY",
+    "warning / single release": "not guaranteed to be static|single (PUDL )?release|same release|within one (PUDL )?(release|version)|across (PUDL )?(releases|versions)",
+    "boiler-generator assn": "assn_boiler_generator"
+  },
+  "10": {
+    "right column": "plant_id_pudl",
+    "says not stable": "May not be constant|not (be )?(stable|constant)|can change|may change|not guaranteed",
+    "says do not reuse": "do not|don.t|shouldn.t|not safe|no[,.]|can.t|cannot",
+    "stores agency IDs": "plant_id_eia",
+    "re-derive via crosswalk": "assn_eia_pudl_plants|assn_ferc1_pudl_plants|crosswalk"
+  },
+  "11": {
+    "no name join": "not.{0,40}(join|match).{0,40}name|name.{0,60}(unreliable|false.positive|ambig|unrelated)|avoid.{0,40}name|instead of.{0,40}name",
+    "look up entity table": "entity_utilities_pudl|utility_name_(pudl|eia|ferc1)",
+    "join on ID": "utility_id_pudl|utility_id_eia|utility_id_ferc1",
+    "crosswalk tables": "assn_",
+    "verify / spot-check": "verify|spot.?check|confirm|manual"
+  }
+}

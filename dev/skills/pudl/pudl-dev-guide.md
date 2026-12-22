@@ -77,3 +77,29 @@ keep using the `uv`-venv pattern rather than fighting the pixi solver.
     It makes live requests, so a failure may mean the docs site moved a page or is temporarily down.
 - **Version floors** — `test_data_access.py` asserts DuckDB 2+, the minimum documented in `skills/pudl/references/data-access.md`, and runs the DuckDB `CREATE SECRET` statement read directly from that file.
 - **markitdown pin** — the venv fixture installs the version pinned in `references/data-sources.md` on Python 3.14, the newest version markitdown supports (its dependencies lack wheels for newer releases).
+
+## Running an eval headlessly
+
+`scripts/run_eval.py` runs one prompt from `evals/evals.json` through Claude Code (`--harness claude`) or the Pi coding agent (`--harness pi`) in a scratch project, and records which skills and reference files the agent read, the web pages it fetched, token totals (with reasoning tokens where the harness reports them), time, tool-call counts, errors, and the final answer.
+The two harnesses produce the same summary fields, so their runs can be compared directly.
+
+- `--skills-dir` installs the `datapackage` and `pudl` skills from that directory, which is the "with skills" arm. Leave it out for the "without skills" arm.
+    Point it at a `git archive <rev> plugins/catalyst-cooperative/skills` checkout to compare revisions.
+- `--model` and `--thinking` pick the model and its thinking level. For Pi the model is `provider/id`, as in `omlx/Qwen4-35B-A3B-oQ8e-mtp`, and the level is one of Pi's thinking levels. For Claude Code the level is passed as `--effort`.
+- `--local-metadata-dir` sets `PUDL_SKILL_LOCAL_DIR` in the "with skills" arm only, for metadata that PUDL has not published yet.
+- Pi runs use the `pi-web-access` package for web access, in retrieval-only mode so that it makes no model calls of its own. Claude Code gets `WebFetch`.
+    Install the package once with `pi install npm:pi-web-access`.
+- Web search is off in both arms by default, so that an agent cannot find the skill content itself on the web. Page fetching stays on. Pass `--web-search` to turn search on.
+- On macOS each run executes under `sandbox-exec`, which hides the home directory, `/tmp` and mounted volumes except for what the harness needs and the scratch project, and hides the user's own skills and session history. Pass `--no-sandbox` to disable it.
+- `scripts/compare_evals.py <results-dir>` prints a markdown table with one row per saved run.
+- Repeat each run, because single runs vary by tens of percent:
+
+```bash
+pixi run python dev/skills/pudl/scripts/run_eval.py \
+    --harness pi --model inference.coop/deepseek-flash-green --thinking medium \
+    --skills-dir plugins/catalyst-cooperative/skills --local-metadata-dir $PUDL_OUTPUT \
+    --eval-id 3 --run 1 --out /tmp/evalbed/results
+pixi run python dev/skills/pudl/scripts/compare_evals.py /tmp/evalbed/results
+```
+
+Run `python scripts/fetch_descriptor.py` once first so every run reads the same warm descriptor cache.

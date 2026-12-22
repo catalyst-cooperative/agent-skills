@@ -54,6 +54,7 @@ nav = [
   { "Development" = [
     { "Agent Sandbox" = "agent-sandbox.md" },
     { "Datapackage Evals" = "datapackage-evals.md" },
+    { "PUDL Evals" = "pudl-evals.md" },
     { "Skill Evals" = "skill-evals.md" },
   ] },
 ]
