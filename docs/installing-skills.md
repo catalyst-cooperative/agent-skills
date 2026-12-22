@@ -5,6 +5,8 @@ icon: lucide/download
 # Installing the Skills
 
 The `pudl` and `datapackage` skills follow the open [Agent Skills](https://agentskills.io) format, so they work in many different AI tools.
+They are packaged as one plugin, `catalyst-cooperative`, that follows the open [Agent Plugins](https://agent-plugins.org) specification.
+A plugin is simply a folder with a manifest and the skills inside it, and tools that read the specification, or Claude's marketplace format, can install both skills in one step.
 This page helps you choose the right way to install them for the tool you already use.
 You don't need to be a programmer to follow it, but the easiest routes involve typing a command or two.
 
@@ -32,18 +34,16 @@ Chat websites and apps are easier to start with, but they often block internet a
 ## Claude Desktop, Cowork, and Claude Code
 
 This repository is a Claude *plugin marketplace*.
-You add it once, then install the plugin you want.
-Two plugins are available:
-
-- `pudl-data` installs the `pudl` skill together with the `datapackage` skill it builds on.
-    Choose this one for PUDL data.
-- `frictionless-datapackage` installs only the `datapackage` skill, for working with any Frictionless Data Package.
+You add it once, then install the `catalyst-cooperative` plugin.
+It contains the `pudl` skill and the `datapackage` skill that `pudl` builds on.
+In Claude Code the skills appear as `catalyst-cooperative:pudl` and `catalyst-cooperative:datapackage`.
+To use only the `datapackage` skill, which works with any Frictionless Data Package, install it with [`npx skills`](#coding-agents) or upload its ZIP file instead.
 
 ### In the Claude desktop app and Cowork
 
 1. Open **Customize** (or **Plugins** in the sidebar).
 1. Choose **Add marketplace** and enter `catalyst-cooperative/agent-skills`.
-1. Install **pudl-data**.
+1. Install **catalyst-cooperative**.
 
 The exact labels vary between app versions.
 See Anthropic's [Cowork plugins guide](https://claude.com/docs/cowork/guide/plugins) if yours looks different.
@@ -56,7 +56,7 @@ Run these in a Claude Code session:
 
 ```text
 /plugin marketplace add catalyst-cooperative/agent-skills
-/plugin install pudl-data@catalyst-cooperative-agent-skills
+/plugin install catalyst-cooperative@catalyst-cooperative-agent-skills
 ```
 
 Check the install with `/skills`.
@@ -109,15 +109,15 @@ It asks which agents to install for.
 `-g` installs for you in every project, and leaving it off installs only into the current folder.
 To skip the question, add `-a` and an agent name, for example `-a codex`.
 
-| Agent          | Name for `-a`    | Native alternative                                                                                                                               |
-| -------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Claude Code    | `claude-code`    | [Plugin marketplace](#in-claude-code)                                                                                                            |
-| Codex          | `codex`          | `codex plugin marketplace add catalyst-cooperative/agent-skills`, then install from `/plugins`                                                   |
-| Gemini CLI     | `gemini-cli`     | `gemini skills install https://github.com/catalyst-cooperative/agent-skills.git --path skills/pudl`, then again with `--path skills/datapackage` |
-| GitHub Copilot | `github-copilot` | `copilot plugin marketplace add catalyst-cooperative/agent-skills`, then `copilot plugin install pudl-data@catalyst-cooperative-agent-skills`    |
-| OpenCode       | `opencode`       | none; use the installer                                                                                                                          |
-| Pi             | `pi`             | `pi install git:github.com/catalyst-cooperative/agent-skills`                                                                                    |
-| Cursor         | `cursor`         | none for individual accounts; use the installer                                                                                                  |
+| Agent          | Name for `-a`    | Native alternative                                                                                                                                                                                         |
+| -------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code    | `claude-code`    | [Plugin marketplace](#in-claude-code)                                                                                                                                                                      |
+| Codex          | `codex`          | `codex plugin marketplace add catalyst-cooperative/agent-skills`, then install from `/plugins`                                                                                                             |
+| Gemini CLI     | `gemini-cli`     | `gemini skills install https://github.com/catalyst-cooperative/agent-skills.git --path plugins/catalyst-cooperative/skills/pudl`, then again with `--path plugins/catalyst-cooperative/skills/datapackage` |
+| GitHub Copilot | `github-copilot` | `copilot plugin marketplace add catalyst-cooperative/agent-skills`, then `copilot plugin install catalyst-cooperative@catalyst-cooperative-agent-skills`                                                   |
+| OpenCode       | `opencode`       | none; use the installer                                                                                                                                                                                    |
+| Pi             | `pi`             | none; use the installer                                                                                                                                                                                    |
+| Cursor         | `cursor`         | none for individual accounts; use the installer                                                                                                                                                            |
 
 For VS Code, turn on the `chat.plugins.enabled` setting, then add `catalyst-cooperative/agent-skills` as a marketplace from **Chat: Open Customizations > Browse**.
 See [Agent plugins in VS Code](https://code.visualstudio.com/docs/copilot/customization/agent-plugins).
@@ -196,5 +196,6 @@ If the agent doesn't seem to know about PUDL:
 - [Anthropic: Use skills in Claude](https://support.claude.com/en/articles/12512180-using-skills-in-claude)
 - [OpenAI: Skills in ChatGPT](https://help.openai.com/en/articles/20001066-skills-in-chatgpt)
 - [Google: Create and manage skills for Gemini Apps](https://support.google.com/gemini?p=pn_skills)
+- [Agent Plugins: the open plugin specification](https://agent-plugins.org) and [Vercel's guide to it](https://vercel.com/kb/guide/agent-plugins)
 - [The `skills` installer](https://github.com/vercel-labs/skills)
 - [Ask a question or report a problem](https://github.com/catalyst-cooperative/agent-skills/issues)

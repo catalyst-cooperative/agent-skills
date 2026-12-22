@@ -29,7 +29,7 @@ Two kinds of fixture back the pudl test suite:
     provenance, and the `unit_registry`.
 
 - **FERC EQR descriptor** — `test_ferceqr_descriptor.py` has no checked-in fixture.
-    It downloads `ferceqr/datapackage.json` through `skills/pudl/scripts/fetch_descriptor.py`
+    It downloads `ferceqr/datapackage.json` through `plugins/catalyst-cooperative/skills/pudl/scripts/fetch_descriptor.py`
     into the per-user cache directory (`fetch_descriptor.py --print-dir`; reused for 24 hours) and checks the
     descriptor's shape, the jq snippets, and the column names documented in
     `data-access.md` against it, plus a few small live Parquet reads.
@@ -44,7 +44,7 @@ Regenerate it whenever PUDL's upstream schema changes in a way the tests
 depend on (a new field, a changed description, a `unit_registry` update):
 
 ```bash
-pixi run python skills/pudl/scripts/fetch_descriptor.py pudl_parquet_datapackage.json
+pixi run python plugins/catalyst-cooperative/skills/pudl/scripts/fetch_descriptor.py pudl_parquet_datapackage.json
 pixi run python dev/skills/pudl/scripts/build_metadata_fixture.py
 pixi run prek run pretty-format-json --files dev/skills/pudl/assets/pudl_parquet_datapackage_sample.json
 pixi run test-pudl
@@ -71,8 +71,8 @@ keep using the `uv`-venv pattern rather than fighting the pixi solver.
 
 - Keep distributed skill docs free of references to dev-only paths and scripts.
 - If runtime agent guidance genuinely depends on an artifact, move that
-    artifact into distributed `skills/pudl/` content first.
-- **Link check** — `test_skill_links.py` extracts every literal `docs.catalyst.coop` URL from `skills/pudl/` and asserts it returns 200.
+    artifact into distributed `plugins/catalyst-cooperative/skills/pudl/` content first.
+- **Link check** — `test_skill_links.py` extracts every literal `docs.catalyst.coop` URL from `plugins/catalyst-cooperative/skills/pudl/` and asserts it returns 200.
     URLs with placeholders are skipped.
     It makes live requests, so a failure may mean the docs site moved a page or is temporarily down.
 - **Version floors** — `test_data_access.py` asserts DuckDB 2+, the minimum documented in `skills/pudl/references/data-access.md`, and runs the DuckDB `CREATE SECRET` statement read directly from that file.

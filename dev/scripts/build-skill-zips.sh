@@ -1,6 +1,7 @@
 #!/bin/sh
 # Build one upload-ready ZIP per skill for chat apps: dist/<skill>.zip holding <skill>/SKILL.md etc.
 # Usage: dev/scripts/build-skill-zips.sh [OUT_DIR] [REV]
+# Skills come from the plugin's skills/ directory; REV may be any commit or tree.
 # Only tracked files at REV are included; hidden files (such as .gitignore) are dropped
 # because some chat uploaders reject them.
 set -eu
@@ -28,10 +29,12 @@ rev=${2:-HEAD}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 
-for dir in skills/*/; do
+skills_dir=plugins/catalyst-cooperative/skills
+
+for dir in "$skills_dir"/*/; do
     skill=$(basename "$dir")
     rm -f "$out/$skill.zip"
-    git archive --format=zip --prefix="$skill/" -o "$out/$skill.zip" "$rev:skills/$skill"
+    git archive --format=zip --prefix="$skill/" -o "$out/$skill.zip" "$rev:$skills_dir/$skill"
     # Remove hidden files and any directory entries left empty by that.
     zip -q -d "$out/$skill.zip" '*/.*' >/dev/null 2>&1 || true
 done
