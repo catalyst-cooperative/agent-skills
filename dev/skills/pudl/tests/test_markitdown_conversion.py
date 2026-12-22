@@ -20,6 +20,8 @@ that agents may still run into (e.g. a user-supplied Word memo or spreadsheet).
 Run:  pixi run pytest dev/skills/pudl/tests/test_markitdown_conversion.py -v
 """
 
+import re
+import shlex
 import subprocess
 import urllib.request
 from pathlib import Path
@@ -41,6 +43,34 @@ FERC3Q_ELECTRIC_HTML_URL = (
 )
 
 
+def _run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+    """Run a command, failing the test with its full output if it exits non-zero.
+
+    A bare CalledProcessError from `check=True` + `capture_output=True` hides the
+    child's stderr, which makes transient failures (a flaky `uv` install, a network
+    blip) impossible to diagnose after the fact.
+    """
+    result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        pytest.fail(
+            f"command failed with exit code {result.returncode}: {' '.join(cmd)}\n"
+            f"--- stdout ---\n{result.stdout}\n--- stderr ---\n{result.stderr}",
+            pytrace=False,
+        )
+    return result
+
+
+DOCS_DIR = Path(__file__).parents[4] / "skills/pudl/references"
+
+
+def _documented_markitdown_version() -> str:
+    """The markitdown version pinned in references/data-sources.md."""
+    doc = Path(__file__).parents[4] / "skills/pudl/references/data-sources.md"
+    match = re.search(r"markitdown\[pdf,docx\]==([\d.]+)", doc.read_text("utf-8"))
+    assert match, "markitdown install line with a pinned version not found"
+    return match.group(1)
+
+
 @pytest.fixture(scope="module")
 def markitdown_venv(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Build the throwaway venv the documented pattern calls for, once per module.
@@ -51,31 +81,23 @@ def markitdown_venv(tmp_path_factory: pytest.TempPathFactory) -> Path:
     generate the .xlsx/.docx fixtures below, not to run markitdown itself).
     """
     venv_dir = tmp_path_factory.mktemp("markitdown-venv")
-    subprocess.run(["uv", "venv", str(venv_dir)], check=True, capture_output=True)
-    subprocess.run(
+    _run(["uv", "venv", "--python", "3.14", str(venv_dir)])
+    _run(
         [
             "uv",
             "pip",
             "install",
             "--python",
             str(venv_dir),
-            "markitdown[pdf,xlsx,docx]",
+            f"markitdown[pdf,xlsx,docx]=={_documented_markitdown_version()}",
             "python-docx",
-        ],
-        check=True,
-        capture_output=True,
+        ]
     )
     return venv_dir
 
 
 def _convert(markitdown_venv: Path, path: Path) -> str:
-    result = subprocess.run(
-        [str(markitdown_venv / "bin" / "markitdown"), str(path)],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return result.stdout
+    return _run([str(markitdown_venv / "bin" / "markitdown"), str(path)]).stdout
 
 
 def _download(url: str, destination: Path) -> None:
@@ -95,6 +117,22 @@ def test_markitdown_converts_pdf(markitdown_venv: Path, tmp_path: Path) -> None:
 
     assert "Form 714" in text
     assert "Instructions" in text
+
+
+def test_documented_uvx_command_converts_pdf(tmp_path: Path) -> None:
+    """The ephemeral `uvx` command documented in data-sources.md runs as written."""
+    doc = (DOCS_DIR / "data-sources.md").read_text(encoding="utf-8")
+    match = re.search(
+        r"^uvx (--python \S+ --from \"markitdown\S+\") markitdown ", doc, re.MULTILINE
+    )
+    assert match, "documented uvx markitdown command not found"
+    flags = shlex.split(match.group(1))
+    pdf_path = tmp_path / "ferc714_instructions.pdf"
+    _download(FERC714_INSTRUCTIONS_PDF_URL, pdf_path)
+
+    text = _run(["uvx", *flags, "markitdown", str(pdf_path)]).stdout
+
+    assert "Form 714" in text
 
 
 def test_markitdown_converts_html(markitdown_venv: Path, tmp_path: Path) -> None:
@@ -121,11 +159,7 @@ def test_markitdown_converts_xlsx(markitdown_venv: Path, tmp_path: Path) -> None
         "ws['B2'] = 100.5\n"
         f"wb.save({str(xlsx_path)!r})\n"
     )
-    subprocess.run(
-        [str(markitdown_venv / "bin" / "python"), "-c", build_script],
-        check=True,
-        capture_output=True,
-    )
+    _run([str(markitdown_venv / "bin" / "python"), "-c", build_script])
 
     text = _convert(markitdown_venv, xlsx_path)
 
@@ -144,11 +178,7 @@ def test_markitdown_converts_docx(markitdown_venv: Path, tmp_path: Path) -> None
         "d.add_paragraph('Schedule 204 line 5 should reference Comanche station.')\n"
         f"d.save({str(docx_path)!r})\n"
     )
-    subprocess.run(
-        [str(markitdown_venv / "bin" / "python"), "-c", build_script],
-        check=True,
-        capture_output=True,
-    )
+    _run([str(markitdown_venv / "bin" / "python"), "-c", build_script])
 
     text = _convert(markitdown_venv, docx_path)
 

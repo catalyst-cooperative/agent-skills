@@ -28,7 +28,7 @@ OUT = Path(__file__).parent.parent / "assets" / "pudl_parquet_datapackage_sample
 
 # Top-level sources kept, chosen to cover the lookups documented in data-sources.md:
 # keyword/title search ("balancing authority" -> eia930, "CEMS" -> epacems), a known
-# short code -> docs URL (ferc1), and sources with no documentation page (mshamines).
+# short code -> docs URL (ferc1), and sources with no documentation page (ferc2).
 SOURCE_NAMES = [
     "eia860",
     "eia923",
@@ -36,7 +36,7 @@ SOURCE_NAMES = [
     "epacems",
     "ferc1",
     "ferc714",
-    "mshamines",
+    "ferc2",
     "pudl",
 ]
 
@@ -138,11 +138,21 @@ def main() -> None:
             "unit_registry",
         )
     }
-    sample["sources"] = [trim_source(sources_by_name[name]) for name in SOURCE_NAMES]
     sample["resources"] = [
         trim_resource(resources_by_name[name], fields)
         for name, fields in RESOURCE_FIELDS.items()
     ]
+    # Resources reference package-level sources by title, so keep every source a kept
+    # resource refers to, in addition to the explicitly requested ones.
+    referenced_titles = {
+        source["title"] for r in sample["resources"] for source in r.get("sources", [])
+    }
+    source_names = list(SOURCE_NAMES) + [
+        name
+        for name, source in sources_by_name.items()
+        if source["title"] in referenced_titles and name not in SOURCE_NAMES
+    ]
+    sample["sources"] = [trim_source(sources_by_name[name]) for name in source_names]
 
     OUT.write_text(
         json.dumps(sample, indent=2, ensure_ascii=True) + "\n", encoding="utf-8"

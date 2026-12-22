@@ -47,7 +47,7 @@ def resource_by_name(descriptor: dict, name: str) -> dict:
 def test_duckdb_sql_df_stations(version: str) -> None:
     """duckdb.sql(...).df() returns a pandas DataFrame for a Parquet file."""
     path = str(EXAMPLES / version / "parquet" / "stations.parquet")
-    df = duckdb.sql(f"SELECT * FROM read_parquet('{path}') LIMIT 100").df()
+    df = duckdb.sql(f"SELECT * FROM read_parquet('{path}') LIMIT 100").df()  # pyrefly: ignore [missing-attribute]
     assert isinstance(df, pd.DataFrame), (
         f"{version}/parquet/stations: expected pandas DataFrame from .df(), "
         f"got {type(df)}"
@@ -189,6 +189,7 @@ def test_duckdb_join_driven_by_foreign_keys(version: str) -> None:
     readings_path = str(EXAMPLES / version / "csv" / readings["path"])
     stations_path = str(EXAMPLES / version / "csv" / stations["path"])
 
+    # pyrefly: ignore [missing-attribute]
     df = duckdb.sql(f"""
         SELECT r.{local_field}, r.date, r.temp_max_c, s.station_name, s.elevation_m
         FROM read_csv('{readings_path}') AS r
@@ -203,6 +204,7 @@ def test_duckdb_join_driven_by_foreign_keys(version: str) -> None:
 
     # Every reading should find its station -- if the foreignKeys fields were wrong,
     # this join would silently drop rows instead of erroring.
+    # pyrefly: ignore [missing-attribute]
     joined_count = duckdb.sql(f"""
         SELECT count(*)
         FROM read_csv('{readings_path}') AS r

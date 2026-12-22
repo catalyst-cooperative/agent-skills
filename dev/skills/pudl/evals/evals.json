@@ -10,7 +10,7 @@
     {
       "id": 2,
       "prompt": "I want to load the out_eia923__generation table in a script. I don't have PUDL installed locally \u2014 can I get it from S3? Show me the code.",
-      "expected_output": "Agent provides clean, working pandas (or DuckDB) code to read the table from the public S3 bucket (s3://pudl.catalyst.coop/nightly/out_eia923__generation.parquet) with no credentials needed. Code should not import any pudl package. Optionally shows column projection for efficiency.",
+      "expected_output": "Agent provides clean, working code (DuckDB, polars, or similar) to read the table from the public S3 bucket (s3://pudl.catalyst.coop/nightly/out_eia923__generation.parquet) with no credentials needed. Code should not import any pudl package. Optionally shows column projection for efficiency.",
       "files": []
     },
     {

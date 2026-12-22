@@ -1,4 +1,4 @@
-"""Tests for the pandas/DuckDB/polars S3 query patterns documented in
+"""Tests for the DuckDB/polars/Polars CLI S3 query patterns documented in
 references/data-access.md.
 
 All tests make a real network call against the live PUDL S3 bucket, following the
@@ -15,19 +15,42 @@ accident of the local environment rather than a check of whether the documented
 patterns actually work for a user with nothing configured. The autouse fixture below
 strips every source of ambient AWS credentials so the tests are hermetic; each
 library's read then relies solely on the documented anonymous-access options
-(`s3_access_key_id`/`s3_secret_access_key` for DuckDB, `anon` for pandas,
+(the anonymous `CREATE SECRET` for DuckDB,
 `aws_skip_signature` for polars) to prove those options are sufficient on their own.
 
 Run:  pixi run pytest dev/skills/pudl/tests/test_data_access.py -v
 """
 
 import datetime
+import os
+import re
+import subprocess
 from pathlib import Path
 
 import duckdb
-import pandas as pd
 import polars as pl
 import pytest
+
+DATA_ACCESS_DOC = Path(__file__).parents[4] / "skills/pudl/references/data-access.md"
+
+
+def _documented_duckdb_secret_sql() -> str:
+    """Return the first ``CREATE OR REPLACE SECRET`` statement in the reference doc."""
+    match = re.search(
+        r"```sql\n(CREATE OR REPLACE SECRET .*?;)\n```",
+        DATA_ACCESS_DOC.read_text(encoding="utf-8"),
+        re.DOTALL,
+    )
+    assert match, "no documented CREATE OR REPLACE SECRET block found"
+    return match.group(1)
+
+
+def _anonymous_duckdb() -> duckdb.DuckDBPyConnection:
+    """A connection configured exactly as the reference doc instructs."""
+    con = duckdb.connect()
+    con.execute(_documented_duckdb_secret_sql())
+    return con
+
 
 # Smallest core_*__codes_* parquet file in the nightly build (a few KB) --
 # exercises the documented "read_parquet over s3://" pattern cheaply.
@@ -54,7 +77,7 @@ def _no_ambient_aws_credentials(
 ) -> None:
     """Strip every source of ambient AWS credentials for every test in this module.
 
-    boto3 (pandas/s3fs) and the object_store crate (polars) both consult
+    the object_store crate (polars) both consult
     AWS_* environment variables and the default credentials/config files before
     falling back to instance-metadata lookups. Clearing all of them means a test
     only passes because the documented anonymous-access option actually works --
@@ -77,53 +100,41 @@ def _no_ambient_aws_credentials(
 
 
 def test_read_parquet_from_s3_with_path_style_addressing() -> None:
-    """The documented fix (SET s3_url_style = 'path') makes read_parquet() over
+    """The documented anonymous path-style CREATE SECRET makes read_parquet() over
     s3:// work against the pudl.catalyst.coop bucket, whose dotted name otherwise
     breaks DuckDB's default virtual-hosted-style S3 addressing. Clearing the S3
     credential settings forces the anonymous request this public bucket needs,
     rather than relying on no credentials being configured."""
-    con = duckdb.connect()
-    con.execute("SET s3_url_style = 'path'")
-    con.execute("SET s3_access_key_id = ''")
-    con.execute("SET s3_secret_access_key = ''")
+    con = _anonymous_duckdb()
     df = con.execute(f"SELECT * FROM read_parquet('{SMALL_PARQUET_URL}') LIMIT 5").df()
     assert not df.empty
     assert "code" in df.columns
     assert "description" in df.columns
 
 
-def test_pandas_read_parquet_from_s3() -> None:
-    """pandas (via s3fs) needs storage_options={"anon": True} to guarantee anonymous
-    access -- without it, s3fs tries to sign requests with whatever credentials (even
-    invalid ones) it finds first, which fails against a public bucket that never
-    expected them."""
-    df = pd.read_parquet(SMALL_PARQUET_URL, storage_options={"anon": True})
-    assert not df.empty
-    assert "code" in df.columns
-    assert "description" in df.columns
+def test_duckdb_secret_overrides_invalid_ambient_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Stale credentials in the environment must not break the documented setup."""
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "invalid")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "invalid")
+    con = _anonymous_duckdb()
+    n = con.execute(
+        f"SELECT count(*) FROM read_parquet('{SMALL_PARQUET_URL}')"
+    ).fetchone()
+    assert n is not None and n[0] > 0
 
 
-def test_pandas_read_parquet_with_column_and_row_filters() -> None:
-    """pandas' `filters=` pushes a row filter down to the Parquet reader alongside
-    `columns=`, so only matching row groups are ever read. `filters=` must compare
-    against the column's actual type -- a `datetime.date`, not a string, for a date
-    column -- or pyarrow raises ArrowNotImplementedError."""
-    df = pd.read_parquet(
-        GENERATION_TABLE_URL,
-        columns=["plant_id_eia", "report_date"],
-        filters=[("report_date", ">=", FILTER_CUTOFF_DATE)],
-        storage_options={"anon": True},
-    )
-    assert not df.empty
-    assert list(df.columns) == ["plant_id_eia", "report_date"]
-    # report_date round-trips as plain datetime.date (object dtype), not Timestamp.
-    assert (df["report_date"] >= FILTER_CUTOFF_DATE).all()
+def test_duckdb_and_polars_meet_documented_minimum_versions() -> None:
+    """The skill requires DuckDB >= 2 and Polars >= 2.2 for fast S3 Parquet reads."""
+    assert int(duckdb.__version__.split(".")[0]) >= 2
+    major, minor = (int(x) for x in pl.__version__.split(".")[:2])
+    assert (major, minor) >= (2, 2)
 
 
 def test_polars_scan_parquet_from_s3() -> None:
     """polars needs storage_options={"aws_skip_signature": "true", "aws_region": ...}
-    -- unlike pandas/s3fs, it doesn't fall back to anonymous access on its own, so
-    without this it either hangs on an EC2 instance-metadata lookup or fails because
+    -- it doesn't fall back to anonymous access on its own, so without this it either hangs on an EC2 instance-metadata lookup or fails because
     it can't determine the bucket's region."""
     df = (
         pl.scan_parquet(
@@ -139,8 +150,7 @@ def test_polars_scan_parquet_from_s3() -> None:
 
 def test_polars_scan_parquet_with_select_and_filter() -> None:
     """Chaining .select()/.filter() before .collect() on a lazy scan pushes both
-    the column and row selection down to the Parquet reader, same as pandas'
-    columns=/filters=, rather than materializing the full table first."""
+    the column and row selection down to the Parquet reader, rather than materializing the full table first."""
     df = (
         pl.scan_parquet(
             GENERATION_TABLE_URL,
@@ -159,11 +169,79 @@ def test_read_raw_ferc_xbrl_parquet_table_from_s3() -> None:
     """Raw per-form FERC data (DBF- and XBRL-derived) is published as one Parquet
     file per table inside a per-form/era directory, read the same way as any other
     PUDL Parquet table -- no SQLite/DuckDB database or download required."""
-    con = duckdb.connect()
-    con.execute("SET s3_url_style = 'path'")
-    con.execute("SET s3_access_key_id = ''")
-    con.execute("SET s3_secret_access_key = ''")
+    con = _anonymous_duckdb()
     df = con.execute(
         f"SELECT * FROM read_parquet('{FERC1_XBRL_TABLE_URL}') LIMIT 5"
     ).df()
     assert not df.empty
+
+
+POLARS_CLI = ["uvx", "--from", "polars-cli", "polars", "--read-only"]
+
+
+CLI_ENV = {"AWS_REGION": "us-west-2", "AWS_SKIP_SIGNATURE": "true"}
+
+
+def _polars_cli(sql: str, fmt: str = "csv", env: dict[str, str] | None = None) -> str:
+    result = subprocess.run(
+        [*POLARS_CLI, "--format", fmt, "-c", sql],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, **CLI_ENV, **(env or {})},
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+def test_polars_cli_describe_and_ndjson_from_s3() -> None:
+    """The documented `polars-cli` invocations read the public bucket anonymously."""
+    described = _polars_cli(f"DESCRIBE '{SMALL_PARQUET_URL}'")
+    assert "column_name" in described
+    assert "description" in described
+    rows = _polars_cli(f"SELECT * FROM '{SMALL_PARQUET_URL}' LIMIT 2", fmt="ndjson")
+    assert len(rows.strip().splitlines()) == 2
+
+
+def test_polars_cli_skip_signature_overrides_invalid_ambient_credentials() -> None:
+    """Stale credentials break the CLI unless the documented AWS_REGION/AWS_SKIP_SIGNATURE are set."""
+    env = {"AWS_ACCESS_KEY_ID": "invalid", "AWS_SECRET_ACCESS_KEY": "invalid"}
+    sql = f"SELECT count(*) AS n FROM '{SMALL_PARQUET_URL}'"
+    failed = subprocess.run(
+        [*POLARS_CLI, "-c", sql],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, **env},
+    )
+    assert failed.returncode != 0
+    fixed = _polars_cli(sql, env=env)
+    assert "n" in fixed
+
+
+def test_uv_run_with_reads_parquet_without_a_project() -> None:
+    """The documented `uv run --no-project --with ...` pattern works as written."""
+    code = (
+        "import duckdb, polars; "
+        "print(duckdb.__version__.split('.')[0], polars.__version__.split('.')[:2])"
+    )
+    result = subprocess.run(
+        [
+            "uv",
+            "run",
+            "--no-project",
+            "--with",
+            "duckdb>=2",
+            "--with",
+            "polars>=2.2",
+            "python",
+            "-c",
+            code,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd="/",
+    )
+    assert result.returncode == 0, result.stderr
+    assert int(result.stdout.split()[0]) >= 2

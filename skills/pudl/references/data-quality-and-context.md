@@ -85,7 +85,7 @@ double-count.
 
 Some `out_*` tables contain derived or imputed values. The description will say
 "derived from" or reference a methodology doc. Point users to
-<https://docs.catalyst.coop/methodology> for details.
+<https://docs.catalyst.coop/pudl/en/nightly/methodology/index.html> for details.
 
 ### How to surface warnings to users
 
@@ -101,7 +101,7 @@ practical implication in plain language. For example:
 
 ## Data sources overview
 
-PUDL integrates 31 public datasets from U.S. government agencies and research
+PUDL integrates dozens of public datasets from U.S. government agencies and research
 organizations (a couple are PUDL-derived rather than external sources — see
 [Data Sources](./data-sources.md) for details). For the full list of dataset short
 codes, full names, and per-source documentation links, see

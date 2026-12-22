@@ -40,7 +40,7 @@ for other installation methods.
     recommend and when to warn you off a preliminary table.
 - **FERC Form 1 and Form 2 lookups.** Resolving a schedule number ("Schedule 301"), a
     FERC account number, or a topic to the PUDL tables that cover it.
-- **Loading data.** Working DuckDB (pure SQL, no Python required), polars, or pandas
+- **Loading data.** Working DuckDB (pure SQL, no Python required), polars, or Polars CLI
     code to read Parquet directly from PUDL's public S3 bucket (no credentials needed)
     or a local download, plus locations for the raw per-form FERC Parquet directories
     and the FERC EQR dataset.
