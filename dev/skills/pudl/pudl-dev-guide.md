@@ -27,7 +27,7 @@ Two kinds of fixture back the pudl test suite:
 
 - **FERC EQR descriptor** — `test_ferceqr_descriptor.py` has no checked-in fixture.
     It downloads `ferceqr/datapackage.json` through `skills/pudl/scripts/fetch_descriptor.py`
-    into the gitignored `skills/pudl/assets/cache/` (reused for 24 hours) and checks the
+    into the per-user cache directory (`fetch_descriptor.py --print-dir`; reused for 24 hours) and checks the
     descriptor's shape, the jq snippets, and the column names documented in
     `data-access.md` against it, plus a few small live Parquet reads.
     Run it with `pixi run pytest dev/skills/pudl/tests/test_ferceqr_descriptor.py`.

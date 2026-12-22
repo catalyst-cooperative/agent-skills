@@ -18,12 +18,15 @@ Rerun both commands whenever the fixture needs to reflect a newer PUDL schema
 """
 
 import json
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).parent.parent.parent.parent.parent
-CACHE = (
-    REPO_ROOT / "skills" / "pudl" / "assets" / "cache" / "pudl_parquet_datapackage.json"
-)
+sys.path.insert(0, str(REPO_ROOT / "skills" / "pudl" / "scripts"))
+
+import fetch_descriptor
+
+CACHE = fetch_descriptor.CACHE_DIR / "pudl_parquet_datapackage.json"
 OUT = Path(__file__).parent.parent / "assets" / "pudl_parquet_datapackage_sample.json"
 
 # Top-level sources kept, chosen to cover the lookups documented in data-sources.md:

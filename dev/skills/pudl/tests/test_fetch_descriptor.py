@@ -234,3 +234,28 @@ def test_non_object_json_does_not_replace_the_cache(
     with pytest.raises(RuntimeError):
         fetch_descriptor.fetch_one(SMALLEST_DESCRIPTOR, force=True)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_default_cache_dir_is_per_user_and_outside_the_skill(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The cache location is per-user, honors overrides, and never sits in the skill."""
+    monkeypatch.delenv("PUDL_SKILL_CACHE", raising=False)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    assert (
+        fetch_descriptor.default_cache_dir() == tmp_path / "pudl-skill" / "descriptors"
+    )
+    monkeypatch.setenv("PUDL_SKILL_CACHE", str(tmp_path / "custom"))
+    assert fetch_descriptor.default_cache_dir() == tmp_path / "custom"
+    skill_dir = Path(fetch_descriptor.__file__).resolve().parent.parent
+    assert skill_dir not in fetch_descriptor.default_cache_dir().resolve().parents
+
+
+def test_print_dir_prints_the_cache_dir_and_fetches_nothing(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    monkeypatch.setattr(fetch_descriptor, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr("sys.argv", ["fetch_descriptor.py", "--print-dir"])
+    fetch_descriptor.main()
+    assert capsys.readouterr().out.strip() == str(tmp_path)
+    assert list(tmp_path.iterdir()) == []
