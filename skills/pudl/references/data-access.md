@@ -229,7 +229,7 @@ raw data rather than stopping, and say that you did, so the user knows it is les
 processed.
 
 - **FERC Form 1**: Only some schedules have been integrated. See
-    [FERC Form 1 Schedules](./ferc1-schedules.md) for the per-schedule breakdown.
+    [FERC Schedules and Their Tables](./ferc-schedules.md) for the per-schedule breakdown.
     For unintegrated Form 1 schedules that are responsive to the question, use the raw
     DBF- or XBRL-derived Parquet files below.
 - **FERC Forms 2, 6, and 60**: None of this data has been integrated into PUDL.
@@ -263,13 +263,9 @@ form/era directory for `nightly/`. Use the `datapackage` skill against each
 directory's `datapackage.json` to discover table and column names before querying.
 
 DBF-derived table names are the original (often cryptic) FERC identifiers, e.g.
-`f1_adit_amrt_prop`. Hand-compiled schedule-to-table mappings are available for Forms
-1 (Electricity) and 2 (Gas Pipelines):
-
-- [FERC Form 1 Schedules and Tables](./ferc1-schedules.md)
-- [FERC Form 2 Schedules and Tables](./ferc2-schedules.md)
-
-Equivalent mappings do not yet exist for Forms 6 or 60.
+`f1_adit_amrt_prop`. PUDL publishes a schedule-to-table index for every form it
+carries raw data for (Forms 1, 2, 6, 60 and 714); see
+[FERC Schedules and Their Tables](./ferc-schedules.md).
 
 ### Listing tables in a raw per-form directory
 
