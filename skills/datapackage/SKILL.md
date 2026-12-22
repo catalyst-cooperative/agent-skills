@@ -71,7 +71,14 @@ optional conveniences for DuckDB work.
 
 ## Getting the tools without changing the user's environment
 
-Prefer approaches that cache tools outside the user's environments:
+Resolve each tool the same way, so the user's projects, lockfiles and global packages stay as they were:
+
+1. If the tool is already on `PATH` (and, for DuckDB, is 2.0 or newer: `duckdb --version`), use it.
+1. Otherwise run it through `uvx`, which caches it outside the user's environments.
+1. If `uv` is not installed either, tell the user what is missing and how to get it (for example `brew install duckdb`, or installing `uv`) and carry on without that tool where you can.
+    Don't run an installer yourself.
+
+The examples in this skill use the `uvx` form so that each one is complete as written; where the tool is already installed, drop the `uvx` prefix.
 
 ```bash
 uvx --from "duckdb-cli>=2" duckdb               # DuckDB CLI
@@ -80,8 +87,7 @@ uv run --no-project --with "duckdb>=2" python script.py
 ```
 
 Run `uv tool install` or `uv add` only if the user asks to keep a tool.
-If `uv` is not installed, suggest the user install it rather than running an installer
-yourself.
+`frictionless` is optional: skip validation if it can't be run.
 
 ## Workflow overview
 

@@ -277,8 +277,8 @@ Keep these concerns separate:
 REL_PATH=$(jq -r '.resources[] | select(.name == "my_table") | .path' "$PKG")
 
 # Resolve local path (if relative) and query data with DuckDB
-duckdb -c "SELECT * FROM read_parquet('$REL_PATH') LIMIT 10"
-duckdb -c "SELECT * FROM read_csv('$REL_PATH') LIMIT 10"
+uvx --from "duckdb-cli>=2" duckdb -c "SELECT * FROM read_parquet('$REL_PATH') LIMIT 10"
+uvx --from "duckdb-cli>=2" duckdb -c "SELECT * FROM read_csv('$REL_PATH') LIMIT 10"
 ```
 
 For `.duckdb` and `.sqlite` resources, follow the attach-and-query patterns in
