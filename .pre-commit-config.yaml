@@ -75,6 +75,20 @@ repos:
     hooks:
       - id: typos
 
+  # Check the skills against the Agent Skills spec: structure, frontmatter,
+  # internal links, unreferenced files, token counts, and content. Links are
+  # skipped because pre-commit.ci has no network. Exit code 2 means warnings
+  # only: they do not fail the hook, and the skill-validator workflow shows
+  # them on pull requests. Switch to --strict once the pudl references are
+  # under skill-validator's 25k-token warning.
+  - repo: https://github.com/agent-ecosystem/skill-validator
+    rev: v1.8.0
+    hooks:
+      - id: skill-validator
+        entry: bash -c 'skill-validator "$@" || [ $? -eq 2 ]' --
+        args: [check, --skip=links, plugins/catalyst-cooperative/skills/]
+        files: ^plugins/catalyst-cooperative/skills/
+
   - repo: local
     hooks:
       - id: pyrefly-check
