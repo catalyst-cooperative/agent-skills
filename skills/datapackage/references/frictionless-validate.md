@@ -259,8 +259,8 @@ frictionless validate --skip-errors byte-count,type-error,primary-key datapackag
 
 **This is not a Parquet format problem.** The Parquet files correctly encode date columns
 as `INT32` with a `DATE` logical type annotation. Every conforming Parquet reader
-(pyarrow, polars, DuckDB) handles this correctly. To validate Parquet data content, use
-DuckDB or polars directly (see `storage-backends.md`).
+(pyarrow, DuckDB) handles this correctly. To validate Parquet data content, use
+DuckDB directly (see `storage-backends.md`).
 
 ## Diagnosing an unknown descriptor
 

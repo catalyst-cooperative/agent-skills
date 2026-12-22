@@ -14,7 +14,7 @@ description: >
 license: CC-BY-4.0
 compatibility: |
   Required skills: datapackage
-  Optional tools, run without installing into your environment (for example `uvx` or `uv run --with`): DuckDB >= 2, Polars >= 2.2 or polars-cli (SQL over Parquet), markitdown[pdf,docx] (to convert downloaded PDF/Word blank forms and instructions to text). Any tool that reads Parquet works.
+  Optional tools, run without installing into your environment (for example `uvx` or `uv run --with`): DuckDB >= 2, markitdown[pdf,docx] (to convert downloaded PDF/Word blank forms and instructions to text). Any tool that reads Parquet works.
 metadata:
   author: Catalyst Cooperative
   email: hello@catalyst.coop
@@ -118,8 +118,7 @@ the question at hand, not only when the user asks for it by name.
     seen that write-up or if no methodology page exists for the topic.
 
 1. **Load the data, efficiently** — Loading data doesn't have to mean downloading an
-    entire table. `SELECT ... LIMIT` in DuckDB, `pl.scan_parquet()` with
-    `.select()`/`.filter()` before `.collect()` in polars push the selection down to the Parquet reader itself. Treat sampling and
+    entire table. `SELECT ... LIMIT` and `WHERE` in DuckDB push the selection down to the Parquet reader itself. Treat sampling and
     down-selecting as the normal way to explore a table, not an optimization reserved
     for when a file turns out to be huge. You should estimate a table's size before a
     full, unfiltered load, and only load the full table if the job genuinely needs every
@@ -137,7 +136,7 @@ the question at hand, not only when the user asks for it by name.
     distinguish between a concept-DOI and a concrete-DOI, or whenever interpreting what
     a column, code, or schedule actually means.
 - [Data Access](./references/data-access.md) — S3 paths, loading patterns
-    (DuckDB, polars, the Polars CLI, pure SQL), raw per-form FERC Parquet locations, and EQR access;
+    (DuckDB, pure SQL), raw per-form FERC Parquet locations, and EQR access;
     read whenever generating data-loading code or explaining how to access any PUDL output
 - [PUDL Datapackage Extensions](./references/metadata-and-querying.md) — PUDL-specific
     additions to the standard datapackage schema: RST/docstring-formatted descriptions,
@@ -223,12 +222,10 @@ the question at hand, not only when the user asks for it by name.
     AWS credentials needed, and any ambient credentials (even invalid ones) should be
     explicitly bypassed rather than assumed absent.
 
-- **DuckDB, polars, and the Polars CLI each need a little setup to query this bucket
-    reliably** — see
+- **DuckDB needs a little setup to query this bucket reliably** — see
     [Data Access](./references/data-access.md#duckdb-and-s3-setup)
-    (DuckDB: an anonymous path-style `CREATE SECRET`; polars: `storage_options`; the CLI:
-    `AWS_REGION=us-west-2 AWS_SKIP_SIGNATURE=true`; DuckDB 2+ and Polars 2.2+ are much faster at reading
-    Parquet from S3). These are the tested recipes; if another tool is what the user
+    (an anonymous path-style `CREATE SECRET`; DuckDB 2+ is much faster at reading
+    Parquet from S3). This is the tested recipe; if another tool is what the user
     already uses, use it.
 
 - The Parquet path for a **core PUDL output table** is
