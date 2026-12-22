@@ -72,5 +72,5 @@ keep using the `uv`-venv pattern rather than fighting the pixi solver.
 - **Link check** — `test_skill_links.py` extracts every literal `docs.catalyst.coop` URL from `skills/pudl/` and asserts it returns 200.
     URLs with placeholders are skipped.
     It makes live requests, so a failure may mean the docs site moved a page or is temporarily down.
-- **Version floors** — `test_data_access.py` asserts DuckDB 2+ and Polars 2.2+, the minimums documented in `skills/pudl/references/data-access.md`, and runs the DuckDB `CREATE SECRET` statement read directly from that file.
+- **Version floors** — `test_data_access.py` asserts DuckDB 2+, the minimum documented in `skills/pudl/references/data-access.md`, and runs the DuckDB `CREATE SECRET` statement read directly from that file.
 - **markitdown pin** — the venv fixture installs the version pinned in `references/data-sources.md` on Python 3.14, the newest version markitdown supports (its dependencies lack wheels for newer releases).

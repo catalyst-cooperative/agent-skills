@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import polars as pl
+import duckdb
 import pytest
 
 from .conftest import SKILL_ASSETS, fetch_docs, skip_if_docs_blocked
@@ -167,10 +167,18 @@ def test_jq_transactions_quarters_for_one_year(descriptor_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Live reads, using the documented anonymous-S3 polars pattern
+# Live reads, using the documented anonymous-S3 DuckDB pattern
 # ---------------------------------------------------------------------------
 
-STORAGE_OPTIONS = {"aws_skip_signature": "true", "aws_region": "us-west-2"}
+
+def _anonymous_duckdb() -> duckdb.DuckDBPyConnection:
+    """A connection with the anonymous path-style secret the reference doc gives."""
+    con = duckdb.connect()
+    con.execute(
+        "CREATE OR REPLACE SECRET pudl_public (TYPE s3, PROVIDER config, "
+        "KEY_ID '', SECRET '', REGION 'us-west-2', URL_STYLE 'path')"
+    )
+    return con
 
 
 def test_descriptor_part_paths_resolve_relative_to_descriptor(
@@ -178,11 +186,16 @@ def test_descriptor_part_paths_resolve_relative_to_descriptor(
 ) -> None:
     """A part path joined onto the descriptor's directory reads as a real Parquet file."""
     part = resource(descriptor, SMALL_TABLE)["parts"][0]["path"]
-    df = pl.read_parquet(
-        f"s3://pudl.catalyst.coop/ferceqr/{part}", storage_options=STORAGE_OPTIONS
+    rows = (
+        _anonymous_duckdb()
+        .execute(
+            "SELECT count(*), list(DISTINCT year_quarter) FROM "
+            f"read_parquet('s3://pudl.catalyst.coop/ferceqr/{part}')"
+        )
+        .fetchone()
     )
-    assert df.height > 0
-    assert set(df["year_quarter"].unique()) == {Path(part).stem}
+    assert rows is not None and rows[0] > 0
+    assert set(rows[1]) == {Path(part).stem}
 
 
 def test_documented_columns_are_in_the_parquet_schema(
@@ -190,30 +203,36 @@ def test_documented_columns_are_in_the_parquet_schema(
 ) -> None:
     """The big table's real Parquet schema (footer only) has the documented columns."""
     latest = resource(descriptor, TRANSACTIONS)["parts"][-1]["path"]
-    schema = pl.scan_parquet(
-        f"s3://pudl.catalyst.coop/ferceqr/{latest}", storage_options=STORAGE_OPTIONS
-    ).collect_schema()
+    described = (
+        _anonymous_duckdb()
+        .execute(
+            f"DESCRIBE SELECT * FROM read_parquet('s3://pudl.catalyst.coop/ferceqr/{latest}')"
+        )
+        .fetchall()
+    )
+    names = {row[0] for row in described}
     for column in (
         "year_quarter",
         "seller_company_name",
         "customer_company_name",
         "transaction_quantity",
     ):
-        assert column in schema.names()
+        assert column in names
 
 
 def test_year_glob_with_year_quarter_filter(descriptor: dict[str, Any]) -> None:
     """The documented `2023q*` glob plus a `year_quarter` filter, on a small table."""
-    df = (
-        pl.scan_parquet(
-            f"s3://pudl.catalyst.coop/ferceqr/{SMALL_TABLE}/2023q*.parquet",
-            storage_options=STORAGE_OPTIONS,
+    rows = (
+        _anonymous_duckdb()
+        .execute(
+            "SELECT count(*), list(DISTINCT year_quarter) FROM read_parquet("
+            f"'s3://pudl.catalyst.coop/ferceqr/{SMALL_TABLE}/2023q*.parquet') "
+            "WHERE year_quarter = '2023q1'"
         )
-        .filter(pl.col("year_quarter") == "2023q1")
-        .collect()
+        .fetchone()
     )
-    assert df.height > 0
-    assert set(df["year_quarter"].unique()) == {"2023q1"}
+    assert rows is not None and rows[0] > 0
+    assert set(rows[1]) == {"2023q1"}
 
 
 # ---------------------------------------------------------------------------

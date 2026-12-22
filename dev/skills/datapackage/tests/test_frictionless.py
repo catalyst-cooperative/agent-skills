@@ -53,7 +53,7 @@ def assert_exit_zero(result: subprocess.CompletedProcess) -> None:
 # Basic validation — all 8 packages should validate cleanly
 #
 # Parquet: skip all row-level errors — frictionless is used for descriptor
-#   validation only; row data is validated in test_backends.py via DuckDB/polars.
+#   validation only; row data is validated in test_backends.py via DuckDB.
 #
 #   fastparquet (frictionless's Parquet backend) has two problems that prevent
 #   meaningful row-level validation:

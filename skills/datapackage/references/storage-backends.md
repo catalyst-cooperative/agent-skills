@@ -209,34 +209,6 @@ the query, rather than assuming a name match is safe.
 
 ---
 
-## Polars (preferred for large Python workflows)
-
-Polars (2.2 or newer) is preferred over pandas for large datasets — it is faster, more
-memory-efficient, and supports lazy evaluation. If the user ultimately needs a pandas
-DataFrame, convert at the end:
-
-```python
-import polars as pl
-
-# Parquet — lazy (pushes filters and column selection into the reader)
-lf = pl.scan_parquet("/path/to/data/my_table.parquet")
-df_polars = (
-    lf.select(["id", "date", "value"]).filter(pl.col("date") >= "2020-01-01").collect()
-)
-
-# Convert to pandas only if needed downstream
-df_pandas = df_polars.to_pandas()
-```
-
-```python
-# CSV — lazy
-lf = pl.scan_csv("/path/to/data/my_table.csv")
-df_polars = lf.select(["id", "date", "value"]).collect()
-df_pandas = df_polars.to_pandas()  # only if needed
-```
-
----
-
 ## pandas
 
 Use pandas when the user specifically needs a pandas-idiomatic workflow.
@@ -245,7 +217,7 @@ Use pandas when the user specifically needs a pandas-idiomatic workflow.
 import pandas as pd
 
 # Parquet (local files; remote URLs need fsspec plus s3fs for S3 — if those aren't
-# already installed, read remotely with DuckDB or polars instead of installing them)
+# already installed, read remotely with DuckDB instead of installing them)
 df = pd.read_parquet("/path/to/data/my_table.parquet")
 
 # Column projection (much faster for wide tables)
@@ -300,6 +272,6 @@ con.close()
 - **Attach a .duckdb or .sqlite file for session queries** — `/attach-db`
 - **Remote Parquet/CSV (HTTPS/S3), no download** — `/query`
 - **Metadata + data in one session** — `/query` with `read_json` + data query
-- **Large dataset in Python** — polars (convert to pandas at the end if needed)
+- **Large dataset in Python** — DuckDB, then `.df()` to hand the result to pandas
 - **SQLite** — download first, then DuckDB `ATTACH` or `sqlite3`
 - **Typed, reproducible loading** — Parquet > DuckDB > CSV > SQLite

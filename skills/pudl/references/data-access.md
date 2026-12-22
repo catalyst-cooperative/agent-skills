@@ -77,7 +77,7 @@ and the data never changes under you.
 
 ### DuckDB and S3: setup
 
-Requires **DuckDB 2.0 or newer** (and Polars 2.2 or newer if using Polars): both read Parquet from S3 much faster than earlier versions.
+Requires **DuckDB 2.0 or newer**, which reads Parquet from S3 much faster than earlier versions.
 Check with `duckdb --version` or `python -c "import duckdb; print(duckdb.__version__)"`, and ask the user before upgrading.
 
 The bucket is free and public and needs **no** AWS credentials.
@@ -141,30 +141,6 @@ LIMIT 1000;
 
 Use the `/query` skill to run queries against EQR data — DuckDB can scan
 Parquet files from S3 without downloading them.
-
-**With polars (memory-efficient Python):**
-
-```python
-import polars as pl
-
-storage_options = {"aws_skip_signature": "true", "aws_region": "us-west-2"}
-
-# Load a single quarter
-df = (
-    pl.scan_parquet(
-        "s3://pudl.catalyst.coop/ferceqr/core_ferceqr__transactions/2023q1.parquet",
-        storage_options=storage_options,
-    )
-    .select(["seller_company_name", "customer_company_name", "transaction_quantity"])
-    .collect()
-)
-
-# Load all quarters for a year using a glob
-df = pl.scan_parquet(
-    "s3://pudl.catalyst.coop/ferceqr/core_ferceqr__transactions/2023q*.parquet",
-    storage_options=storage_options,
-).collect()
-```
 
 Descriptor:
 
@@ -361,10 +337,8 @@ Raw DBF tables hold one filing per respondent and year and need no such step.
 **Sample or aggregate by default rather than pulling a full table.** Some PUDL tables
 are multiple gigabytes; loading one in full to answer a question that a `LIMIT`, a row
 filter, a column selection, or an aggregate query would have answered just as well
-wastes time and memory for no benefit. DuckDB's `LIMIT`/`WHERE` and polars'
-`scan_parquet().select().filter().collect()` lazy pipeline push the selection down to
-the Parquet reader itself, so only the requested data is ever transferred. Reach for whichever narrows the
-read before reaching for a full load. You should estimate a table's size before a full,
+wastes time and memory for no benefit. DuckDB's `LIMIT`/`WHERE` push the selection down to the Parquet reader itself, so only
+the requested data is ever transferred. Narrow the read before reaching for a full load. You should estimate a table's size before a full,
 unfiltered load, and only load the full table if the job genuinely needs every row.
 
 **Summing or joining quantity columns?** Check each field's `unit` first — a matching
@@ -372,9 +346,9 @@ column name doesn't guarantee a matching unit, and mismatched-scale units (e.g. 
 `MMcf`) combine silently into a wrong-but-plausible number. See
 [Using units safely when combining data](./metadata-and-querying.md#using-units-safely-when-combining-data).
 
-The examples below use DuckDB, Polars, and the Polars CLI because they read remote Parquet quickly and push selections down.
+The examples below use DuckDB because it reads remote Parquet quickly and pushes selections down.
 They are working examples, not requirements: any tool that reads Parquet (pandas, R, Spark, ...) is fine, and if the user already works in one, use it.
-Hand results to pandas with DuckDB's `.df()` or polars' `.to_pandas()`.
+Hand results to pandas with DuckDB's `.df()`.
 
 ### Getting the tools without changing the user's environment
 
@@ -384,11 +358,8 @@ Prefer approaches that don't modify an existing environment or project; if one d
 # DuckDB CLI: use the one on PATH if `duckdb --version` is 2.0 or newer, else run it ephemerally
 uvx --from "duckdb-cli>=2" duckdb
 
-# Polars CLI (SQL over Parquet; see below)
-uvx --from polars-cli polars --help
-
-# Python scripts with DuckDB and/or Polars; --no-project leaves the user's project and lockfile alone
-uv run --no-project --with "duckdb>=2" --with "polars>=2.2" python script.py
+# Python scripts with DuckDB; --no-project leaves the user's project and lockfile alone
+uv run --no-project --with "duckdb>=2" python script.py
 ```
 
 Leave the DuckDB CLI's agent mode on: its output is compact and carries the same information in fewer tokens (DuckDB measured about 59% fewer output tokens on a benchmark suite).
@@ -445,58 +416,11 @@ result = con.execute("""
     FROM read_parquet('s3://pudl.catalyst.coop/nightly/out_eia923__generation.parquet')
     WHERE report_date >= '2020-01-01'
     LIMIT 1000
-""").df()  # .df() returns a pandas DataFrame; .pl() returns polars
+""").df()  # .df() returns a pandas DataFrame
 ```
 
 DuckDB can scan Parquet files from S3 without downloading them. Useful for large
 hourly tables (e.g., `out_ferc714__respondents_hourly`).
-
-### With polars
-
-**Pass `storage_options` explicitly.** Polars does not fall back to
-anonymous access on its own — with no AWS credentials or region configured (the common
-case, since this bucket needs neither), it hangs trying an EC2 instance-metadata lookup
-and then fails because it can't determine the bucket's region. Skip both problems with:
-
-```python
-import polars as pl
-
-table = "out_eia923__generation"
-
-lf = pl.scan_parquet(
-    f"s3://pudl.catalyst.coop/nightly/{table}.parquet",
-    storage_options={"aws_skip_signature": "true", "aws_region": "us-west-2"},
-)
-# Default: chain .select()/.filter() before .collect() so column and row pruning
-# happen at the Parquet reader, not after the whole table is already in memory.
-df = (
-    lf.select(["plant_id_eia", "report_date", "net_generation_mwh"])
-    .filter(pl.col("report_date") >= pl.date(2020, 1, 1))
-    .collect()
-)
-```
-
-Polars lazy evaluation (`scan_parquet`) is preferred since it pushes down column
-selection and row filters to the Parquet reader.
-
-### With the Polars CLI
-
-`polars-cli` (command `polars`) runs SQL over local or remote Parquet and returns machine-readable output, which suits agents.
-Set `AWS_REGION=us-west-2` (without it the CLI tries to look up the dotted bucket's region and fails) and `AWS_SKIP_SIGNATURE=true` (so stale AWS credentials in the user's environment can't turn a public read into a `403 InvalidAccessKeyId`).
-Use `--read-only` and an explicit `--format` (`csv` or `ndjson`; the default `preview` truncates):
-
-```bash
-export AWS_REGION=us-west-2 AWS_SKIP_SIGNATURE=true
-
-uvx --from polars-cli polars --read-only --format csv \
-    -c "DESCRIBE 's3://pudl.catalyst.coop/nightly/core_eia860__scd_generators.parquet'"
-
-uvx --from polars-cli polars --read-only --format ndjson \
-    -c "SELECT plant_id_eia, report_date, net_generation_mwh FROM 's3://pudl.catalyst.coop/nightly/out_eia923__generation.parquet' WHERE report_date >= DATE '2020-01-01' LIMIT 10"
-```
-
-A glob such as `s3://pudl.catalyst.coop/ferceqr/core_ferceqr__contracts/*.parquet` works for files that share a schema; globbing across different tables fails with a `SchemaError`.
-`polars --help` lists the options and `--verbose` shows the plan behind an error.
 
 ---
 
