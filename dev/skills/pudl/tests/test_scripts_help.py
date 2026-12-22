@@ -3,7 +3,7 @@
 Agents and maintainers discover how to call a script by asking it, so a script that
 ignores ``--help`` and runs (or fails on an unexpected argument) is a defect.
 The check covers the distributed scripts under ``skills/*/scripts/`` and the
-development scripts under ``dev/skills/*/scripts/``.
+development scripts under ``dev/skills/*/scripts/`` and ``dev/scripts/``.
 
 Run:  pixi run pytest dev/skills/pudl/tests/test_scripts_help.py -v
 """
@@ -17,7 +17,7 @@ import pytest
 REPO_ROOT = Path(__file__).parents[4]
 SCRIPTS = sorted(
     path
-    for pattern in ("skills/*/scripts/*", "dev/skills/*/scripts/*")
+    for pattern in ("skills/*/scripts/*", "dev/skills/*/scripts/*", "dev/scripts/*")
     for path in REPO_ROOT.glob(pattern)
     if path.suffix in {".py", ".sh"}
 )

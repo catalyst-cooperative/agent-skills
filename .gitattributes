@@ -4,3 +4,24 @@ pixi.lock merge=binary linguist-language=YAML linguist-generated=true -diff
 # Generated example data files — collapsed in GitHub PR diffs
 dev/skills/datapackage/assets/examples/v1/** linguist-generated=true
 dev/skills/datapackage/assets/examples/v2/** linguist-generated=true
+
+# Keep development files out of GitHub's "Download ZIP" and `git archive` output.
+# Only the paths listed in dev/tests/test_distribution.py (DISTRIBUTED) ship;
+# a test fails when a new top-level path is neither listed there nor ignored here.
+.agents export-ignore
+.claude export-ignore
+.devcontainer export-ignore
+.gitattributes export-ignore
+.github export-ignore
+.gitignore export-ignore
+.markdownlint.yaml export-ignore
+.pre-commit-config.yaml export-ignore
+AGENTS.md export-ignore
+CLAUDE.md export-ignore
+dev export-ignore
+docs export-ignore
+pixi.lock export-ignore
+prompts export-ignore
+pyproject.toml export-ignore
+skills-lock.json export-ignore
+zensical.toml export-ignore
