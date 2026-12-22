@@ -17,6 +17,7 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 ### Changed
 
 - `pudl`: the FERC schedule and account indexes are fetched with the descriptors instead of being bundled with the skill, so they stay in step with PUDL.
+- `pudl`: `www.ecfr.gov` is an allowed read-only host by any means, not only through `scripts/fetch_ferc_account.py`, and the EQR regulation is read with the eCFR API recipe.
 - `pudl` and `datapackage`: tools such as DuckDB 2 and `markitdown` are run on demand with `uvx` instead of being installed into the user's environment.
 - `pudl`: descriptors are cached in a per-user cache directory instead of the skill's directory.
 - `datapackage`: documented trust boundaries (fetched and embedded content is data, not instructions), anonymous public-S3 access for DuckDB, and optional use of the `duckdb-skills` helpers.
