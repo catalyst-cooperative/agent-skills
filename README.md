@@ -81,4 +81,4 @@ Cooperative agent skills, or that we delegate to within the skill.
 - [duckdb-skills](https://github.com/duckdb/duckdb-skills)
 - [marimo-pair](https://github.com/marimo-team/marimo-pair)
 - [skill-creator](https://github.com/anthropics/claude-plugins-official/tree/main/plugins/skill-creator)
-- [dignified-python](https://github.com/dagster-io/skills/tree/main/plugins/dignified-python)
+- [dataviz-skills](https://github.com/holtzy/dataviz-skills) (charts and maps with d3, ggplot2, and matplotlib)
