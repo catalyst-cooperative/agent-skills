@@ -8,11 +8,21 @@
 This repository contains experimental [agent skills](https://agentskills.io) related to PUDL (the Public Utility Data Liberation Project).
 
 - `datapackage` provides agents context on how to work with the [Frictionless Datapackage](https://datapackage.org/) metadata standard
-- `pudl` is for exploring and working with [PUDL open energy data and metadata](https://data.catalyst.coop)
+- `pudl` is for exploring and working with [PUDL open energy data and metadata](https://data.catalyst.coop), including the raw FERC data and the FERC EQR.
 
 ## Installing
 
 Most LLM agents support skills, but depending on the agent there are many different ways that skills are installed and activated.
+See [Installing the Skills](https://docs.catalyst.coop/agent-skills/installing-skills/) for step-by-step instructions for Claude, ChatGPT, Gemini, Codex, OpenCode, Pi, VS Code, and open-weight models.
+
+This repository is also a plugin marketplace.
+In Claude Code, for example:
+
+```text
+/plugin marketplace add catalyst-cooperative/agent-skills
+/plugin install pudl-data@catalyst-cooperative-agent-skills
+```
+
 One fairly generic, agent-agnostic method of installing them is `npx skills`.
 If you have `npm` installed you should be able to do:
 
@@ -20,6 +30,15 @@ If you have `npm` installed you should be able to do:
 npx skills add catalyst-cooperative/agent-skills -s datapackage
 npx skills add catalyst-cooperative/agent-skills -s pudl
 ```
+
+The skills run optional tools such as DuckDB and `markitdown` on demand with `uvx` rather than installing anything into your environment.
+See the [documentation site](https://docs.catalyst.coop/agent-skills) for what each skill does and example prompts.
+
+## Developing
+
+Development uses [pixi](https://pixi.sh).
+`pixi run install-skills` installs the external skills pinned in `skills-lock.json`, and `pixi run test` runs both skills' test suites.
+See [`AGENTS.md`](AGENTS.md) for the repository conventions.
 
 ## Agent Skills Resources
 

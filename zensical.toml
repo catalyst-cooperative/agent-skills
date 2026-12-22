@@ -47,6 +47,7 @@ Copyright &copy; 2026 Catalyst Cooperative
 nav = [
   { "Home" = "index.md" },
   { "Using the Skills" = [
+    { "Installing the Skills" = "installing-skills.md" },
     { "Datapackage Skill" = "datapackage-skill.md" },
     { "PUDL Skill" = "pudl-skill.md" },
   ] },
