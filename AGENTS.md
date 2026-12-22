@@ -213,6 +213,9 @@ Useful repo tasks:
 - `pixi run test-distribution` - check that only the intended files are distributed to users
 - `pixi run test` - run every test suite in one command
 
+The tests are not a pre-commit hook, because they take too long to run on every commit.
+Run `pixi run test` before pushing; CI runs every suite on each pull request.
+
 This repository targets modern Python only; do not add `from __future__ import annotations`.
 
 ## Linters, formatters, and validation workflow
