@@ -18,6 +18,8 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable
+          # Nothing to cache: this is not a Go project.
+          cache: false
 
       - name: Install the latest skill-validator
         run: go install github.com/agent-ecosystem/skill-validator/cmd/skill-validator@latest
