@@ -78,7 +78,7 @@ and the data never changes under you.
 ### DuckDB and S3: setup
 
 Requires **DuckDB 2.0 or newer**, which reads Parquet from S3 much faster than earlier versions.
-Check with `duckdb --version` or `python -c "import duckdb; print(duckdb.__version__)"`, and ask the user before upgrading.
+Check with `duckdb --version`, and ask the user before upgrading.
 
 The bucket is free and public and needs **no** AWS credentials.
 On a machine with no AWS configuration, `s3://pudl.catalyst.coop/...` reads and globs work with no setup at all.
@@ -352,10 +352,18 @@ Hand results to pandas with DuckDB's `.df()`.
 
 ### Getting the tools without changing the user's environment
 
-Prefer approaches that don't modify an existing environment or project; if one doesn't work, use whatever you would normally do.
+Resolve each tool the same way, so the user's projects, lockfiles and global packages stay as they were:
+
+1. If the tool is already on `PATH` (and, for DuckDB, is 2.0 or newer: `duckdb --version`), use it.
+1. Otherwise run it through `uvx`, which caches it outside the user's environments.
+1. If `uv` is not installed either, tell the user what is missing and how to get it (for example `brew install duckdb`, or installing `uv`) and carry on without that tool where you can.
+    Don't run an installer yourself.
+
+Say what is being downloaded the first time you use `uvx`.
+Run `uv tool install` or `uv add` only if the user asks to keep a tool.
 
 ```bash
-# DuckDB CLI: use the one on PATH if `duckdb --version` is 2.0 or newer, else run it ephemerally
+# DuckDB CLI, run ephemerally
 uvx --from "duckdb-cli>=2" duckdb
 
 # Python scripts with DuckDB; --no-project leaves the user's project and lockfile alone
@@ -380,11 +388,6 @@ In agent mode:
 
 DuckDB has no `ILIKE ANY (...)` (it is a syntax error).
 Match several patterns with a regular expression, e.g. `regexp_matches(col, 'lobby|campaign|political', 'i')` or `col ~* 'lobby|campaign|political'`.
-
-`uvx` and `uv run --with` cache the tools outside the user's environments.
-Say what is being downloaded the first time.
-Run `uv tool install` or `uv add` only if the user asks to keep a tool.
-If `uv` is not installed, suggest the user install it rather than running an installer yourself.
 
 ### With DuckDB (efficient for large tables or SQL-style queries)
 
@@ -434,12 +437,6 @@ CREATE OR REPLACE SECRET pudl_public (
 -- Pure DuckDB SQL: list all Parquet tables in the nightly build
 SELECT file
 FROM glob('s3://pudl.catalyst.coop/nightly/*.parquet');
-```
-
-Or with the AWS CLI:
-
-```bash
-aws s3 ls --no-sign-request s3://pudl.catalyst.coop/nightly/ | grep '\.parquet'
 ```
 
 Or query the descriptor with jq (see the `datapackage` skill for full querying patterns):

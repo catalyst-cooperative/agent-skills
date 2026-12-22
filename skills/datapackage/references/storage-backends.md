@@ -36,14 +36,15 @@ access without downloading. SQLite files **must be local** (see below).
 DuckDB is the preferred tool for data querying. It is a standalone CLI tool — no Python
 environment required. Use DuckDB 2.0 or newer, which reads remote Parquet much faster
 than earlier versions; check with `duckdb --version`, and ask the user before upgrading.
-If the CLI is not installed, run it with `uvx --from "duckdb-cli>=2" duckdb` rather than
-installing it into the user's environment. It handles Parquet, CSV, and DuckDB files with a unified
+If the CLI is not installed, follow
+[Getting the tools](../SKILL.md#getting-the-tools-without-changing-the-users-environment)
+rather than installing it into the user's environment. It handles Parquet, CSV, and DuckDB files with a unified
 SQL interface, reads remote files over HTTPS or S3 without downloading them, and can
 combine descriptor metadata queries with data queries in a single session.
 
 If the optional `/query` and `/attach-db` skills are installed, use `/query` to run SQL
 or natural language queries and `/attach-db` to register database files; otherwise run
-the SQL below with the `duckdb` CLI directly.
+the SQL below with the DuckDB CLI directly.
 
 You are not limited to `read_parquet` — DuckDB can query any supported format
 directly:

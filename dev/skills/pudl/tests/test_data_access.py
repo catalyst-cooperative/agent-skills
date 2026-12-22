@@ -138,6 +138,21 @@ def test_duckdb_column_and_row_selection_from_s3() -> None:
     assert (df["report_date"].dt.date >= FILTER_CUTOFF_DATE).all()
 
 
+def test_documented_glob_lists_the_nightly_parquet_tables() -> None:
+    """The "Listing all available tables" SQL replaces the AWS CLI listing."""
+    match = re.search(
+        r"## Listing all available tables\n\n```sql\n(.*?)```",
+        DATA_ACCESS_DOC.read_text(encoding="utf-8"),
+        re.DOTALL,
+    )
+    assert match, "no documented table-listing SQL found"
+    con = duckdb.connect()
+    # pyrefly: ignore [missing-attribute]
+    files = [row[0] for row in con.execute(match.group(1)).fetchall()]
+    assert len(files) > 100
+    assert f"s3://pudl.catalyst.coop/nightly/{SMALL_PARQUET_TABLE}.parquet" in files
+
+
 def test_read_raw_ferc_xbrl_parquet_table_from_s3() -> None:
     """Raw per-form FERC data (DBF- and XBRL-derived) is published as one Parquet
     file per table inside a per-form/era directory, read the same way as any other

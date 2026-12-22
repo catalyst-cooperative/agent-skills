@@ -6,23 +6,13 @@ It is especially useful when encountering an unfamiliar datapackage.json in the 
 even a quick validation run tells you whether the data matches what the descriptor
 claims.
 
-## Dependency check
+## Running frictionless
 
-```bash
-command -v frictionless
-```
+Follow the tool rule in [SKILL.md](../SKILL.md#getting-the-tools-without-changing-the-users-environment): use `frictionless` if it is already on `PATH`, otherwise run it through `uvx`.
+The examples below use the `uvx` form, so drop the prefix when the tool is installed.
 
-If not found, run it without installing it into the user's environment:
-
-- `uvx frictionless validate ...` — cached outside the user's environments (slower on
-    first run)
-
-Parquet support requires fastparquet as an extra dependency:
-
-- `uvx --with fastparquet frictionless validate ...`
-
-Run `uv tool install frictionless --with fastparquet` only if the user asks to keep the
-tool.
+Parquet support requires fastparquet as an extra dependency, so run those validations with `uvx --with fastparquet frictionless validate ...`.
+Run `uv tool install frictionless --with fastparquet` only if the user asks to keep the tool.
 
 Without `fastparquet`, Parquet resources report an installation error and the run exits
 non-zero. Note that fastparquet has a known limitation with `date32` columns (see
@@ -33,13 +23,13 @@ suppresses all row-level artefacts with `--skip-errors byte-count,type-error,pri
 
 ```bash
 # Validate an entire package
-frictionless validate path/to/datapackage.json
+uvx frictionless validate path/to/datapackage.json
 
 # Validate a single data file directly (frictionless infers the schema)
-frictionless validate path/to/data.csv
+uvx frictionless validate path/to/data.csv
 
 # Validate one named resource within a package (skip the rest)
-frictionless validate --resource-name stations datapackage.json
+uvx frictionless validate --resource-name stations datapackage.json
 ```
 
 Exit code is `0` on success, non-zero on any validation failure. The default output
@@ -48,7 +38,7 @@ is a human-readable table. Always use `--json` when processing output programmat
 ## Machine-readable output
 
 ```bash
-frictionless validate --json datapackage.json
+uvx frictionless validate --json datapackage.json
 ```
 
 The JSON structure:
@@ -89,7 +79,7 @@ Key fields to extract:
 ### Extracting errors in jq
 
 ```bash
-frictionless validate --json datapackage.json \
+uvx frictionless validate --json datapackage.json \
     | jq '.tasks[] | select(.valid == false) | {name, errors: [.errors[] | {row: .rowNumber, field: .fieldNumber, type: .type, msg: .message}]}'
 ```
 
@@ -98,7 +88,7 @@ frictionless validate --json datapackage.json \
 ### Validate only N rows (fast spot check on large files)
 
 ```bash
-frictionless validate --limit-rows 1000 datapackage.json
+uvx frictionless validate --limit-rows 1000 datapackage.json
 ```
 
 `--limit-rows` caps how many rows are actually read and validated. Use this for a quick
@@ -107,7 +97,7 @@ sanity check on large datasets where full validation would be slow.
 ### Cap error output (don't drown in 10,000 identical errors)
 
 ```bash
-frictionless validate --limit-errors 20 datapackage.json
+uvx frictionless validate --limit-errors 20 datapackage.json
 ```
 
 Default is 1000. If the first N errors all say the same thing, you've already learned
@@ -116,7 +106,7 @@ what you need. Lower this to keep output readable.
 ### Schema inference sample size
 
 ```bash
-frictionless validate --sample-size 200 datapackage.json
+uvx frictionless validate --sample-size 200 datapackage.json
 ```
 
 `--sample-size` controls how many rows frictionless reads to *infer* field types when
@@ -127,7 +117,7 @@ inference is getting fields wrong (usually a sign of sparse or late-appearing va
 ### Parallel resource validation
 
 ```bash
-frictionless validate --parallel datapackage.json
+uvx frictionless validate --parallel datapackage.json
 ```
 
 Useful for packages with many resources. Validates each resource in a separate process.
@@ -135,8 +125,8 @@ Useful for packages with many resources. Validates each resource in a separate p
 ## Spec version handling
 
 ```bash
-frictionless validate --standards v1 datapackage.json
-frictionless validate --standards v2 datapackage.json
+uvx frictionless validate --standards v1 datapackage.json
+uvx frictionless validate --standards v2 datapackage.json
 ```
 
 The `--standards` flag signals which version of the spec to apply. In practice,
@@ -152,23 +142,23 @@ is present, try both and compare.
 
 ```bash
 # Check for duplicate rows (not run by default)
-frictionless validate --checks duplicate-row datapackage.json
+uvx frictionless validate --checks duplicate-row datapackage.json
 
 # Check exact table dimensions
-frictionless validate --checks "table-dimensions:numRows=5" stations.csv
+uvx frictionless validate --checks "table-dimensions:numRows=5" stations.csv
 
 # Combine: duplicate-row check plus dimension check
-frictionless validate --checks "duplicate-row table-dimensions:numRows=150" datapackage.json
+uvx frictionless validate --checks "duplicate-row table-dimensions:numRows=150" datapackage.json
 ```
 
 ## Filtering error types
 
 ```bash
 # Only surface type errors and constraint violations (ignore everything else)
-frictionless validate --pick-errors "type-error,constraint-error" datapackage.json
+uvx frictionless validate --pick-errors "type-error,constraint-error" datapackage.json
 
 # Descriptor-only validation for Parquet (suppress all fastparquet row-level artefacts)
-frictionless validate --skip-errors byte-count,type-error,primary-key datapackage.json
+uvx frictionless validate --skip-errors byte-count,type-error,primary-key datapackage.json
 ```
 
 Common error type codes:
@@ -191,7 +181,7 @@ Common error type codes:
 
 ```bash
 # Validate a raw file against a separately stored schema
-frictionless validate --schema path/to/schema.json data.csv
+uvx frictionless validate --schema path/to/schema.json data.csv
 ```
 
 The schema must be a Frictionless Table Schema JSON file (the value of the `"schema"`
@@ -205,7 +195,7 @@ When you encounter a data file with no descriptor, use `describe` to infer a sch
 
 ```bash
 # Infer schema from a CSV file
-frictionless describe --json data.csv
+uvx frictionless describe --json data.csv
 ```
 
 The output is a full resource descriptor with inferred field types. This is useful for:
@@ -216,7 +206,7 @@ The output is a full resource descriptor with inferred field types. This is usef
 
 ```bash
 # Increase sample size for better inference on sparse data
-frictionless describe --sample-size 500 --json data.csv
+uvx frictionless describe --sample-size 500 --json data.csv
 ```
 
 ## Storage backend behavior
@@ -254,7 +244,7 @@ The correct approach is to run frictionless in descriptor-only mode by suppressi
 three row-level artefacts:
 
 ```bash
-frictionless validate --skip-errors byte-count,type-error,primary-key datapackage.json
+uvx frictionless validate --skip-errors byte-count,type-error,primary-key datapackage.json
 ```
 
 **This is not a Parquet format problem.** The Parquet files correctly encode date columns
@@ -269,13 +259,13 @@ gives a useful picture with minimal cost:
 
 ```bash
 # 1. Quick structural check — does frictionless understand the descriptor?
-frictionless validate --limit-rows 0 --json datapackage.json
+uvx frictionless validate --limit-rows 0 --json datapackage.json
 
 # 2. Spot-check the first 100 rows of each resource
-frictionless validate --limit-rows 100 --limit-errors 20 --json datapackage.json
+uvx frictionless validate --limit-rows 100 --limit-errors 20 --json datapackage.json
 
 # 3. Full validation (potentially slow on large datasets)
-frictionless validate --parallel --limit-errors 50 --json datapackage.json \
+uvx frictionless validate --parallel --limit-errors 50 --json datapackage.json \
     | jq '.tasks[] | select(.valid == false) | {name, error_count: .stats.errors}'
 ```
 
@@ -287,13 +277,13 @@ file accessibility without reading any data rows — fast even for remote or lar
 frictionless can validate remote packages directly:
 
 ```bash
-frictionless validate https://example.com/path/to/datapackage.json
+uvx frictionless validate https://example.com/path/to/datapackage.json
 ```
 
 For large remote packages, always use `--limit-rows` to avoid downloading and
 validating the entire dataset:
 
 ```bash
-frictionless validate --limit-rows 50 --json \
+uvx frictionless validate --limit-rows 50 --json \
     https://s3.amazonaws.com/bucket/datapackage.json
 ```
