@@ -259,6 +259,12 @@ If a task touches multiple file types, prefer `pixi run prek run --files ...` on
 - **Explicit dependencies**: Every tool or runtime invoked directly must be listed as an explicit dependency in `pyproject.toml`.
     Do not rely on transitive dependencies — they are an implementation detail of another package and can disappear without warning if that package changes.
     Add missing dependencies with `pixi add <package>`.
+- **Skill validation**: The `skill-validator` hook checks the skills against the Agent Skills specification: structure, frontmatter, internal links, unreferenced files, token counts, and content.
+    It runs whenever a skill file changes, or on demand with `pixi run prek run skill-validator --all-files`; add `--verbose` to see the full report.
+    Errors block the commit; warnings do not, until the `pudl` references fit under the 25,000-token warning threshold and the hook switches to `--strict`.
+    The `skill-validator` workflow runs the latest release on pull requests that change the skills, annotates errors and warnings on the pull request, and writes the full report, with per-file token counts, to the job summary.
+    Neither checks external links.
+    To accept a finding on purpose, add the matching `skill-validator check` flag (such as `--allow-dirs` or `--exclude-token-paths`) to the hook's `args` and the workflow, and say why in a comment.
 - **Typos**: The `typos` checker excludes `plugins/catalyst-cooperative/skills/*/assets/` and certain generated reference tables because upstream data may contain canonical misspellings.
     Do not add spurious typo suppressions elsewhere.
 - **Line endings**: LF only. The `mixed-line-ending` hook enforces this; do not commit CRLF line endings.

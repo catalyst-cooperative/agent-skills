@@ -8,6 +8,11 @@ platforms = [
   "linux-aarch64",
 ]
 
+# Keep __pycache__/ out of the skill directories: skill-validator scans the
+# filesystem, not git, and flags bytecode left behind by the tests.
+[tool.pixi.activation.env]
+PYTHONDONTWRITEBYTECODE = "1"
+
 [tool.pixi.pypi-dependencies]
 mdformat-mkdocs = ">=5.1.4"
 mdformat_simple_breaks = ">=0.1.0"
