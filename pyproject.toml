@@ -121,6 +121,8 @@ curl = ">=8.21.0"
 ca-certificates = ">=2026.6.17"
 ripgrep = ">=15.1.0"
 duckdb-cli = ">=2,<3"
+pyyaml = ">=6.0.5,<7"
+jsonschema = ">=4.26.0,<5"
 
 [tool.mdformat]
 # Use "no" wrapping so paragraphs stay as single long lines, soft-wrapped in the editor.
@@ -130,9 +132,13 @@ wrap = "no"
 [tool.typos.files]
 extend-exclude = [
   # Vendored schemas and machine-generated JSON data files
-  "skills/*/assets/",
+  "plugins/*/skills/*/assets/",
   # Development-only fixture and catalog data (may contain multilingual content)
   "dev/skills/*/assets/",
+  # Logo SVG with embedded base64 image data
+  "docs/_static/*.svg",
+  # Vendored Agent Plugins schema
+  "dev/tests/assets/",
 ]
 
 [tool.typos.default.extend-words]
@@ -183,5 +189,5 @@ python-interpreter-path = ".pixi/envs/default/bin/python3"
 search-path = [
   "dev/skills/datapackage/scripts",
   "dev/tools",
-  "skills/pudl/scripts",
+  "plugins/catalyst-cooperative/skills/pudl/scripts",
 ]

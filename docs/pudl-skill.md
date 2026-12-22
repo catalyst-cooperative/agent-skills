@@ -18,7 +18,9 @@ data and the FERC Electric Quarterly Reports (EQR), not just the integrated tabl
 ## Installing
 
 The skill is layered on top of the generic [`datapackage`](datapackage-skill.md) skill,
-so install both:
+so it needs both.
+The `catalyst-cooperative` plugin installs them together (see [Installing the Skills](installing-skills.md)).
+With `npx skills`, install both:
 
 ```bash
 npx skills add catalyst-cooperative/agent-skills --skill datapackage
@@ -133,5 +135,5 @@ tables it used alongside them.
 ## Learn more
 
 - [PUDL data documentation](https://docs.catalyst.coop/pudl/en/nightly/data_access.html)
-- [PUDL skill source](https://github.com/catalyst-cooperative/agent-skills/tree/main/skills/pudl)
+- [PUDL skill source](https://github.com/catalyst-cooperative/agent-skills/tree/main/plugins/catalyst-cooperative/skills/pudl)
 - [Using the Datapackage Skill](datapackage-skill.md) — the generic layer this skill builds on

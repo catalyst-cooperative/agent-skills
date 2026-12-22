@@ -1,4 +1,4 @@
-"""Tests for skills/pudl/scripts/fetch_ferc_account.py.
+"""Tests for plugins/catalyst-cooperative/skills/pudl/scripts/fetch_ferc_account.py.
 
 The text-extraction helpers are tested offline against small XML fragments shaped like
 the eCFR output.

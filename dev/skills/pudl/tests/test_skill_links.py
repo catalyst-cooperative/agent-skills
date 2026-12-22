@@ -1,6 +1,6 @@
 """Link check for the URLs in the distributed PUDL skill files.
 
-Extracts every literal ``docs.catalyst.coop`` URL from ``skills/pudl/`` and asserts it
+Extracts every literal ``docs.catalyst.coop`` URL from ``plugins/catalyst-cooperative/skills/pudl/`` and asserts it
 resolves (HTTP 200 after redirects). URLs containing placeholders (``<...>``, ``{...}``,
 ``$VAR``) are templates, not links, and are skipped. Makes live network requests, like
 the other live-call tests in this suite.
@@ -15,7 +15,9 @@ import pytest
 
 from .conftest import DocsBlockedError, fetch_docs, skip_if_docs_blocked
 
-SKILL_DIR = Path(__file__).parents[4] / "skills" / "pudl"
+SKILL_DIR = (
+    Path(__file__).parents[4] / "plugins" / "catalyst-cooperative" / "skills" / "pudl"
+)
 URL_RE = re.compile(r"https://docs\.catalyst\.coop/[^\s)>\]\"'`,]*")
 PLACEHOLDER_RE = re.compile(r"[<>{}$*]")
 
