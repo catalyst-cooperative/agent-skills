@@ -1,31 +1,55 @@
 {
   "name": "catalyst-cooperative-agent-skills",
   "owner": {
-    "name": "Zane Selvans",
-    "email": "zane.selvans@catalyst.coop"
+    "name": "Catalyst Cooperative",
+    "url": "https://catalyst.coop"
   },
   "metadata": {
-    "description": "Skills for working with open energy system data from Catalyst Cooperative's Public Utility Data Liberation (PUDL) project, and to provide support to developers and open source contributors working on the open source data processing pipeline.",
-    "version": "0.2.0"
+    "description": "Agent skills for working with open energy system data from Catalyst Cooperative's Public Utility Data Liberation (PUDL) project, and with any dataset described by a Frictionless Data Package."
   },
   "plugins": [
     {
-      "name": "frictionless-datapackage",
-      "description": "Navigate metadata and load data described by Frictionless Data Packages.",
-      "source": "./",
+      "name": "pudl-data",
+      "description": "Explore and load open energy system data from the Public Utility Data Liberation (PUDL) project. Includes the datapackage skill it builds on.",
+      "source": "./skills",
       "strict": false,
       "skills": [
-        "./skills/datapackage"
+        "./datapackage",
+        "./pudl"
+      ],
+      "homepage": "https://docs.catalyst.coop/agent-skills",
+      "repository": "https://github.com/catalyst-cooperative/agent-skills",
+      "license": "CC-BY-4.0",
+      "category": "data",
+      "keywords": [
+        "pudl",
+        "energy",
+        "ferc",
+        "eia",
+        "electricity",
+        "utilities",
+        "parquet",
+        "datapackage"
       ]
     },
     {
-      "name": "pudl-data",
-      "description": "Work with open energy system data distributed through the Public Utility Data Liberation (PUDL) project.",
-      "source": "./",
+      "name": "frictionless-datapackage",
+      "description": "Explore and query any dataset described by a Frictionless Data Package descriptor (datapackage.json).",
+      "source": "./skills",
       "strict": false,
       "skills": [
-        "./skills/datapackage",
-        "./skills/pudl"
+        "./datapackage"
+      ],
+      "homepage": "https://docs.catalyst.coop/agent-skills",
+      "repository": "https://github.com/catalyst-cooperative/agent-skills",
+      "license": "CC-BY-4.0",
+      "category": "data",
+      "keywords": [
+        "frictionless",
+        "datapackage",
+        "metadata",
+        "parquet",
+        "duckdb"
       ]
     }
   ]
