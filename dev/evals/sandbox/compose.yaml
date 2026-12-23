@@ -1,0 +1,12 @@
+services:
+  default:
+    build:
+      # The repository root, for pyproject.toml and pixi.lock; everything
+      # else is excluded by Dockerfile.dockerignore.
+      context: ../../..
+      dockerfile: dev/evals/sandbox/Dockerfile
+    image: agent-skills-eval-sandbox
+    init: true
+    command: tail -f /dev/null
+    # No network: answers must come from the skills and the files provided.
+    network_mode: none

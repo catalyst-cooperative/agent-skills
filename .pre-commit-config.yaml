@@ -69,6 +69,8 @@ repos:
     rev: v2.17.0
     hooks:
       - id: hadolint
+        # Dockerfile.dockerignore is an ignore file, not a Dockerfile.
+        exclude: \.dockerignore$
 
   - repo: https://github.com/adhtruong/mirrors-typos
     rev: v1.53.0
@@ -93,7 +95,7 @@ repos:
     hooks:
       - id: pyrefly-check
         name: pyrefly-check
-        entry: pixi run pyrefly check
+        entry: pixi run -e evals pyrefly check
         language: system
         types_or: [python, pyi]
         pass_filenames: false
