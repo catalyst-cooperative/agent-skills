@@ -114,6 +114,7 @@ dev/evals/
 ├── skill_evals.py           # Inspect AI task that runs the cases, with and without the skills
 ├── eval-cases.schema.json   # JSON Schema for evals.yaml (see docs/eval-cases.md)
 ├── fetch_pudl_descriptor.py # Adds a released PUDL descriptor to fixtures/
+├── judge_agreement.py       # Compares the LLM judge with the deterministic checks in eval logs
 ├── fixtures/                # Released PUDL descriptors, byte for byte, with fixtures.yaml recording their source and SHA-256
 ├── sandbox/                 # Docker sandbox the eval agent works in, built from the `sandbox` pixi environment; offline, or online for network cases
 └── tests/                   # Tests for the case loader and scorers (no model needed)

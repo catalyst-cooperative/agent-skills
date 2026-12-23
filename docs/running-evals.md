@@ -92,11 +92,16 @@ Open the logs in a browser with:
 
 ```sh
 pixi run -e evals inspect view
+pixi run -e evals inspect view --log-dir <dir>   # logs written with --log-dir
 ```
+
+It opens no window of its own: it prints a local address, `http://127.0.0.1:7575`, to open in your browser, and runs until you stop it with Ctrl-C.
+It shows the logs in `logs/` under the directory you run it from, so run it from the repository root, or pass `--log-dir` for logs written elsewhere.
+Starting it stops any other `inspect view` already using the same port; pass `--port` to run two at once.
 
 The log viewer shows each sample's transcript (every message, tool call, and tool output), its scores and their explanations, and the tokens and time it used.
 
-Two scores measure the quality of a run, and two are diagnostics that help explain it:
+Two scores measure the quality of a run, and two are diagnostics that help explain it; a fifth, `rubric`, is added when a [model grades the answers](#grading-answers-with-a-model):
 
 | Score             | Kind       | Meaning                                                                                       |
 | ----------------- | ---------- | --------------------------------------------------------------------------------------------- |
@@ -110,8 +115,87 @@ Its explanation lists the files read and which of the references the case exerci
 It finds reads in shell commands, so it sees nothing in harnesses that deliver skill files another way.
 Inspect also records the tokens and time of every sample, the other measures of cost.
 
-Every score is computed from the transcript, the final answer, or the sandbox: no model grades the answers yet.
-A case's `expected_output` and `assertions` are there for people reviewing the transcripts, and for model grading later.
+These scores are computed from the transcript, the final answer, or the sandbox, with no model involved.
+
+## Grading answers with a model
+
+Deterministic checks can only test for something specific, such as a table name or a number.
+For the rest of a good answer, a model can judge it against the case's `assertions`:
+
+```sh
+pixi run -e evals eval -T judge=true
+pixi run -e evals eval -T judge=true --model-role grader=openai-api/local/<model-id>
+```
+
+The judge is the model bound to the `grader` role, or, without one, the model being evaluated.
+It sees the question, the case's `expected_output`, the shell commands the agent ran, the final answer, and the assertions, and gives a verdict on each assertion.
+The commands help it tell a figure that was looked up from one that was guessed; it is told not to grade the route.
+The `rubric` score is the fraction of assertions met; a case with no assertions is judged on whether the answer matches its `expected_output`.
+Each field of the judge's prompt is wrapped in markers holding a random code, so that an answer cannot pass itself off as the judge's instructions.
+The judge runs at temperature 0, and a reply that is not the JSON it was asked for scores 0, with the reply kept in the score's metadata.
+
+### Checking the judge
+
+A judge is a model too, and can be wrong.
+A model judging its own answers may be lenient with them, so prefer a different, stronger grader when the results matter.
+
+The deterministic checks are the nearest thing to ground truth the evals have: they test little, but when one fails, you can see why.
+`judge-agreement` sets the judge's scores beside theirs, sample by sample, to point you at the samples worth reading:
+
+```sh
+pixi run -e evals judge-agreement logs/<log>.eval
+```
+
+For each sample scored both ways, it prints the `case_checks` score and the `rubric` score.
+It counts a sample as passing a score only when that score is 1: every check passed, or every assertion was met.
+Each sample then falls in one of four groups:
+
+|                | Judge passes it          | Judge fails it          |
+| -------------- | ------------------------ | ----------------------- |
+| Checks pass it | Agree                    | Only the checks pass it |
+| Checks fail it | Only the judge passes it | Agree                   |
+
+```text
+judge 1 (rubric): openai-api/local/<model-id>
+
+sample                                   epoch checks  judge 1
+hourly-tables-pandas                         1   1.00     0.75  <- disagree
+list-tables                                  1   0.75     1.00  <- disagree
+row-counts                                   1   1.00     1.00
+...
+
+checks and judge 1: agree on 20 of 25
+  both pass: 14, neither passes: 6, only the checks pass: 3, only the judge passes: 2
+```
+
+A disagreement does not mean either score is wrong, because checks and assertions usually test different things:
+
+- **Only the checks pass it:** the answer has the specific facts the checks look for, but the judge found an assertion it misses, such as a warning the user needed. Often the judge is right, and the case may need another check; sometimes the judge is too strict.
+- **Only the judge passes it:** either a check is too strict, rejecting a correct answer phrased in a way its pattern did not expect, or the judge is too lenient.
+
+To tell which, open the sample in `inspect view`: the `case_checks` explanation lists the checks that failed, and the `rubric` explanation lists the assertions the judge failed, each with its reason.
+
+Agreement is a way to find samples worth reading, not a measure of the judge's accuracy, which would need answers graded by people.
+Use it when you try a new judge model or change the cases: read the samples in the disagreeing groups, and fix whichever of the checks, the assertions or the judge is at fault.
+
+### Comparing judges
+
+To try another judge on answers you already have, re-score a log rather than running the agents again.
+`--action append` keeps the log's scores and adds the new judge's as `rubric1` (a third would be `rubric2`), so write the result to a new file:
+
+```sh
+pixi run -e evals inspect score logs/<log>.eval --scorer dev/evals/skill_evals.py@rubric \
+    --model-role grader=<model> --action append --output-file logs/<log>-judged.eval
+pixi run -e evals judge-agreement logs/<log>-judged.eval
+```
+
+Don't use `--action overwrite` with `--scorer`: it replaces every score in the log, including `case_checks`, not only the judge's.
+
+With several judges in a log, `judge-agreement` gives each a column, labeled with its grader model, compares each with the checks, and counts how often the judges agree with each other.
+To see why two judges differ on a sample, compare their `rubric` explanations in `inspect view`.
+
+Judging costs one more model call per sample, which a hosted grader charges for.
+In a run of all 25 cases on a local Qwen4 model, judging its own answers, the judge used about 3% of the run's tokens but about 18% of its model time, since each judging call starts a new conversation and writes out its reasoning.
 
 ## Expect results to vary between runs
 
