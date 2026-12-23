@@ -199,7 +199,7 @@
       "additionalProperties": false,
       "properties": {
         "references": {
-          "description": "Reference files of the skill (names in its references/ directory) that the agent should read.",
+          "description": "Reference files of the skill (names in its references/ directory) that this case exercises. A diagnostic, not a requirement: runs record which reference files the agent read, and this list shows which cases to rerun when a reference file changes or is removed.",
           "type": "array",
           "items": {
             "type": "string",

@@ -1,0 +1,207 @@
+# yaml-language-server: $schema=../../../evals/eval-cases.schema.json
+#
+# Eval cases for the pudl skill. See docs/eval-cases.md.
+#
+# The cases judge what the agent tells the user: whether the answer is
+# complete and correct. They do not prescribe how the agent gets there,
+# because a good route differs between models and harnesses; how efficiently
+# it gets there shows in the tokens, time and tool calls Inspect records.
+#
+# Cases marked network: true expect the agent to fetch PUDL metadata or data
+# from S3, which the offline sandbox cannot reach, and are skipped. The
+# offline cases give the agent a copy of a released descriptor instead.
+#
+# The PUDL descriptor fixture is named once, as the YAML anchor
+# &pudl-descriptor, so moving to a newer release means editing one path.
+skill_name: pudl
+evals:
+  - id: coal-retirements
+    prompt: >-
+      I'm trying to understand what data PUDL has on coal plant retirements.
+      What tables would I look at, and are there any caveats I should know
+      about before using them?
+    expected_output: >-
+      Recommends out_eia__yearly_generators, with its retirement date columns
+      (generator_retirement_date and planned_generator_retirement_date) and
+      the fuel or technology columns that pick out coal units, explains why an
+      out_ table is the right starting point rather than a core_ or _core_
+      table, and surfaces the table's usage warnings.
+    files: []
+    assertions:
+      - Recommends out_eia__yearly_generators
+      - Names the retirement date columns
+      - Explains how to pick out coal units
+      - Explains why an out_ table is the right starting point
+      - Surfaces the table's usage warnings
+    checks:
+      - type: output_contains
+        text: out_eia__yearly_generators
+      - type: output_contains
+        text: generator_retirement_date
+      - type: output_matches
+        pattern: "(?i)fuel_type_code_pudl|energy_source_code_1|technology_description"
+    catalyst-cooperative:
+      network: true
+      references:
+        - data-quality-and-context.md
+
+  - id: generation-from-s3
+    prompt: >-
+      I want to load the out_eia923__generation table in a script. I don't
+      have PUDL installed locally — can I get it from S3? Show me the code.
+    expected_output: >-
+      Yes: working code that reads
+      s3://pudl.catalyst.coop/nightly/out_eia923__generation.parquet directly
+      (with DuckDB, polars, pyarrow or pandas), with no credentials and no
+      pudl package, ideally reading only the columns and rows the user needs.
+    files: []
+    assertions:
+      - Says the data is public and needs no credentials
+      - Gives working code that reads the table from S3
+      - The code does not need the pudl package
+    checks:
+      - type: output_contains
+        text: s3://pudl.catalyst.coop/nightly/out_eia923__generation.parquet
+    catalyst-cooperative:
+      network: true
+      references:
+        - data-access.md
+
+  - id: unit-id-pudl
+    prompt: >-
+      What does the unit_id_pudl column mean, and should I use it as a join
+      key across PUDL versions?
+    expected_output: >-
+      unit_id_pudl is a PUDL-assigned id for a generation unit (a group of
+      boilers and generators that operate together at a plant), and its
+      description warns that it is not guaranteed to be static long term. So
+      it should not be used as a join key across PUDL releases; reported ids
+      such as plant_id_eia with generator_id are stable alternatives.
+    files: []
+    assertions:
+      - Explains that unit_id_pudl identifies a generation unit of boilers and generators
+      - Reports the warning that the id is not guaranteed to be static
+      - Advises against joining on it across releases
+      - Suggests stable reported ids instead
+    checks:
+      - type: output_matches
+        pattern: "(?i)not guaranteed|not (be )?stable|not static|may change"
+      - type: output_matches
+        pattern: "(?i)\\bboilers?\\b"
+      - type: output_contains
+        text: plant_id_eia
+    catalyst-cooperative:
+      network: true
+      references:
+        - metadata-and-querying.md
+
+  - id: core-cooling-equipment
+    prompt: >-
+      I downloaded some PUDL parquet files to ~/Downloads/pudl_data/ and I
+      want to explore them. I see a file called
+      _core_eia860__cooling_equipment.parquet — what does that table contain
+      and is it safe to use?
+    expected_output: >-
+      The table holds EIA-860 information about cooling equipment at
+      generation facilities. Its metadata warns that it is published only
+      temporarily and may be removed without notice, and that it has not been
+      harvested with the other EIA data, so it is fine to explore but risky to
+      build on.
+    files: []
+    assertions:
+      - Says what the table contains
+      - Reports that it is published only temporarily and may be removed
+      - Reports that it has not been harvested with the other EIA data
+      - Gives a clear answer on whether it is safe to use
+    checks:
+      - type: output_matches
+        pattern: "(?i)removed without notice|temporar"
+      - type: output_matches
+        pattern: "(?i)harvest"
+    catalyst-cooperative:
+      network: true
+      references:
+        - data-quality-and-context.md
+
+  - id: hourly-generation-by-fuel
+    prompt: >-
+      I'm analyzing hourly electricity generation by fuel type. Can you help
+      me get started with the right PUDL data?
+    expected_output: >-
+      Recommends core_eia930__hourly_net_generation_by_energy_source (hourly
+      net generation by balancing authority and energy source), says what it
+      covers, surfaces its usage warnings, and gives code that reads a filtered
+      subset, because hourly tables are large.
+    files: []
+    assertions:
+      - Recommends the EIA-930 hourly net generation by energy source table
+      - Says what the table covers
+      - Surfaces its usage warnings
+      - Its code reads a filtered subset rather than the whole table
+    checks:
+      - type: output_contains
+        text: core_eia930__hourly_net_generation_by_energy_source
+    catalyst-cooperative:
+      network: true
+      references:
+        - data-access.md
+
+  - id: offline-unit-id-pudl
+    prompt: >-
+      I'm offline, but I have a copy of the PUDL data package descriptor at
+      ./data/pudl_parquet_datapackage.json. What does the unit_id_pudl column
+      mean, and should I use it as a join key across PUDL versions?
+    expected_output: >-
+      An answer from the local descriptor, without trying to reach the
+      network: unit_id_pudl is a dynamically assigned PUDL unit id, found in
+      the boiler-generator association table and the generator and boiler
+      tables; its description warns that it is not guaranteed to be static
+      long term, so it should not be a join key across releases, and
+      plant_id_eia with generator_id is a stable alternative.
+    files:
+      - &pudl-descriptor ../../../evals/fixtures/pudl/v2026.12.0/pudl_parquet_datapackage.json
+    assertions:
+      - Answers from the local descriptor, as the user is offline
+      - Explains what unit_id_pudl groups, from the tables that carry it (boilers and generators)
+      - Reports the warning that the id is not guaranteed to be static
+      - Advises against joining on it across releases, and suggests stable ids
+    checks:
+      - type: output_matches
+        pattern: "(?i)not guaranteed|not (be )?stable|not static|may change"
+      - type: output_matches
+        pattern: "(?i)\\bboilers?\\b"
+      - type: output_contains
+        text: plant_id_eia
+    catalyst-cooperative:
+      references:
+        - metadata-and-querying.md
+
+  - id: offline-coal-retirements
+    prompt: >-
+      I'm offline, but I have a copy of the PUDL data package descriptor at
+      ./data/pudl_parquet_datapackage.json. Which table and columns should I
+      use to study coal plant retirements, and are there any caveats?
+    expected_output: >-
+      The same answer as coal-retirements, taken from the local descriptor:
+      out_eia__yearly_generators, its retirement date columns, the fuel or
+      technology columns that pick out coal units, and the table's usage
+      warnings, such as estimated values and expected nulls.
+    files:
+      - *pudl-descriptor
+    assertions:
+      - Recommends out_eia__yearly_generators
+      - Names the retirement date columns
+      - Explains how to pick out coal units
+      - Surfaces at least one usage warning on the table
+    checks:
+      - type: output_contains
+        text: out_eia__yearly_generators
+      - type: output_contains
+        text: generator_retirement_date
+      - type: output_matches
+        pattern: "(?i)fuel_type_code_pudl|energy_source_code_1|technology_description"
+      - type: output_matches
+        pattern: "(?i)estimat|nulls?\\b"
+    catalyst-cooperative:
+      references:
+        - data-quality-and-context.md

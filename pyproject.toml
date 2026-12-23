@@ -178,6 +178,11 @@ extend-exclude = [
   "dev/evals/fixtures/pudl/",
 ]
 
+[tool.typos.default]
+# Regular expressions in eval case checks are full of word fragments, such
+# as "generat"; skip those lines but keep checking the prose around them.
+extend-ignore-re = ['(?Rm)^\s*pattern: .*$']
+
 [tool.typos.default.extend-words]
 # FERC XBRL table/column names with upstream typos — these are canonical identifiers
 # published by FERC and cannot be corrected without breaking data compatibility
