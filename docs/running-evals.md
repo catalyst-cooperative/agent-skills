@@ -81,6 +81,8 @@ Nightly data changes, so a case's answer can change too.
 A case whose correct answer depends on the data gives an [`answer_query`](eval-cases.md#answer-queries) that computes it from the data when the eval starts, rather than storing a number that would go stale.
 
 Limits are short, so that a slow approach fails quickly instead of holding up a run: each shell command may take 60 seconds, and each sample 5 minutes of working time.
+Each sample may also use 2 million tokens, which bounds what a sample costs on a paid model.
+There is no limit on the number of messages: models that make several tool calls in one turn use messages much faster than others, and a message limit would cut them off for working that way.
 Working time leaves out time spent waiting for a connection to the model, so samples queued behind each other are not cut short, but it does include time a model server spends on other samples' requests while it works on several at once; with a local server, set `--max-connections` to match it.
 A sample that runs out of time is scored on what it did by then, which usually fails its checks.
 So that this is fair, no network case should need a slow operation, such as downloading a whole large table, to be answered well.

@@ -58,9 +58,13 @@ SANDBOXES = {
 # and a shell command that runs too long returns an error to the agent. The
 # sample limit is on working time, which leaves out time spent waiting for a
 # model connection, so that samples queued behind each other on one model
-# server are not cut short; the wall-clock limit is only a backstop.
+# server are not cut short; the wall-clock limit is only a backstop. The token
+# limit bounds what a sample costs on a paid model. There is no message limit:
+# models that make several tool calls per turn use messages much faster than
+# others, so it would cut them off for working the way they do.
 WORKING_LIMIT = 300
 TIME_LIMIT = 1200
+TOKEN_LIMIT = 2_000_000
 COMMAND_TIMEOUT = 60
 
 # Where the network cases read PUDL data and metadata: the nightly build
@@ -569,7 +573,7 @@ def skill_eval(
             *([rubric()] if judge else []),
         ],
         sandbox=("docker", str(SANDBOXES["offline"])),
-        message_limit=60,
+        token_limit=TOKEN_LIMIT,
         working_limit=WORKING_LIMIT,
         time_limit=TIME_LIMIT,
         metadata={
