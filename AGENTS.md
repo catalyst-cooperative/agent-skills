@@ -109,6 +109,11 @@ dev/skills/<name>/
 ├── scripts/         # Dev-only utility scripts (Python or shell)
 ├── tests/           # pytest suite verifying reference code examples
 └── evals/           # Evaluation cases for measuring skill quality — dev-only, never shipped with the installed skill
+
+dev/evals/
+├── skill_evals.py   # Inspect AI task that runs the cases, with and without the skills
+├── sandbox/         # Offline Docker sandbox the eval agent works in, built from the `sandbox` pixi environment
+└── tests/           # Tests for the case loader and scorers (no model needed)
 ```
 
 - Reference documents in `references/` are the authoritative source for patterns.
@@ -213,10 +218,17 @@ Useful repo tasks:
 - `pixi run test-links` - check that relative links between the skill files resolve, including `#` fragments
 - `pixi run test-distribution` - check that only the intended files are distributed to users
 - `pixi run check-external-links` - check that the external links in the skill Markdown and scripts resolve, with lychee (needs network)
+- `pixi run -e evals test-evals` - test the eval task's case loader and scorers
+- `pixi run -e evals eval` - run the skill evals with Inspect AI (see `docs/running-evals.md`)
 - `pixi run test` - run every test suite in one command
 
 The tests are not a pre-commit hook, because they take too long to run on every commit.
 Run `pixi run test` before pushing; CI runs every suite on each pull request.
+
+The evals have their own pixi environment, `evals`, which adds Inspect AI to the default environment.
+The `sandbox` environment holds only the tools the eval agent gets in its Docker sandbox; it does not include the default environment.
+pyrefly uses it, so it can check the eval code.
+Develop evals against a local model; never run evals with a paid hosted model unless the user explicitly asks.
 
 This repository targets modern Python only; do not add `from __future__ import annotations`.
 

@@ -18,6 +18,7 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 - Every script answers `-h` and `--help`, and a test checks it.
 - A test that every relative link between the skill files resolves, including the heading a `#` fragment names.
 - [`skill-validator`](https://github.com/agent-ecosystem/skill-validator) checks the skills against the Agent Skills specification in a pre-commit hook, and a workflow annotates its errors and warnings on pull requests.
+- An [Inspect AI](https://inspect.aisi.org.uk/) eval task that runs a skill's eval cases with a minimal agent in an offline Docker sandbox built from a locked `sandbox` pixi environment, with and without the skill, with placeholder scorers and a "Running the Skill Evals" guide. The first offline case asks for the `datapackage` example's usage warnings.
 - [lychee](https://lychee.cli.rs/) checks every external link in the skill Markdown and scripts, on pull requests that change the skills and weekly.
 
 ### Changed
