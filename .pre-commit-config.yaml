@@ -1,3 +1,7 @@
+# Released PUDL descriptors are stored byte for byte as published, so their
+# SHA-256 matches the release: no hook may reformat them.
+exclude: ^dev/evals/fixtures/pudl/
+
 ci:
   skip: [pyrefly-check, last-updated]
 

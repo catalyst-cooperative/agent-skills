@@ -1,0 +1,8 @@
+# Offline eval fixtures, and where each came from.
+# Written by dev/evals/fetch_pudl_descriptor.py; do not edit by hand.
+pudl-v2026.12.0:
+  fetched: "2026-12-22"
+  path: pudl/v2026.12.0/pudl_parquet_datapackage.json
+  release: v2026.12.0
+  sha256: cc7f821b6e6d306e35f1b6d988ee088787c824933732eb7803f4690c7ca804ed
+  url: https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.12.0/pudl_parquet_datapackage.json
