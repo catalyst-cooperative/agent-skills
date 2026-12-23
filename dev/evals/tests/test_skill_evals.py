@@ -94,6 +94,18 @@ def search_long_answer(patterns: list[str], current: Synchronized) -> None:
 
 
 @pytest.mark.parametrize("skill", SKILLS)
+def test_every_case_has_a_check(skill: str):
+    """case_checks scores a case with no checks 0, however good its answer."""
+    unchecked = [
+        case["id"]
+        for case in skill_evals.load_cases(skill)
+        if not case.get("checks")
+        and not skill_evals.extensions(case).get("answer_query")
+    ]
+    assert unchecked == []
+
+
+@pytest.mark.parametrize("skill", SKILLS)
 def test_output_patterns_are_fast(skill: str):
     """No output_matches pattern takes long on a long, mostly unmatched answer.
 
@@ -174,6 +186,15 @@ def test_fixture_manifest_matches_fixtures():
             },
             "offline",
         ),
+        (
+            {
+                "id": "hello",
+                "prompt": "How many rows?",
+                "expected_output": "808752",
+                "catalyst-cooperative": {"answer_query": ""},
+            },
+            "answer_query",
+        ),
     ],
 )
 def test_schema_rejects_bad_cases(case: dict, message: str):
@@ -244,7 +265,93 @@ def test_task_skips_network_cases_by_default():
     ids = [sample.id for sample in task.dataset]
     assert "example-usage-warnings" in ids
     assert "remote-descriptor-prices" not in ids
-    assert task.metadata == {"skill": "datapackage", "arm": "without_skills"}
+    assert task.metadata == {
+        "skill": "datapackage",
+        "arm": "without_skills",
+        "network": False,
+        "network_data": None,
+    }
+
+
+def test_network_flag_runs_network_cases_in_the_online_sandbox():
+    # Cases without an answer_query, so the test needs no network.
+    task = skill_evals.skill_eval(
+        skill="datapackage",
+        cases="example-usage-warnings,generation-data-sample",
+        network=True,
+    )
+    samples = {sample.id: sample for sample in task.dataset}
+    for sample in samples.values():
+        kind = sample.metadata["sandbox"]  # type: ignore[index]
+        assert sample.sandbox is not None
+        assert sample.sandbox.type == "docker"
+        assert sample.sandbox.config == str(skill_evals.SANDBOXES[kind])
+    assert samples["generation-data-sample"].metadata["sandbox"] == "online"  # type: ignore[index]
+    assert samples["example-usage-warnings"].metadata["sandbox"] == "offline"  # type: ignore[index]
+    assert task.metadata["network_data"] == skill_evals.NETWORK_DATA  # type: ignore[index]
+
+
+def test_answer_query_returns_one_value():
+    case = {"id": "q", "catalyst-cooperative": {"answer_query": "SELECT 808752"}}
+    assert skill_evals.run_answer_query(case) == 808752
+    assert skill_evals.run_answer_query({"id": "none"}) is None
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["SELECT * FROM range(2)", "SELECT 1, 2", "SELECT NULL", "SELECT 1 WHERE false"],
+)
+def test_answer_query_must_return_one_value(query: str):
+    case = {"id": "bad-query", "catalyst-cooperative": {"answer_query": query}}
+    with pytest.raises(ValueError, match="bad-query"):
+        skill_evals.run_answer_query(case)
+
+
+def test_case_checks_counts_the_query_answer():
+    score = skill_evals.case_checks()
+    checks = [{"type": "output_contains", "text": "rows"}]
+    right = state([], "It has 808,752 rows.", checks=checks, query_answer=808752)
+    wrong = state([], "It has 800,000 rows.", checks=checks, query_answer=808752)
+    assert run_scorer(score, right, Target([])).value == 1
+    assert run_scorer(score, wrong, Target([])).value == pytest.approx(1 / 2)
+
+
+def test_sandbox_files_exist():
+    for path in skill_evals.SANDBOXES.values():
+        assert path.is_file()
+
+
+def test_limits_stay_short():
+    """A slow answer should fail fast rather than hold up development."""
+    assert skill_evals.WORKING_LIMIT <= 300
+    assert skill_evals.COMMAND_TIMEOUT <= 60
+    task = skill_evals.skill_eval(skill="pudl")
+    assert task.working_limit == skill_evals.WORKING_LIMIT
+    assert task.time_limit == skill_evals.TIME_LIMIT
+
+
+@pytest.mark.parametrize(
+    ("answer", "found"),
+    [
+        ("It has 808752 rows.", True),
+        ("It has 808,752 rows.", True),
+        ("It has 808\u202f752 rows.", True),
+        ("About 1808752 rows.", False),
+        ("8087520 rows.", False),
+        ("808752.5 rows", False),
+        ("Roughly 800,000 rows.", False),
+    ],
+)
+def test_contains_number(answer: str, found: bool):
+    assert skill_evals.contains_number(answer, "808752") is found
+
+
+@pytest.mark.parametrize(
+    ("answer", "found"),
+    [(808752, True), (8752, False), ("808752", True), ("out_eia923", False)],
+)
+def test_contains_answer(answer: object, found: bool):
+    assert skill_evals.contains_answer("808,752 rows in 808752", answer) is found
 
 
 @pytest.mark.parametrize(
