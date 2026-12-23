@@ -71,7 +71,7 @@ FIXTURES = skill_evals.REPO / "dev" / "evals" / "fixtures"
 # A minimal valid cases document, for the schema tests to break.
 VALID = {
     "skill_name": "datapackage",
-    "evals": [{"id": 1, "prompt": "Hi", "expected_output": "Hello"}],
+    "evals": [{"id": "hello", "prompt": "Hi", "expected_output": "Hello"}],
 }
 
 
@@ -146,14 +146,19 @@ def test_fixture_manifest_matches_fixtures():
     ("case", "message"),
     [
         ({"prompt": "Hi", "expected_output": "Hello"}, "'id' is a required"),
-        ({"id": 1, "prompt": "Hi", "expected_output": "Hello", "notes": "x"}, "notes"),
+        (
+            {"id": "hello", "prompt": "Hi", "expected_output": "Hello", "notes": "x"},
+            "notes",
+        ),
+        ({"id": 1, "prompt": "Hi", "expected_output": "Hello"}, "evals/0/id"),
+        ({"id": "1", "prompt": "Hi", "expected_output": "Hello"}, "evals/0/id"),
         (
             {"id": "has space", "prompt": "Hi", "expected_output": "Hello"},
             "evals/0/id",
         ),
         (
             {
-                "id": 1,
+                "id": "hello",
                 "prompt": "Hi",
                 "expected_output": "Hello",
                 "checks": [{"type": "output_matches", "text": "Hello"}],
@@ -162,7 +167,7 @@ def test_fixture_manifest_matches_fixtures():
         ),
         (
             {
-                "id": 1,
+                "id": "hello",
                 "prompt": "Hi",
                 "expected_output": "Hello",
                 "catalyst-cooperative": {"offline": True},
@@ -182,9 +187,8 @@ def test_schema_accepts_minimal_cases():
 
 
 def test_duplicate_ids_are_rejected():
-    """Ids are compared as strings, so 1 and "1" collide."""
     case = VALID["evals"][0]
-    document = {**VALID, "evals": [case, {**case, "id": "1"}]}
+    document = {**VALID, "evals": [case, case]}
     with pytest.raises(ValueError, match="duplicate case ids"):
         skill_evals.validate_cases(document, "test")
 
@@ -243,10 +247,16 @@ def test_task_skips_network_cases_by_default():
     assert task.metadata == {"skill": "datapackage", "arm": "without_skills"}
 
 
-def test_task_selects_cases_by_id():
-    task = skill_evals.skill_eval(
-        skill="datapackage", cases="example-usage-warnings, no-trigger-r-package"
-    )
+@pytest.mark.parametrize(
+    "cases",
+    [
+        "example-usage-warnings, no-trigger-r-package",
+        # How the inspect CLI passes -T cases=a,b.
+        ["example-usage-warnings", "no-trigger-r-package"],
+    ],
+)
+def test_task_selects_cases_by_id(cases: str | list[str]):
+    task = skill_evals.skill_eval(skill="datapackage", cases=cases)
     assert [sample.id for sample in task.dataset] == [
         "example-usage-warnings",
         "no-trigger-r-package",
