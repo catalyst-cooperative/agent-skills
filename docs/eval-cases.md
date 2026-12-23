@@ -88,13 +88,33 @@ A test runs every pattern against a long answer and fails on any that is slow.
 
 ### Our fields
 
-| Field             | Meaning                                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------------------ |
-| `references`      | Reference files (in the skill's `references/` directory) the case exercises; a diagnostic, not a requirement |
-| `network`         | `true` if the case needs network access; such cases are skipped, since the sandbox has none                  |
-| `tool_preference` | An ungraded note on tool use, for reviewers                                                                  |
-| `issue`           | The number of the GitHub issue the case was submitted in                                                     |
-| `tags`            | Lowercase, hyphenated labels for grouping cases                                                              |
+| Field             | Meaning                                                                                                        |
+| ----------------- | -------------------------------------------------------------------------------------------------------------- |
+| `references`      | Reference files (in the skill's `references/` directory) the case exercises; a diagnostic, not a requirement   |
+| `network`         | `true` if the case needs network access; it runs only with `-T network=true`, in a sandbox with network access |
+| `answer_query`    | A DuckDB SQL query that computes the value the answer must contain, described below                            |
+| `tool_preference` | An ungraded note on tool use, for reviewers                                                                    |
+| `issue`           | The number of the GitHub issue the case was submitted in                                                       |
+| `tags`            | Lowercase, hyphenated labels for grouping cases                                                                |
+
+### Answer queries
+
+A network case's correct answer can change as the data does, such as a table's row count in PUDL's nightly outputs.
+Rather than store the answer, give a DuckDB SQL query that computes it, much as a dbt data test is a query of the data:
+
+```yaml
+catalyst-cooperative:
+  network: true
+  answer_query: |-
+    SELECT sum(num_rows)
+    FROM parquet_file_metadata('https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/out_eia923__generation.parquet')
+```
+
+The query runs on your machine, not in the sandbox, when the eval starts, so the agent can neither see it nor affect it.
+It must return exactly one non-null value, or the eval stops with an error naming the case.
+The value counts as one more check, which passes when the final answer contains it: a whole number may be written with thousands separators, and any other value must appear as DuckDB prints it.
+The log records the value in each sample's metadata as `query_answer`.
+Keep the query fast, such as reading a Parquet file's metadata rather than its data.
 
 ## Fixtures
 
