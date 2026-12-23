@@ -1,7 +1,7 @@
 # Sandbox for the skill evals: the `sandbox` pixi environment from the
 # repository's pyproject.toml, installed exactly as pixi.lock pins it, and
-# nothing else. compose.yaml builds it from the repository root and runs it
-# without network access.
+# nothing else. compose-offline.yaml builds it from the repository root and
+# runs it without network access.
 FROM ghcr.io/prefix-dev/pixi:0.87.0 AS build
 
 WORKDIR /opt/sandbox
