@@ -154,6 +154,8 @@ duckdb-cli = ">=2,<3"
 duckdb = ">=2,<3"
 pandas = ">=3.1"
 pyarrow = ">=26"
+polars = ">=2.2.0"
+polars-cli = ">=0.10.0"
 
 [tool.pixi.environments]
 evals = ["evals"]

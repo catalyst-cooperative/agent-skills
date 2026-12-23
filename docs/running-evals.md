@@ -15,7 +15,7 @@ It works with any model Inspect supports, including local and open-weight ones, 
 
 You need [Docker](https://docs.docker.com/get-docker/) running.
 The first run builds the sandbox image from `dev/evals/sandbox/`, which takes a few minutes.
-The image holds only the `sandbox` pixi environment, the command-line tools we expect a skill user to have (jq, the DuckDB CLI, and Python with DuckDB, pyarrow and pandas), installed as `pixi.lock` pins them.
+The image holds only the `sandbox` pixi environment, the command-line tools we expect a skill user to have (jq, the DuckDB and Polars CLIs, and Python with DuckDB, pyarrow, pandas and polars), installed as `pixi.lock` pins them.
 To change those tools, edit `[tool.pixi.feature.sandbox.dependencies]` in `pyproject.toml` and run `pixi lock`; the next run rebuilds the image.
 
 Choose a model in a `.env` file at the root of the repository.
