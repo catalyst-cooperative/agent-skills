@@ -1,0 +1,233 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/catalyst-cooperative/agent-skills/blob/main/dev/evals/eval-cases.schema.json",
+  "title": "Skill eval cases",
+  "description": "A skill's eval cases, in dev/skills/<skill>/evals/evals.yaml. The shape follows the agentskills.io evals.json convention as extended by NVIDIA SkillEvaluator (routing and deterministic checks); fields of our own live under the catalyst-cooperative key of each case.",
+  "$comment": "Neither Agent Skills nor NVIDIA SkillEvaluator publishes a JSON Schema for eval cases, so this one is written from their documentation: https://agentskills.io/skill-creation/evaluating-skills and https://docs.nvidia.com/skills/skillevaluator/eval-datasets (both read 2026-12-22).",
+  "type": "object",
+  "required": [
+    "skill_name",
+    "evals"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "skill_name": {
+      "description": "Name of the skill these cases evaluate, as in its SKILL.md frontmatter.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "evals": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/case"
+      }
+    }
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "required": [
+        "id",
+        "prompt",
+        "expected_output"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Unique within the file. An integer, or letters, digits, '.', '_' and '-'.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,128}$"
+            }
+          ]
+        },
+        "prompt": {
+          "description": "What a user would actually type.",
+          "type": "string",
+          "minLength": 1
+        },
+        "expected_output": {
+          "description": "A human-readable description of a good response.",
+          "type": "string",
+          "minLength": 1
+        },
+        "assertions": {
+          "description": "Observable statements about a good response, for review or model grading.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "files": {
+          "description": "Fixture files or directories, relative to the evals/ directory. They appear in the sandbox under data/.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "should_trigger": {
+          "description": "Whether the skill should be used for this prompt. false marks a negative case.",
+          "type": "boolean"
+        },
+        "expected_skill": {
+          "description": "The skill the agent should use, or null if none should be.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "checks": {
+          "description": "Deterministic checks on the run.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/check"
+          }
+        },
+        "catalyst-cooperative": {
+          "$ref": "#/$defs/extensions"
+        }
+      }
+    },
+    "check": {
+      "oneOf": [
+        {
+          "description": "A regular expression (Python re.search) that the final response matches.",
+          "type": "object",
+          "required": [
+            "type",
+            "pattern"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "output_matches"
+            },
+            "pattern": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "description": "Literal text that the final response contains.",
+          "type": "object",
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "output_contains"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "description": "A script, relative to the skill, that the agent ran.",
+          "type": "object",
+          "required": [
+            "type",
+            "script"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "script_invoked"
+            },
+            "script": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "description": "A script, relative to the skill, that the agent ran successfully.",
+          "type": "object",
+          "required": [
+            "type",
+            "script"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "command_succeeded"
+            },
+            "script": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "description": "A file, relative to the agent's working directory, that exists after the run.",
+          "type": "object",
+          "required": [
+            "type",
+            "path"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "file_exists"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "extensions": {
+      "description": "Fields of our own, not part of the agentskills.io or NVIDIA formats.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "references": {
+          "description": "Reference files of the skill (names in its references/ directory) that the agent should read.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[\\w.-]+\\.md$"
+          }
+        },
+        "network": {
+          "description": "Whether the case needs network access. Such cases are skipped, because the sandbox has none.",
+          "type": "boolean",
+          "default": false
+        },
+        "tool_preference": {
+          "description": "Which tools a good run uses, for reviewers.",
+          "type": "string"
+        },
+        "issue": {
+          "description": "The GitHub issue a domain expert submitted this case in.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          }
+        }
+      }
+    }
+  }
+}
