@@ -56,6 +56,7 @@ nav = [
     { "Datapackage Evals" = "datapackage-evals.md" },
     { "Skill Evals" = "skill-evals.md" },
     { "Running the Skill Evals" = "running-evals.md" },
+    { "Writing Eval Cases" = "eval-cases.md" },
   ] },
 ]
 

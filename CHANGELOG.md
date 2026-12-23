@@ -19,6 +19,9 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 - A test that every relative link between the skill files resolves, including the heading a `#` fragment names.
 - [`skill-validator`](https://github.com/agent-ecosystem/skill-validator) checks the skills against the Agent Skills specification in a pre-commit hook, and a workflow annotates its errors and warnings on pull requests.
 - An [Inspect AI](https://inspect.aisi.org.uk/) eval task that runs a skill's eval cases with a minimal agent in an offline Docker sandbox built from a locked `sandbox` pixi environment, with and without the skill, with placeholder scorers and a "Running the Skill Evals" guide. The first offline case asks for the `datapackage` example's usage warnings.
+- Eval cases are written in YAML in a format that extends the Agent Skills and NVIDIA SkillEvaluator conventions, validated by a JSON Schema in a pre-commit hook and when the evals load them, and documented in a "Writing Eval Cases" page. Cases can be negative (the skill should not be used) and carry typed deterministic checks; cases that need network access are skipped. Domain experts can suggest cases with an issue form.
+- Eval cases for both skills that judge whether the answer is complete and correct, not which tools the agent used; offline cases run against a copy of the PUDL v2026.12.0 descriptor, stored as published with its source and checksum, plus a script to add other releases. Which reference files the agent reads is recorded as a diagnostic.
+- The eval sandbox has polars and the Polars CLI alongside pandas and the DuckDB CLI, so an agent can use whichever it reaches for.
 - [lychee](https://lychee.cli.rs/) checks every external link in the skill Markdown and scripts, on pull requests that change the skills and weekly.
 
 ### Changed
