@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 REPO = Path(__file__).resolve().parents[2]
 SKILLS_DIR = REPO / "plugins" / "catalyst-cooperative" / "skills"
 CASES_DIR = REPO / "dev" / "skills"
-SANDBOX = Path(__file__).resolve().parent / "sandbox" / "compose.yaml"
+SANDBOX = Path(__file__).resolve().parent / "sandbox" / "compose-offline.yaml"
 SCHEMA = Path(__file__).resolve().parent / "eval-cases.schema.json"
 
 # Our own fields in a case, outside the agentskills.io and NVIDIA formats.
