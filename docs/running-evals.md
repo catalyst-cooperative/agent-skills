@@ -46,6 +46,27 @@ Inspect also has providers of its own for some local servers, such as [Ollama an
 Set the provider's API key and model name, for example `INSPECT_EVAL_MODEL=openrouter/<provider>/<model>` with `OPENROUTER_API_KEY`.
 Hosted models cost money: check the price, and try a single case before running many.
 
+#### DeepSeek through OpenRouter
+
+The hosted model we compare against is DeepSeek V4.1 Flash through [OpenRouter](https://openrouter.ai/), with its settings in `dev/evals/models/openrouter-deepseek-flash.yaml`.
+Pass the file with `--run-config` in place of `--model`:
+
+```sh
+pixi run -e evals eval --run-config dev/evals/models/openrouter-deepseek-flash.yaml
+```
+
+It sets both the model being evaluated and the [judge](#grading-answers-with-a-model).
+A `--model-role grader=...` option replaces the judge and leaves the evaluated model alone.
+
+OpenRouter sends each request to the cheapest of the many providers that serve the model, and they run it at different [precisions](https://openrouter.ai/docs/guides/routing/provider-selection).
+DeepSeek releases its weights in FP8, with the mixture-of-experts layers in FP4.
+A provider that reports `fp8` most likely serves the weights as released, while one that reports `fp4` may have reduced the rest of the model too, which costs accuracy.
+So the file keeps the cheapest provider that reports `fp8` or higher, and leaves out providers that report no precision.
+Which provider that is can change from day to day; the provider of each response is in the log's model calls.
+The precision is what each provider reports to OpenRouter.
+
+To use another OpenRouter model with the same filter, copy the file and change the model names.
+
 ## Running an eval
 
 ```sh
@@ -192,6 +213,12 @@ pixi run -e evals judge-agreement logs/<log>-judged.eval
 ```
 
 Don't use `--action overwrite` with `--scorer`: it replaces every score in the log, including `case_checks`, not only the judge's.
+
+`inspect score` takes no `--run-config`, so to re-score with the [DeepSeek judge](#deepseek-through-openrouter), give its precision filter in the role:
+
+```sh
+--model-role "grader={model: openrouter/deepseek/deepseek-v4.1-flash-1214, extra_body: {provider: {quantizations: [fp8, fp16, bf16, fp32]}}}"
+```
 
 With several judges in a log, `judge-agreement` gives each a column, labeled with its grader model, compares each with the checks, and counts how often the judges agree with each other.
 To see why two judges differ on a sample, compare their `rubric` explanations in `inspect view`.
