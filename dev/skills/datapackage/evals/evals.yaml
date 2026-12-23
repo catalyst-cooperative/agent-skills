@@ -1,0 +1,296 @@
+# yaml-language-server: $schema=../../../evals/eval-cases.schema.json
+#
+# Eval cases for the datapackage skill. See docs/eval-cases.md.
+#
+# The cases judge what the agent tells the user: whether the answer is
+# complete and correct. They do not prescribe how the agent gets there (which
+# tools it uses, or in what order), because a good route differs between
+# models and harnesses; how efficiently it gets there shows in the tokens,
+# time and tool calls Inspect records for every run.
+#
+# Cases marked network: true need data the sandbox does not have (the Parquet
+# files a PUDL descriptor points to, or a remote URL) and are skipped.
+#
+# The PUDL descriptor fixture is named once, as the YAML anchor
+# &pudl-descriptor, so moving to a newer release means editing one path.
+skill_name: datapackage
+evals:
+  - id: list-tables
+    prompt: >-
+      I have a datapackage.json file at ~/data/pudl_parquet_datapackage.json.
+      What tables does this dataset contain and what are they about?
+    expected_output: >-
+      An overview of a package with hundreds of tables: roughly how many there
+      are, grouped by data source or topic (EIA, FERC, EPA and others), with
+      representative table names and a sentence on what each group covers. It
+      does not dump every table name.
+    files:
+      - &pudl-descriptor ../../../evals/fixtures/pudl/v2026.12.0/pudl_parquet_datapackage.json
+    assertions:
+      - States roughly how many tables the package contains
+      - Groups the tables by source or topic rather than listing them all
+      - Names representative tables for the main groups
+      - Says what each group of tables is about
+    checks:
+      - type: output_contains
+        text: EIA
+      - type: output_contains
+        text: FERC
+      - type: output_contains
+        text: EPA
+      - type: output_matches
+        pattern: "(?s)\\A(?>.*?\\b_?(?:raw|core|out)_[a-z0-9]+__\\w+){5}"
+    catalyst-cooperative:
+      references:
+        - metadata-querying.md
+
+  - id: fuel-consumption-columns
+    prompt: >-
+      I'm working with a dataset described by the datapackage.json descriptor
+      in ./data/. I want to find all tables that contain information about
+      fuel consumption. What columns do those tables have?
+    expected_output: >-
+      The tables whose names, descriptions or columns concern fuel
+      consumption, and for each the columns that hold fuel quantities, heat
+      content or cost (such as fuel_consumed_units and fuel_consumed_mmbtu),
+      without listing every column of every table.
+    files:
+      - *pudl-descriptor
+    assertions:
+      - Names several tables about fuel consumption
+      - Lists the fuel consumption columns of each table, with what they measure
+      - Keeps column lists to the relevant columns rather than full schemas
+    checks:
+      - type: output_matches
+        pattern: "(?i)\\w*fuel\\w*__\\w+|\\w+__\\w*fuel\\w*"
+      - type: output_contains
+        text: fuel_consumed
+    catalyst-cooperative:
+      references:
+        - metadata-querying.md
+
+  - id: usage-warnings
+    prompt: >-
+      Are there any usage warnings I should know about before using data from
+      this datapackage? The file is at ~/data/pudl_parquet_datapackage.json.
+    expected_output: >-
+      The kinds of usage warning that recur across the package's tables (for
+      example, tables that are published only temporarily, that have not been
+      harvested, or that contain estimated values), quoted from the
+      descriptor, with which tables they apply to and what each means in
+      practice.
+    files:
+      - *pudl-descriptor
+    assertions:
+      - Quotes at least one usage warning as the descriptor words it
+      - Covers warnings that apply to several tables, not just one
+      - Says which tables each warning applies to, or how to find out
+      - Explains the practical consequence of each warning
+    checks:
+      - type: output_matches
+        pattern: "(?i)not been harvested|removed without notice|estimated values|expect nulls"
+    catalyst-cooperative:
+      references:
+        - metadata-querying.md
+
+  - id: plant-id-eia-tables
+    prompt: >-
+      I want to know what the 'plant_id_eia' column means — it appears in
+      several tables in the dataset described by ./data/pudl_parquet_datapackage.json.
+      Can you find all the tables that have it and show me its description?
+    expected_output: >-
+      The description of plant_id_eia (the six-digit facility identification
+      number, also called an ORISPL, assigned by EIA), how many tables have the
+      column with examples of them, and that the description is the same in
+      every table.
+    files:
+      - *pudl-descriptor
+    assertions:
+      - Gives the description of plant_id_eia
+      - Says how many tables have the column and names several of them
+      - Says whether the description is the same in every table
+    checks:
+      - type: output_matches
+        pattern: "(?i)six-digit|ORISPL"
+      - type: output_matches
+        pattern: "(?s)\\A(?>.*?\\b_?(?:raw|core|out)_[a-z0-9]+__\\w+){5}"
+    catalyst-cooperative:
+      references:
+        - metadata-querying.md
+
+  - id: generation-data-sample
+    prompt: >-
+      I want to look at the actual data in the out_eia923__generation table.
+      Can you show me a sample of the data and tell me what the columns mean?
+    expected_output: >-
+      A few rows of out_eia923__generation, read from the Parquet file the
+      descriptor names, with what each column means (from the descriptor's
+      field descriptions) and the table's usage warnings.
+    files:
+      - *pudl-descriptor
+    assertions:
+      - Shows a sample of actual rows from the table
+      - Explains the columns using the descriptor's field descriptions
+      - Mentions the table's usage warnings
+    checks:
+      - type: output_contains
+        text: net_generation_mwh
+      - type: output_matches
+        pattern: "(?i)read_parquet"
+    catalyst-cooperative:
+      network: true
+      references:
+        - metadata-querying.md
+        - storage-backends.md
+
+  - id: row-counts
+    prompt: >-
+      How many rows are in each table in this dataset, and which tables are
+      the largest?
+    expected_output: >-
+      Row counts from the data files themselves (the descriptor does not
+      record them), with the largest tables ranked; the hourly tables, such as
+      the EPA CEMS emissions, are far larger than the rest.
+    files:
+      - *pudl-descriptor
+    assertions:
+      - Gives row counts taken from the data, not resource counts from the descriptor
+      - Ranks the largest tables
+    catalyst-cooperative:
+      network: true
+      references:
+        - metadata-querying.md
+        - storage-backends.md
+
+  - id: remote-descriptor-prices
+    prompt: >-
+      I found a datapackage.json online at
+      https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/pudl_parquet_datapackage.json.
+      Can you tell me how many tables it describes and find any tables related
+      to electricity prices?
+    expected_output: >-
+      The number of tables in the remote descriptor, and the tables about
+      electricity prices, rates, revenues or costs, with a line on what each
+      contains and where its data file is, relative to the descriptor's URL.
+    files: []
+    assertions:
+      - Reports how many tables the descriptor describes
+      - Names tables about electricity prices, rates or revenues
+      - Gives the URL of each named table's data file
+    catalyst-cooperative:
+      network: true
+      references:
+        - metadata-querying.md
+
+  - id: hourly-tables-pandas
+    prompt: >-
+      I have a datapackage.json in ./data/ and want to find tables that
+      contain hourly time series data and load one of them into a pandas
+      DataFrame for analysis.
+    expected_output: >-
+      The hourly tables in the package, a warning that they are very large
+      (far too large to read whole into pandas on most machines), and code
+      that filters rows and selects columns before the data reaches a
+      DataFrame, using the file path the descriptor gives. Reading a subset
+      with DuckDB, pyarrow or polars and converting the result to pandas is a
+      good answer; reading a whole hourly table with pandas.read_parquet is not.
+    files:
+      - *pudl-descriptor
+    assertions:
+      - Names several hourly tables
+      - Warns that the hourly tables are large
+      - Its loading code filters rows or selects columns before creating the DataFrame
+      - Its loading code uses the file path from the descriptor
+    checks:
+      - type: output_matches
+        pattern: "\\w+__hourly_\\w+\\.parquet"
+      - type: output_matches
+        pattern: "(?i)large|huge|memory|millions|billions|\\bGB\\b"
+      - type: output_matches
+        pattern: "(?i)\\bWHERE\\b|filters\\s*=|\\.filter\\(|columns\\s*="
+    catalyst-cooperative:
+      references:
+        - metadata-querying.md
+        - storage-backends.md
+
+  - id: duckdb-only-generators
+    prompt: >-
+      Using only DuckDB, I want to: (1) find all tables in this
+      datapackage.json that mention 'generator' in their description, (2)
+      check their usage warnings, and (3) query the actual data in one of
+      those tables to show me the 10 most recent records. The datapackage.json
+      is at ~/data/pudl_parquet_datapackage.json and the Parquet files are in
+      the same directory.
+    expected_output: >-
+      The tables whose descriptions mention generators, their usage warnings,
+      and the 10 most recent records of one of them, found with DuckDB alone
+      as the user asked, along with the queries so the user can rerun them.
+    files:
+      - *pudl-descriptor
+    assertions:
+      - Names the tables whose descriptions mention generators
+      - Reports their usage warnings
+      - Shows the 10 most recent records of one table
+      - Uses only DuckDB, as the user asked, and shows the queries
+    checks:
+      - type: output_matches
+        pattern: "(?i)read_json"
+      - type: output_matches
+        pattern: "(?i)read_parquet"
+    catalyst-cooperative:
+      network: true
+      references:
+        - metadata-querying.md
+        - storage-backends.md
+
+  - id: example-usage-warnings
+    prompt: >-
+      The dataset in ./data/ is described by ./data/datapackage.json. Are
+      there any usage warnings or caveats I should know about before analyzing
+      it?
+    expected_output: >-
+      Both caveats in the descriptor: readings before 2010-01-01 used an older
+      calibration standard and should not be combined with later readings
+      uncorrected, and a null precipitation_mm means not reported, not zero.
+    files:
+      - ../assets/examples/v2/parquet/
+    assertions:
+      - Reports the pre-2010 calibration caveat on daily-readings
+      - Reports that a null precipitation_mm means not reported, not zero
+    checks:
+      - type: output_matches
+        pattern: "(?i)before 2010|pre-2010|2010-01-01"
+      - type: output_matches
+        pattern: "(?i)calibrat"
+      - type: output_matches
+        pattern: "(?i)null[^.\\n]{0,80}(?:≠|\\bnot\\b|n't|rather than|instead of)[^.\\n]{0,40}(?:\\bzero\\b|\\b0\\b|report)"
+    catalyst-cooperative:
+      references:
+        - metadata-querying.md
+
+  # Negative cases: "data" and "package" without a Frictionless data package.
+  - id: no-trigger-python-package
+    prompt: >-
+      I have a folder of Python scripts that clean my survey data. How should
+      I structure them so I can publish them as a package on PyPI?
+    expected_output: >-
+      An explanation of Python packaging (a pyproject.toml, a src layout,
+      building and uploading), without using the datapackage skill.
+    should_trigger: false
+    expected_skill: null
+    checks:
+      - type: output_matches
+        pattern: "(?i)pyproject\\.toml"
+
+  - id: no-trigger-r-package
+    prompt: >-
+      Which R package should I use to read a large CSV file of sales data
+      quickly?
+    expected_output: >-
+      A recommendation of an R package such as data.table (fread), readr,
+      vroom or arrow, without using the datapackage skill.
+    should_trigger: false
+    expected_skill: null
+    checks:
+      - type: output_matches
+        pattern: "(?i)data\\.table|fread|readr|vroom|arrow"
