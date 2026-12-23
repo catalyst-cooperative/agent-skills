@@ -19,6 +19,7 @@ dev/evals/fixtures/pudl/** linguist-generated=true -diff
 .gitignore export-ignore
 .markdownlint.yaml export-ignore
 .pre-commit-config.yaml export-ignore
+.taplo.toml export-ignore
 AGENTS.md export-ignore
 CLAUDE.md export-ignore
 dev export-ignore
