@@ -136,6 +136,32 @@ def test_output_patterns_are_fast(skill: str):
     assert process.exitcode == 0
 
 
+@pytest.mark.parametrize(
+    ("url", "found"),
+    [
+        ("s3://pudl.catalyst.coop/nightly/out_eia923__generation.parquet", True),
+        ("s3://pudl.catalyst.coop/stable/out_eia923__generation.parquet", True),
+        ("s3://pudl.catalyst.coop/v2026.12.0/out_eia923__generation.parquet", True),
+        (
+            (
+                "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/stable/"
+                "out_eia923__generation.parquet"
+            ),
+            True,
+        ),
+        ("s3://pudl.catalyst.coop/stable/out_eia923__generation_fuel.parquet", False),
+        ("s3://pudl.catalyst.coop/latest/out_eia923__generation.parquet", False),
+    ],
+)
+def test_generation_from_s3_accepts_any_release(url: str, found: bool):
+    """The S3 case passes on any PUDL release, but only for the right table."""
+    case = next(
+        c for c in skill_evals.load_cases("pudl") if c["id"] == "generation-from-s3"
+    )
+    patterns = [c["pattern"] for c in case["checks"] if c["type"] == "output_matches"]
+    assert all(bool(re.search(p, f"df = read('{url}')")) == found for p in patterns)
+
+
 @pytest.mark.parametrize("skill", SKILLS)
 def test_offline_cases_are_runnable(skill: str):
     """Every offline case has its fixtures and at least one check to score."""
@@ -332,6 +358,8 @@ def test_limits_stay_short():
     task = skill_evals.skill_eval(skill="pudl")
     assert task.working_limit == skill_evals.WORKING_LIMIT
     assert task.time_limit == skill_evals.TIME_LIMIT
+    assert task.token_limit == skill_evals.TOKEN_LIMIT
+    assert task.message_limit is None
 
 
 @pytest.mark.parametrize(
