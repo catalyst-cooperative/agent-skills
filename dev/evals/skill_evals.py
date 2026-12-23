@@ -71,7 +71,7 @@ def validate_cases(document: Any, source: Path | str) -> list[dict[str, Any]]:
         where = "/".join(str(part) for part in err.absolute_path) or "top level"
         raise ValueError(f"{source}: {where}: {err.message}") from err
     cases: list[dict[str, Any]] = document["evals"]
-    ids = [str(case["id"]) for case in cases]
+    ids = [case["id"] for case in cases]
     if duplicates := sorted({i for i in ids if ids.count(i) > 1}):
         raise ValueError(f"{source}: duplicate case ids {duplicates}")
     for case in cases:
@@ -291,7 +291,7 @@ def agent_tools(skill_name: str, arm: Arm) -> list[Tool]:
 def skill_eval(
     skill: str = "datapackage",
     arm: Arm = "with_skills",
-    cases: str | None = None,
+    cases: str | Sequence[str] | None = None,
 ) -> Task:
     """Evaluate one skill on its cases, with or without the skill installed.
 
@@ -299,17 +299,20 @@ def skill_eval(
         skill: Name of the skill under ``plugins/catalyst-cooperative/skills/``.
         arm: ``with_skills`` gives the agent the skill; ``without_skills``
             does not, as a baseline.
-        cases: Comma-separated case ids to run. Defaults to every case that
-            does not need network access.
+        cases: Case ids to run, as a list or a comma-separated string.
+            Defaults to every case that does not need network access.
     """
     all_cases = load_cases(skill)
     if cases:
-        by_id = {str(case["id"]): case for case in all_cases}
-        ids = [i.strip() for i in cases.split(",")]
+        by_id = {case["id"]: case for case in all_cases}
+        # The inspect CLI splits -T cases=a,b into a list; Python callers may
+        # pass a comma-separated string.
+        parts = cases.split(",") if isinstance(cases, str) else cases
+        ids = [i.strip() for i in parts]
         if unknown := [i for i in ids if i not in by_id]:
             raise ValueError(f"no {skill} cases with ids {unknown}")
         selected = [by_id[i] for i in ids]
-        if online := [str(case["id"]) for case in selected if needs_network(case)]:
+        if online := [case["id"] for case in selected if needs_network(case)]:
             raise ValueError(f"cases {online} need network access the sandbox lacks")
     else:
         selected = [case for case in all_cases if not needs_network(case)]

@@ -59,17 +59,17 @@ evals:
         - metadata-and-querying.md
 ```
 
-| Field                  | Required | Meaning                                                                                                                                                                            |
-| ---------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                   | yes      | A short, descriptive name, unique in the file, such as `unit-id-pudl`: lowercase words joined by hyphens are clearest. Numbers are allowed too, for compatibility with other tools |
-| `prompt`               | yes      | What the user types, in their words                                                                                                                                                |
-| `expected_output`      | yes      | What a complete, correct answer contains, for people reading the results                                                                                                           |
-| `assertions`           | no       | Specific statements a good response satisfies, for review and for model grading later                                                                                              |
-| `files`                | no       | Fixture files or directories, relative to the `evals/` directory; they appear in the sandbox in `data/`                                                                            |
-| `should_trigger`       | no       | `false` for a negative case, where the skill should not be used (default `true`)                                                                                                   |
-| `expected_skill`       | no       | The skill the agent should use, or `null` for none (default: this skill, unless `should_trigger: false`)                                                                           |
-| `checks`               | no       | Deterministic checks, listed below; a case that runs needs at least one                                                                                                            |
-| `catalyst-cooperative` | no       | Our own fields, listed below                                                                                                                                                       |
+| Field                  | Required | Meaning                                                                                                               |
+| ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | yes      | A short, descriptive name, unique in the file, such as `unit-id-pudl`: lowercase words joined by hyphens are clearest |
+| `prompt`               | yes      | What the user types, in their words                                                                                   |
+| `expected_output`      | yes      | What a complete, correct answer contains, for people reading the results                                              |
+| `assertions`           | no       | Specific statements a good response satisfies, for review and for model grading later                                 |
+| `files`                | no       | Fixture files or directories, relative to the `evals/` directory; they appear in the sandbox in `data/`               |
+| `should_trigger`       | no       | `false` for a negative case, where the skill should not be used (default `true`)                                      |
+| `expected_skill`       | no       | The skill the agent should use, or `null` for none (default: this skill, unless `should_trigger: false`)              |
+| `checks`               | no       | Deterministic checks, listed below; a case that runs needs at least one                                               |
+| `catalyst-cooperative` | no       | Our own fields, listed below                                                                                          |
 
 ### Checks
 
