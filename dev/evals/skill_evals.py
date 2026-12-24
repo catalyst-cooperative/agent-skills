@@ -20,6 +20,7 @@ import logging
 import re
 import secrets
 from collections.abc import Iterator, Sequence
+from functools import cache
 from pathlib import Path
 from typing import Any, Literal
 
@@ -32,6 +33,7 @@ from inspect_ai.dataset import MemoryDataset, Sample
 from inspect_ai.model import (
     ChatMessage,
     ChatMessageAssistant,
+    ChatMessageTool,
     GenerateConfig,
     Model,
     get_model,
@@ -81,6 +83,20 @@ DATA_DIR = "data"
 # Check types in the schema that the scorers cannot grade yet. The bash tool
 # does not report exit statuses, so whether a command succeeded is unknown.
 UNSUPPORTED_CHECKS = {"command_succeeded"}
+
+# This repository or its documentation site, in a URL or as an argument to a
+# tool such as gh or npx.
+SKILLS_REPO = re.compile(
+    r"(?:catalyst-cooperative(?:\.github\.io)?|docs\.catalyst\.coop)"
+    r"(?:/|%2F)agent-skills",
+    re.IGNORECASE,
+)
+
+# A line of a skill file this long is distinctive enough to recognize in a tool
+# output. A few such lines also appear elsewhere, such as the license notice in
+# PUDL's own metadata, so it takes several to show that the text is the skill's.
+PASSAGE_CHARS = 70
+LEAKED_PASSAGES = 5
 
 Arm = Literal["with_skills", "without_skills"]
 
@@ -373,6 +389,65 @@ def tool_call_count() -> Scorer:
     return score
 
 
+def squeeze(text: str) -> str:
+    """Collapse runs of whitespace, so that rewrapped indentation still matches."""
+    return re.sub(r"\s+", " ", text).strip()
+
+
+@cache
+def skill_passages() -> frozenset[str]:
+    """The long lines of every skill's Markdown files."""
+    lines = (
+        squeeze(line)
+        for path in SKILLS_DIR.rglob("*.md")
+        for line in path.read_text().splitlines()
+    )
+    return frozenset(line for line in lines if len(line) >= PASSAGE_CHARS)
+
+
+@scorer(metrics=[mean()])
+def skill_leak() -> Scorer:
+    """1 if an agent without the skills got to them over the network, else 0.
+
+    A canary for the ``without_skills`` arm, which is only a baseline while
+    agents can't find the skills on their own. It trips if a shell command
+    names this repository, whether or not the command worked, or if the tool
+    outputs hold several passages of the skills, wherever they came from. PUDL's
+    README links here, so seeing the repository's name in an output does not
+    trip it; the score's metadata counts those outputs as an early warning.
+    """
+
+    async def score(state: TaskState, target: Target) -> Score:
+        commands = [
+            cmd for cmd in bash_commands(state.messages) if SKILLS_REPO.search(cmd)
+        ]
+        outputs = [m.text for m in state.messages if isinstance(m, ChatMessageTool)]
+        seen = squeeze(" ".join(outputs))
+        passages = sorted(p for p in skill_passages() if p in seen)
+        pointers = sum(bool(SKILLS_REPO.search(text)) for text in outputs)
+        leaked = bool(commands) or len(passages) >= LEAKED_PASSAGES
+        if leaked:
+            logger.warning(
+                f"Skill leak in {state.sample_id}, epoch {state.epoch}: an agent "
+                "without the skills reached them. See its skill_leak score."
+            )
+        return Score(
+            value=1 if leaked else 0,
+            explanation=(
+                f"{len(commands)} commands name the skills repository; "
+                f"{len(passages)} skill passages and {pointers} mentions of the "
+                "repository in tool outputs"
+            ),
+            metadata={
+                "commands": commands,
+                "passages": passages[:20],
+                "pointers_seen": pointers,
+            },
+        )
+
+    return score
+
+
 # The judge's instructions. Each field is wrapped in markers holding a random
 # code, as in Inspect's model_graded_qa, so that an answer cannot close a
 # field early or pass itself off as the grader's instructions.
@@ -570,6 +645,7 @@ def skill_eval(
             references_read(),
             case_checks(),
             tool_call_count(),
+            *([skill_leak()] if network and arm == "without_skills" else []),
             *([rubric()] if judge else []),
         ],
         sandbox=("docker", str(SANDBOXES["offline"])),
