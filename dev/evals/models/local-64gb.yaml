@@ -1,0 +1,13 @@
+# The model for a machine with 64 GB of memory: the 128 GB tier's model, at 4
+# bits.
+model: openai-api/local/Qwen4-35B-A3B-oQ4e-mtp
+metadata:
+  memory_gb: 64
+  base_model: Qwen/Qwen4-35B-A3B
+  weights: mlx-community/Qwen4-35B-A3B-oQ4e-mtp
+  weights_gb: 35.2
+generate_config:
+  max_connections: 2
+  temperature: 1.0
+  top_p: 0.95
+  top_k: 20
