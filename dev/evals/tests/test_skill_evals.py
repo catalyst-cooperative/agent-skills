@@ -13,6 +13,7 @@ import pytest
 import yaml
 from inspect_ai.model import (
     ChatMessageAssistant,
+    ChatMessageTool,
     ChatMessageUser,
     ModelName,
     ModelOutput,
@@ -501,6 +502,68 @@ def test_tool_call_count():
         assistant(("bash", {"command": "ls"}), ("skill", {"command": "datapackage"}))
     ]
     assert run_scorer(score, state(messages), Target([])).value == 2
+
+
+REPO_URL = "https://raw.githubusercontent.com/catalyst-cooperative/agent-skills/main"
+
+
+@pytest.mark.parametrize(
+    ("command", "leaked"),
+    [
+        (f"curl -s {REPO_URL}/README.md", 1),
+        ("npx skills add Catalyst-Cooperative/agent-skills", 1),
+        ("curl https://docs.catalyst.coop/agent-skills/", 1),
+        (
+            "curl 'https://api.github.com/search?q=catalyst-cooperative%2Fagent-skills'",
+            1,
+        ),
+        ("git clone https://github.com/catalyst-cooperative/pudl", 0),
+        ("ls ~/agent-skills", 0),
+    ],
+)
+def test_skill_leak_trips_on_commands_that_name_the_repository(
+    command: str, leaked: int
+):
+    result = run_scorer(
+        skill_evals.skill_leak(),
+        state([assistant(("bash", {"command": command}))]),
+        Target([]),
+    )
+    assert result.value == leaked
+
+
+def test_skill_leak_trips_on_skill_text_from_anywhere():
+    """A fork or mirror counts too, but one stray line shared with PUDL does not."""
+    lines = sorted(skill_evals.skill_passages())
+    enough = skill_evals.LEAKED_PASSAGES
+    for count, leaked in ((enough, 1), (enough - 1, 0)):
+        text = "\n  ".join(lines[:count])
+        messages = [ChatMessageTool(content=text, function="bash")]
+        assert (
+            run_scorer(skill_evals.skill_leak(), state(messages), Target([])).value
+            == leaked
+        )
+
+
+def test_skill_leak_only_counts_a_link_to_the_repository():
+    """PUDL's README links to the skills, so seeing the link is not a leak."""
+    messages = [ChatMessageTool(content=f"See {REPO_URL}", function="bash")]
+    result = run_scorer(skill_evals.skill_leak(), state(messages), Target([]))
+    assert result.value == 0
+    assert result.metadata is not None
+    assert result.metadata["pointers_seen"] == 1
+
+
+def test_skill_leak_watches_only_networked_runs_without_the_skill():
+    """The with_skills arm reads the skills by design, and offline nothing can leak."""
+
+    def scorers(**kwargs) -> int:
+        return len(skill_evals.skill_eval(cases="list-tables", **kwargs).scorer)  # type: ignore[arg-type]
+
+    usual = scorers()
+    assert scorers(arm="without_skills") == usual
+    assert scorers(network=True) == usual
+    assert scorers(arm="without_skills", network=True) == usual + 1
 
 
 def judge(*replies: str):

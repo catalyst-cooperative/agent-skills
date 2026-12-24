@@ -108,6 +108,25 @@ Working time leaves out time spent waiting for a connection to the model, so sam
 A sample that runs out of time is scored on what it did by then, which usually fails its checks.
 So that this is fair, no network case should need a slow operation, such as downloading a whole large table, to be answered well.
 
+### Watching for skill leaks
+
+The `without_skills` arm is only a baseline while agents can't find the skills on their own, but the skills are public, and PUDL's README links to them.
+Networked runs of that arm therefore have one more score, `skill_leak`, which is 1 for a sample if:
+
+- a shell command named this repository or its documentation site, whether or not the command worked, or
+- the tool outputs hold several long lines from the skills' files, wherever they came from, such as a fork.
+
+The eval also prints a warning for each such sample.
+Any `skill_leak` above 0 means that sample is no longer a fair baseline, and that it's time to restrict what the online sandbox can reach.
+Seeing a link to the repository in a page is not a leak, but the score's metadata counts those as `pointers_seen`.
+A leak in other words, such as a summary of a skill on another site, goes unnoticed.
+
+To check logs written without this score, add it without running the eval again:
+
+```sh
+pixi run -e evals inspect score --scorer dev/evals/skill_evals.py@skill_leak --action append <log file>
+```
+
 ## Reading the results
 
 Inspect prints a summary when the run ends, and writes a log to `logs/`.
@@ -124,7 +143,7 @@ Starting it stops any other `inspect view` already using the same port; pass `--
 
 The log viewer shows each sample's transcript (every message, tool call, and tool output), its scores and their explanations, and the tokens and time it used.
 
-Two scores measure the quality of a run, and two are diagnostics that help explain it; a fifth, `rubric`, is added when a [model grades the answers](#grading-answers-with-a-model):
+Two scores measure the quality of a run, and two are diagnostics that help explain it; others are added when a [model grades the answers](#grading-answers-with-a-model) (`rubric`) or to [watch for skill leaks](#watching-for-skill-leaks) (`skill_leak`):
 
 | Score             | Kind       | Meaning                                                                                       |
 | ----------------- | ---------- | --------------------------------------------------------------------------------------------- |
