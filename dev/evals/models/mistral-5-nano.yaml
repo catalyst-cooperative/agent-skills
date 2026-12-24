@@ -1,0 +1,19 @@
+# Mistral 5 Nano Preview, a 95B mixture-of-experts model to compare with the 128
+# GB tier. It scores higher than Qwen4 on public benchmarks, but its license
+# restricts offering it as a service, so it is not a tier's model and runs only
+# when named.
+#
+# Mistral released most of the weights at 4 bits, so this build is close to the
+# original.
+model: openai-api/local/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
+metadata:
+  base_model: mistralai/NemoChonk-Nano-95B-A7B-Preview
+  weights: mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
+  weights_gb: 58.4
+generate_config:
+  max_connections: 2
+  temperature: 1.0
+  top_p: 1.0
+  reasoning_effort: high
+  extra_body:
+    min_p: 0.005
