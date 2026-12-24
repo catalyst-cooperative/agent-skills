@@ -21,8 +21,10 @@ def load(name: str) -> dict:
 
 
 @pytest.mark.parametrize("name", run_models.model_names())
-def test_config_is_a_valid_run_config(name: str):
+def test_config_is_a_valid_run_config(name: str, monkeypatch: pytest.MonkeyPatch):
     """Inspect accepts the file, and it sets the model to evaluate."""
+    # Inspect creates the judge's client as it reads the file, but never calls it.
+    monkeypatch.setenv("OPENROUTER_API_KEY", "unused")
     assert parse_run_config(str(run_models.MODELS_DIR / f"{name}.yaml"))["model"]
 
 
