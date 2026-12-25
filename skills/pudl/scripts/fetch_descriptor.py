@@ -145,7 +145,6 @@ def main() -> None:
         "files",
         nargs="*",
         metavar="FILENAME",
-        choices=DESCRIPTORS,
         help="Descriptor filename(s) to fetch, from: "
         + ", ".join(DESCRIPTORS)
         + ". Defaults to all.",
@@ -161,6 +160,11 @@ def main() -> None:
         help="Print the cache directory and exit without fetching anything.",
     )
     args = parser.parse_args()
+    # Checked here rather than with choices=, which before Python 3.12 also rejects
+    # the empty list that means "all files".
+    unknown = [name for name in args.files if name not in DESCRIPTORS]
+    if unknown:
+        parser.error(f"unknown descriptor: {', '.join(unknown)}")
     if args.print_dir:
         print(CACHE_DIR)
         return

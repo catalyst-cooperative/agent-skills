@@ -42,7 +42,7 @@ every time you are about to generate data-loading code:
     https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/pudl_parquet.zip
     ```
 
-    > **Size warning**: `pudl_parquet.zip` is approximately 10 GB. Ask the user where
+    > **Size warning**: `pudl_parquet.zip` is approximately 12 GB. Ask the user where
     > they would like to save it before downloading.
 
     After downloading, suggest they set `$PUDL_DATA` to point at the unzipped
@@ -62,7 +62,7 @@ publicly accessible on AWS S3. No AWS credentials or account needed.
 | Location                                    | Path pattern                                              |
 | ------------------------------------------- | --------------------------------------------------------- |
 | S3 nightly (latest)                         | `s3://pudl.catalyst.coop/nightly/<table_name>.parquet`    |
-| S3 versioned                                | `s3://pudl.catalyst.coop/v2024.11.0/<table_name>.parquet` |
+| S3 versioned                                | `s3://pudl.catalyst.coop/v2026.12.0/<table_name>.parquet` |
 | Local download (`$PUDL_DATA`)               | `$PUDL_DATA/<table_name>.parquet`                         |
 | Local PUDL pipeline output (`$PUDL_OUTPUT`) | `$PUDL_OUTPUT/parquet/<table_name>.parquet`               |
 
@@ -72,7 +72,7 @@ The core PUDL Parquet outputs share a single descriptor at the same base path:
 `datapackage.json` per form/era directory.
 
 **Use S3 nightly** for most exploratory work. For production pipelines or academic
-citation, use a fixed versioned path (e.g. `v2024.11.0`) so results are reproducible
+citation, use a fixed versioned path (e.g. `v2026.12.0`) so results are reproducible
 and the data never changes under you.
 
 ### DuckDB and S3: setup
@@ -297,7 +297,7 @@ jq -r '.resources[].name' ferc1_xbrl_datapackage.json
 
 Notes on raw per-form directories and descriptors:
 
-- The same `<form>_<era>/` directories exist under `stable/` and each versioned release (e.g. `s3://pudl.catalyst.coop/v2024.11.0/ferc1_xbrl/`), not only `nightly/`.
+- The same `<form>_<era>/` directories exist under `stable/` and each versioned release from `v2026.5.0` on (e.g. `s3://pudl.catalyst.coop/v2026.12.0/ferc1_xbrl/`), not only `nightly/`.
 - A flat `nightly/<form>_<era>_datapackage.json` file (note: no directory) describes the SQLite database, not the Parquet files.
     Use the `<form>_<era>/datapackage.json` inside the directory for Parquet.
 - These descriptors follow Data Package v1 conventions and are less complete than the main PUDL descriptor: XBRL ones use `primary_key` rather than `primaryKey`, DBF ones declare no keys, some titles are placeholders, and there is no `provenance_metadata`.

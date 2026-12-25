@@ -102,8 +102,8 @@ markdownlint-cli2 = ">=0.22.1"
 requests = ">=2.34.2"
 pyrefly = ">=1.5"
 # Type stubs, so pyrefly can check code that uses these packages
-types-pyyaml = ">=6.0.12.20261220,<7"
-types-jsonschema = ">=4.26.0.20261220,<5"
+types-pyyaml = ">=6.0.12.20261220"
+types-jsonschema = ">=4.26.0.20261220"
 uv = ">=0.13"
 
 # These dependencies are needed inside the dev container
