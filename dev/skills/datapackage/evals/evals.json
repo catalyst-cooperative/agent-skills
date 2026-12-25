@@ -116,7 +116,7 @@
       "assertions": [
         "Agent uses jq or DuckDB to search for hourly tables (not Python)",
         "Agent identifies at least one hourly time-series table",
-        "Agent provides pandas (or polars/DuckDB) code to load the table",
+        "Agent provides pandas (or DuckDB) code to load the table",
         "Agent gets the correct file path from the descriptor for the loading code"
       ]
     },

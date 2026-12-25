@@ -1,13 +1,18 @@
 [tool.pixi.workspace]
 channels = ["conda-forge"]
-platforms = ["osx-arm64", "osx-64", "linux-64", "linux-aarch64"]
+# onnxruntime (via markitdown -> magika) only publishes recent macOS wheels tagged for
+# macOS 14+, while pixi's resolver defaults to targeting macOS 13.
+platforms = [
+  { name = "osx-arm64-macos14", subdir = "osx-arm64", macos = "14.0" },
+  "linux-64",
+  "linux-aarch64",
+]
 
 [tool.pixi.pypi-dependencies]
 mdformat-mkdocs = ">=5.1.4"
 mdformat_simple_breaks = ">=0.1.0"
 mdformat-wikilink = ">=0.3.0"
-# Issues with python 3.14 -- try later
-# markitdown = { version = ">=0.1.7", extras = ["pdf", "docx"] }
+markitdown = { version = ">=0.1.7", extras = ["pdf", "docx"] }
 
 [tool.pixi.tasks.install-skills]
 cmd = "npx --yes skills experimental_install"
@@ -21,8 +26,12 @@ description = "Run the datapackage skill test suite"
 cmd = "pytest dev/skills/pudl/tests/ -v"
 description = "Run the pudl skill test suite"
 
+[tool.pixi.tasks.test-links]
+cmd = "pytest dev/tests/test_internal_links.py -v"
+description = "Check that relative links between the skill files resolve"
+
 [tool.pixi.tasks.test]
-depends-on = ["test-datapackage", "test-pudl"]
+depends-on = ["test-datapackage", "test-pudl", "test-links"]
 description = "Run every skill's test suite. Add new per-skill test tasks to depends-on here."
 
 [tool.pixi.tasks.docs-build]
@@ -64,20 +73,18 @@ description = "Stop and remove the dev container"
 
 [tool.pixi.dependencies]
 python = ">=3.14"
-duckdb = ">=1.5.5,<2"
+duckdb = ">=2,<3"
 jq = ">=1.8.2,<2"
-prek = ">=0.4.11"
+prek = ">=0.6"
 mdformat = ">=1.0.0"
 mdformat-footnote = ">=0.1.3"
 mdformat-front-matters = ">=2.0.0"
 mdformat-gfm = ">=1.0.0"
-pandas = ">=3.0.3"
-pyarrow = ">=24.0.0"
-polars = ">=1.43.0"
+pandas = ">=3.1"
+pyarrow = ">=26"
 awscli = ">=2.35.11"
-s3fs = ">=2026.6.0"
 fsspec = ">=2026.6.0"
-ruff = ">=0.16"
+ruff = ">=0.17"
 nodejs = ">=26.3.1"
 prettier = ">=3.8.4"
 shellcheck = ">=0.11.0"
@@ -86,22 +93,25 @@ actionlint = ">=1.7.12"
 typos = ">=1.48"
 beautifulsoup4 = ">=4.15.0"
 zensical = ">=0.0.51"
-frictionless = ">=5.19.0,<6"
+frictionless = ">=5.21.0,<6"
 fastparquet = ">=2026.5.0"
 pydantic = ">=2.13.4"
-pint = ">=0.25.3,<0.26"
+pint = ">=0.25.3"
 pytest = ">=9.1.1"
 markdownlint-cli2 = ">=0.22.1"
 requests = ">=2.34.2"
-pyrefly = ">=1.1.1"
-uv = ">=0.11.33,<0.13"
+pyrefly = ">=1.5"
+# Type stubs, so pyrefly can check code that uses these packages
+types-pyyaml = ">=6.0.12.20261220"
+types-jsonschema = ">=4.26.0.20261220"
+uv = ">=0.13"
 
 # These dependencies are needed inside the dev container
 gh = ">=2.95.0"
 curl = ">=8.21.0"
 ca-certificates = ">=2026.6.17"
 ripgrep = ">=15.1.0"
-duckdb-cli = ">=1.5.5,<2"
+duckdb-cli = ">=2,<3"
 
 [tool.mdformat]
 # Use "no" wrapping so paragraphs stay as single long lines, soft-wrapped in the editor.

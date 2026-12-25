@@ -263,8 +263,8 @@ see [`storage-backends.md`](storage-backends.md).
 ## Step 5 handoff: default to DuckDB for data queries
 
 DuckDB is a standalone CLI tool — no Python environment required.
-The `/install-duckdb` skill should be used to install it if it is not already installed.
-Use `/query` to run queries through it — that skill handles CLI invocation, session state, natural language, and large result warnings.
+If it is not installed, run it with `uvx --from "duckdb-cli>=2" duckdb` rather than installing it into the user's environment.
+If the optional `/query` skill is installed, use it to run queries — it handles CLI invocation, session state, natural language, and large result warnings.
 Once jq has identified the resource path, switch to DuckDB for the actual data query.
 
 Keep these concerns separate:
@@ -277,8 +277,8 @@ Keep these concerns separate:
 REL_PATH=$(jq -r '.resources[] | select(.name == "my_table") | .path' "$PKG")
 
 # Resolve local path (if relative) and query data with DuckDB
-duckdb -c "SELECT * FROM read_parquet('$REL_PATH') LIMIT 10"
-duckdb -c "SELECT * FROM read_csv('$REL_PATH') LIMIT 10"
+uvx --from "duckdb-cli>=2" duckdb -c "SELECT * FROM read_parquet('$REL_PATH') LIMIT 10"
+uvx --from "duckdb-cli>=2" duckdb -c "SELECT * FROM read_csv('$REL_PATH') LIMIT 10"
 ```
 
 For `.duckdb` and `.sqlite` resources, follow the attach-and-query patterns in

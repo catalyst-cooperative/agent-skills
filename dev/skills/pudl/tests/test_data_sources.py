@@ -63,9 +63,18 @@ def test_get_docs_url_for_known_short_code() -> None:
 
 
 def test_sources_with_no_docs_page() -> None:
-    """mshamines has no documentation page yet, and is flagged correctly by a null check."""
+    """The documented null check lists sources lacking a documentation page."""
     names = jq("[.sources[] | select(.documentation == null) | .name]")
-    assert "mshamines" in names
+    assert "eia757a" in names
+    assert "ferc1" not in names
+
+
+def test_count_sources() -> None:
+    """The documented `.sources | length` recipe counts the sample's sources."""
+    import json
+
+    sources = json.loads(SAMPLE_DESCRIPTOR.read_text(encoding="utf-8"))["sources"]
+    assert jq(".sources | length") == len(sources)
 
 
 def test_list_every_source_short_code_and_title() -> None:

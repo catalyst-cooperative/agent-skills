@@ -16,6 +16,7 @@ Two kinds of fixture back the pudl test suite:
     `ferc1_schedules.json`, and `ferc2_schedules.json` are the same files the
     installed skill ships and queries. Tests run the documented jq examples
     directly against them; no separate dev fixture is needed.
+
 - **`dev/skills/pudl/assets/pudl_parquet_datapackage_sample.json`** — a small,
     offline stand-in for the live, nightly-refreshed
     `pudl_parquet_datapackage.json` descriptor (~4.4 MB, never checked into the
@@ -23,6 +24,13 @@ Two kinds of fixture back the pudl test suite:
     live-descriptor jq examples in `metadata-and-querying.md` and
     `data-sources.md` — docstring/RST parsing, per-resource `sources`
     provenance, and the `unit_registry`.
+
+- **FERC EQR descriptor** — `test_ferceqr_descriptor.py` has no checked-in fixture.
+    It downloads `ferceqr/datapackage.json` through `skills/pudl/scripts/fetch_descriptor.py`
+    into the per-user cache directory (`fetch_descriptor.py --print-dir`; reused for 24 hours) and checks the
+    descriptor's shape, the jq snippets, and the column names documented in
+    `data-access.md` against it, plus a few small live Parquet reads.
+    Run it with `pixi run pytest dev/skills/pudl/tests/test_ferceqr_descriptor.py`.
 
 ## Regenerating the descriptor sample
 
@@ -61,3 +69,8 @@ keep using the `uv`-venv pattern rather than fighting the pixi solver.
 - Keep distributed skill docs free of references to dev-only paths and scripts.
 - If runtime agent guidance genuinely depends on an artifact, move that
     artifact into distributed `skills/pudl/` content first.
+- **Link check** — `test_skill_links.py` extracts every literal `docs.catalyst.coop` URL from `skills/pudl/` and asserts it returns 200.
+    URLs with placeholders are skipped.
+    It makes live requests, so a failure may mean the docs site moved a page or is temporarily down.
+- **Version floors** — `test_data_access.py` asserts DuckDB 2+, the minimum documented in `skills/pudl/references/data-access.md`, and runs the DuckDB `CREATE SECRET` statement read directly from that file.
+- **markitdown pin** — the venv fixture installs the version pinned in `references/data-sources.md` on Python 3.14, the newest version markitdown supports (its dependencies lack wheels for newer releases).
