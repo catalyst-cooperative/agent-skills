@@ -61,7 +61,7 @@ def test_documented_frictionless_uvx_form_runs() -> None:
     "doc",
     [
         "plugins/catalyst-cooperative/skills/datapackage/SKILL.md",
-        "plugins/catalyst-cooperative/skills/pudl/references/data-access.md",
+        "plugins/catalyst-cooperative/skills/pudl/references/data-locations-and-setup.md",
     ],
 )
 def test_each_skill_states_the_tool_rule_once(doc: str) -> None:

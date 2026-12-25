@@ -18,7 +18,7 @@ weather-station dataset (5 stations, 30 daily readings) stored as:
   v2/sqlite/       — $schema v2 descriptor with sqlite_table extension
 
 The duckdb-no-ext variants are used exclusively by the table-discovery tests to
-exercise the fallback process documented in storage-backends.md: when no extension
+exercise the fallback process documented in database-files.md: when no extension
 field is present, an agent must try the resource name directly, then with
 hyphens replaced by underscores, and finally list all tables in the database.
 
@@ -399,7 +399,7 @@ def generate_duckdb_no_ext(out: Path, package_meta: dict[str, Any]) -> None:
       - resource "daily-readings" → table "daily_readings" (hyphen→underscore)
 
     No duckdb_table field appears in the descriptor, so an agent must infer the
-    correct table name using the fallback process documented in storage-backends.md:
+    correct table name using the fallback process documented in database-files.md:
     try the resource name directly, then replace hyphens with underscores, then
     list all tables and match by inspection.
 

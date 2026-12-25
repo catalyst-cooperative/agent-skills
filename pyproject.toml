@@ -35,6 +35,10 @@ description = "Run the pudl skill test suite"
 cmd = "pytest dev/tests/test_internal_links.py -v"
 description = "Check that relative links between the skill files resolve"
 
+[tool.pixi.tasks.test-structure]
+cmd = "pytest dev/tests/test_reference_structure.py -v"
+description = "Check that the skills' reference files are short and linked from SKILL.md"
+
 [tool.pixi.tasks.test-distribution]
 cmd = "pytest dev/tests/test_distribution.py -v"
 description = "Check that only the intended files are distributed to users"
@@ -48,6 +52,7 @@ depends-on = [
   "test-datapackage",
   "test-pudl",
   "test-links",
+  "test-structure",
   "test-distribution",
   { task = "test-evals", environment = "evals" },
 ]
