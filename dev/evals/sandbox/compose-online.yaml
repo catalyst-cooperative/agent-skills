@@ -1,0 +1,13 @@
+# The same sandbox as compose-offline.yaml, with network access, for eval
+# cases marked network: true. Access is unrestricted for now; an allowlist of
+# the hosts the skills use may follow.
+services:
+  default:
+    build:
+      # The repository root, for pyproject.toml and pixi.lock; everything
+      # else is excluded by Dockerfile.dockerignore.
+      context: ../../..
+      dockerfile: dev/evals/sandbox/Dockerfile
+    image: agent-skills-eval-sandbox
+    init: true
+    command: tail -f /dev/null

@@ -35,17 +35,9 @@
       "additionalProperties": false,
       "properties": {
         "id": {
-          "description": "Unique within the file. An integer, or letters, digits, '.', '_' and '-'.",
-          "oneOf": [
-            {
-              "type": "integer",
-              "minimum": 1
-            },
-            {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9._-]{1,128}$"
-            }
-          ]
+          "description": "Unique within the file: a letter, then letters, digits, '.', '_' and '-'. The leading letter keeps the inspect CLI from reading an id as a number.",
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9._-]{0,127}$"
         },
         "prompt": {
           "description": "What a user would actually type.",
@@ -210,6 +202,11 @@
           "description": "Whether the case needs network access. Such cases are skipped, because the sandbox has none.",
           "type": "boolean",
           "default": false
+        },
+        "answer_query": {
+          "description": "A DuckDB SQL query, run on the host when the task is created, that returns the one value the final answer must contain, for answers that change with the data, such as a row count in PUDL's nightly outputs. It counts as one more check.",
+          "type": "string",
+          "minLength": 1
         },
         "tool_preference": {
           "description": "Which tools a good run uses, for reviewers.",

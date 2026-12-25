@@ -138,6 +138,7 @@ lychee = ">=0.24.2"
 [tool.pixi.feature.evals.dependencies]
 inspect-ai = ">=0.3.298"
 openai = ">=3.74.1"
+duckdb = ">=2"
 
 [tool.pixi.feature.evals.tasks.test-evals]
 cmd = "pytest dev/evals/tests/ -v"
@@ -156,6 +157,7 @@ pandas = ">=3.1"
 pyarrow = ">=26"
 polars = ">=2.2.0"
 polars-cli = ">=0.10.0"
+curl = ">=8.24"
 
 [tool.pixi.environments]
 evals = ["evals"]
