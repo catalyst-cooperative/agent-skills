@@ -12,10 +12,13 @@ offline descriptor sample used by `dev/skills/pudl/tests/`.
 
 Two kinds of fixture back the pudl test suite:
 
-- **Static assets** — `skills/pudl/assets/ferc_electricity_accounts.json`,
-    `ferc1_schedules.json`, and `ferc2_schedules.json` are the same files the
-    installed skill ships and queries. Tests run the documented jq examples
-    directly against them; no separate dev fixture is needed.
+- **FERC metadata** — the `ferc{1,2,6,60}_accounts.json` and
+    `ferc{1,2,6,60,714}_schedules.json` indexes are compiled and published by the PUDL
+    repository. The skill reads them from the descriptor cache, and the tests fetch
+    them there through the `ferc_metadata` fixture and run the documented jq examples
+    against them. To test against metadata PUDL has not yet published, set
+    `PUDL_SKILL_LOCAL_DIR` to a directory that holds the files (for example
+    `$PUDL_OUTPUT`); `fetch_descriptor.py` copies them from there.
 
 - **`dev/skills/pudl/assets/pudl_parquet_datapackage_sample.json`** — a small,
     offline stand-in for the live, nightly-refreshed
