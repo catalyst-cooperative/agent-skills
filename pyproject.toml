@@ -152,6 +152,10 @@ description = "Compare the LLM judge with the deterministic checks in eval logs 
 cmd = "inspect eval dev/evals/skill_evals.py"
 description = "Run the skill evals; pass Inspect options, e.g. -T skill=datapackage -T arm=without_skills"
 
+[tool.pixi.feature.evals.tasks.eval-triggers]
+cmd = "inspect eval dev/evals/trigger_eval.py"
+description = "Check only whether an agent picks the right skill for each prompt, which takes a few minutes"
+
 [tool.pixi.feature.evals.tasks.eval-models]
 cmd = "python dev/evals/run_models.py"
 description = "Run the skill evals on several models in turn: every local memory tier, or the models named"

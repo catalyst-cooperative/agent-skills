@@ -18,6 +18,7 @@ The model comes from ``--model`` or ``INSPECT_EVAL_MODEL``; see
 
 import json
 import logging
+import os
 import re
 import secrets
 from collections.abc import Iterator, Mapping, Sequence
@@ -39,6 +40,7 @@ from inspect_ai.model import (
     GenerateConfig,
     Model,
     get_model,
+    model_roles,
 )
 from inspect_ai.scorer import Metric, Score, Scorer, Target, grouped, mean, scorer
 from inspect_ai.solver import TaskState
@@ -613,6 +615,21 @@ def skill_leak() -> Scorer:
     return score
 
 
+# The judge unless the grader role names another: cheap enough to use every time,
+# and a different model from most of those evaluated, so it seldom grades itself.
+DEFAULT_JUDGE = (
+    Path(__file__).resolve().parent / "models" / "openrouter-deepseek-flash.yaml"
+)
+
+
+def default_judge() -> Model:
+    """The model in the ``DEFAULT_JUDGE`` run config, with its provider settings."""
+    config = yaml.safe_load(DEFAULT_JUDGE.read_text())["model"]
+    return get_model(
+        config["model"], config=GenerateConfig(temperature=0), **config["args"]
+    )
+
+
 # The judge's instructions. Each field is wrapped in markers holding a random
 # code, as in Inspect's model_graded_qa, so that an answer cannot close a
 # field early or pass itself off as the grader's instructions.
@@ -712,8 +729,8 @@ def rubric(model: str | Model | None = None) -> Scorer:
     """Fraction of a case's assertions a model judges the answer to satisfy.
 
     The judge is ``model`` if given, else the model bound to the ``grader``
-    role (``--model-role grader=...``), else the model being evaluated. A
-    case with no assertions is judged on whether the answer matches its
+    role (``--model-role grader=...``), else ``DEFAULT_JUDGE``. A case with
+    no assertions is judged on whether the answer matches its
     ``expected_output``. If the reply is empty or not the JSON asked for, the
     judge is asked again, up to ``JUDGE_ATTEMPTS`` times in all. If no reply
     can be read, the score is 0, with the replies kept in its metadata.
@@ -721,7 +738,12 @@ def rubric(model: str | Model | None = None) -> Scorer:
 
     async def score(state: TaskState, target: Target) -> Score:
         criteria = list(state.metadata.get("assertions") or [REFERENCE_CRITERION])
-        grader = get_model(model, role="grader", config=GenerateConfig(temperature=0))
+        if model is None and "grader" not in model_roles():
+            grader = default_judge()
+        else:
+            grader = get_model(
+                model, role="grader", config=GenerateConfig(temperature=0)
+            )
         verdicts = None
         unreadable: list[str] = []
         while verdicts is None and len(unreadable) < JUDGE_ATTEMPTS:
@@ -807,7 +829,7 @@ def skill_eval(
     short_list: bool = False,
     network: bool = False,
     data: Data = "local",
-    judge: bool = False,
+    judge: bool = True,
 ) -> Task:
     """Evaluate one skill on its cases, with or without the skill installed.
 
@@ -836,7 +858,8 @@ def skill_eval(
             read them online, which needs ``network``. The right
             answers are computed from the local tables either way.
         judge: Also grade each answer against the case's assertions with a
-            model, the ``grader`` role or else the model being evaluated.
+            model, the ``grader`` role or else ``DEFAULT_JUDGE``, which costs
+            a little money.
     """
     all_cases = load_cases(skill)
     given = {"kind": kind, "difficulty": difficulty}
@@ -897,6 +920,16 @@ def skill_eval(
         raise FileNotFoundError(
             f"some of these cases need PUDL's tables in {PUDL_DATA}; get them with "
             "pixi run -e evals prepare-pudl-data"
+        )
+    if (
+        judge
+        and "grader" not in model_roles()
+        and not os.environ.get("OPENROUTER_API_KEY")
+    ):
+        # Say so now, not when the first answer is ready to be graded.
+        raise ValueError(
+            "the default judge needs OPENROUTER_API_KEY; set it, name another judge "
+            "with --model-role grader=<model>, or turn judging off with -T judge=false"
         )
     evals_dir = cases_path(skill).parent
     samples = [

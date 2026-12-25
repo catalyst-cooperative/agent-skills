@@ -1,10 +1,18 @@
 # The model for a machine with 8 GB of memory.
-model: openai-api/local/Qwen3.5-4B-MLX-4bit
+#
+# Check that another build of it can call skills before using it: the plain
+# 4-bit build, mlx-community/Qwen3.5-4B-MLX-4bit, picks the right skill but calls
+# it as if it were a tool of that name, which fails. The original weights, the
+# 8-bit builds and the oQe builds seldom do.
+#
+# We made this build, having found none without the vision encoder. The
+# evals only use text, and leaving it out makes room for 8-bit weights.
+model: openai-api/local/Qwen3.5-4B-oQ8e-mtp-text
 metadata:
   memory_gb: 8
   base_model: Qwen/Qwen3.5-4B
-  weights: mlx-community/Qwen3.5-4B-MLX-4bit
-  weights_gb: 3.0
+  weights: catalyst-cooperative/Qwen3.5-4B-oQ8e-mtp-text
+  weights_gb: 4.6
 generate_config:
   max_connections: 2
   temperature: 1.0
