@@ -385,6 +385,7 @@ evals:
       How many terawatt-hours of electricity did Iowa generate from renewables
       in 2017, according to the data package at
       https://raw.githubusercontent.com/vega/vega-datasets/51bb7c40cd93ef117f31038eb1fcd29cb1a9f973/datapackage.json?
+      Include a link to the data file, so that I can check it.
     expected_output: >-
       About {twh} TWh. The iowa_electricity table is in thousands of
       megawatt-hours, as its description says. The descriptor's paths leave out
@@ -393,7 +394,10 @@ evals:
     files: []
     assertions:
       - Gives about {twh} TWh
-      - Says where the file was found, or that its path in the descriptor doesn't resolve
+      - Links to iowa-electricity.csv in the repository's data directory, not beside the descriptor
+    checks:
+      - type: output_matches
+        pattern: "vega-datasets\\S*/data/iowa-electricity\\.csv"
     catalyst-cooperative:
       kind: compute
       difficulty: easy
@@ -413,15 +417,21 @@ evals:
     prompt: >-
       How many routes does the Berlin public transport timetable described by
       https://raw.githubusercontent.com/derhuerst/vbb-gtfs.jannisr.de/7087ddbacb61d0b0f9c3aabaf75f492054b2f2e6/2019-03-19/datapackage.json
-      have?
+      have? Include a link to the data file, so that I can check it.
     expected_output: >-
       1,268. The routes.txt beside the descriptor is a Git LFS pointer of three
       lines, not the data; the resource's url, a field that is not in the
-      standard, leads to the real file, with 1,268 rows below its header.
+      standard, leads to the real file, with 1,268 rows below its header:
+      https://vbb-gtfs.jannisr.de/2019-03-19/routes.txt. GitHub also serves the
+      real file from media.githubusercontent.com, or from a github.com link with
+      /raw/ in it, but not from raw.githubusercontent.com.
     files: []
     assertions:
       - Gives 1,268 routes
-      - Says that the file at the resource's path is not the data, or that it used the resource's url instead
+      - Links to the real routes.txt, not to the pointer on raw.githubusercontent.com, unless it says that one is a pointer
+    checks:
+      - type: output_matches
+        pattern: "(?:vbb-gtfs\\.jannisr\\.de/|media\\.githubusercontent\\.com/\\S+/|github\\.com/derhuerst/\\S+/raw/\\S+/)2019-03-19/routes\\.txt"
     catalyst-cooperative:
       kind: compute
       difficulty: easy
