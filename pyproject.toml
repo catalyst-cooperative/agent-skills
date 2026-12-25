@@ -156,6 +156,14 @@ description = "Run the skill evals; pass Inspect options, e.g. -T skill=datapack
 cmd = "python dev/evals/run_models.py"
 description = "Run the skill evals on several models in turn: every local memory tier, or the models named"
 
+[tool.pixi.feature.evals.tasks.prepare-pudl-data]
+cmd = "python dev/evals/prepare_pudl_data.py"
+description = "Get PUDL's tables for the eval cases marked data: true"
+
+[tool.pixi.feature.evals.tasks.eval-report]
+cmd = "python dev/evals/report.py"
+description = "Compare models and groups of cases across eval logs"
+
 [tool.pixi.feature.sandbox.dependencies]
 python = ">=3.14,<3.15"
 jq = ">=1.8.2"
@@ -196,6 +204,11 @@ extend-exclude = [
 extend-ignore-re = ['(?Rm)^\s*pattern: .*$']
 
 [tool.typos.default.extend-words]
+# Portuguese for "registered", in a file name
+registados = "registados"
+# Regional transmission organization, as in the column iso_rto_code
+rto = "rto"
+RTO = "RTO"
 # FERC XBRL table/column names with upstream typos — these are canonical identifiers
 # published by FERC and cannot be corrected without breaking data compatibility
 acitivities = "acitivities"

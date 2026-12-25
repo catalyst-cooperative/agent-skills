@@ -35,3 +35,6 @@ pr-description.md
 # Local settings for the evals (model, endpoints, API keys) and their logs
 .env
 logs/
+
+# PUDL tables for the eval cases that need data
+dev/evals/data/
