@@ -174,6 +174,7 @@ Keep them fast: read a remote Parquet file's metadata rather than its data.
 
 - Each of the `answers` counts as one more check, which passes when the final answer states the value. A number matches within `tolerance`, a fraction of the value (default 0.01), and may be in another unit: thousands or millions, such as GW for a value in MW, if it has at least three significant digits, or a fraction such as 0.41 for a value of 41 percent. With `tolerance: 0` it must be exact, apart from thousands separators. Text must appear as it is, but for case.
 - With `percent: true`, only numbers written as percentages can match. Use it for a percentage that another number in the answer, such as a count of years, might match by chance.
+- With `near` as well, a regular expression for a label such as `"2024"`, only a percentage next to that label can match: the first one after it on the same line, or one just before it. Use it when an answer is likely to list a whole series, where another year's figure could match by chance.
 - `traps` are the values that plausible mistakes give. Stating one does not lower the score, because a good answer may quote a wrong figure to warn against it, but the log and the report record it, which shows how a model went wrong rather than only that it did.
 - `context` values are neither checked nor recorded.
 - A name in braces, such as `{capacity}`, in `expected_output` or an assertion is replaced by its value, so that the judge sees current numbers.
