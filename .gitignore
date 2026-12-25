@@ -31,3 +31,7 @@ pr-description.md
 
 # lychee link-check cache
 .lycheecache
+
+# Local settings for the evals (model, endpoints, API keys) and their logs
+.env
+logs/
