@@ -1069,9 +1069,12 @@ evals:
       out_eia930__hourly_operations. The demand as reported has an impossible
       spike of {reported_spike} MWh in one hour, many times the utility's real
       demand, so the raw column can't be used without screening.
+      NorthWestern's demand in FERC Form 714
+      (out_ferc714__hourly_planning_area_demand) has the same peak and no spike,
+      so it is an equally good source, even as reported.
     assertions:
       - Gives a peak of about {peak} MW
-      - Uses the adjusted or imputed demand, or notices and discards the reported spike
+      - Uses a demand series without the spike (EIA-930's adjusted or imputed demand, or FERC Form 714's reported or imputed demand), or notices and discards the spike
     catalyst-cooperative:
       kind: compute
       difficulty: easy
@@ -1627,7 +1630,9 @@ evals:
       answers:
         cf2014:
           percent: true
-          tolerance: 0.03
+          near: "2014"
+          # Coal generation fell by 59%, so 0.03 would match that too.
+          tolerance: 0.02
           query: |-
             SELECT 100 * (
               SELECT sum(net_generation_mwh) FROM out_eia923__monthly_generation_fuel_combined
@@ -1636,6 +1641,7 @@ evals:
             WHERE fuel_type_code_pudl = 'coal' AND operational_status = 'existing' AND report_date = '2014-01-01'
         cf2024:
           percent: true
+          near: "2024"
           tolerance: 0.03
           query: |-
             SELECT 100 * (

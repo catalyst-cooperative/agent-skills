@@ -343,7 +343,13 @@ def with_query(query: str, **spec) -> dict:
 def test_queries_return_named_values():
     case = with_query("SELECT 808752", tolerance=0)
     assert skill_evals.run_queries(case) == [
-        {"name": "rows", "value": 808752, "tolerance": 0, "percent": False}
+        {
+            "name": "rows",
+            "value": 808752,
+            "tolerance": 0,
+            "percent": False,
+            "near": None,
+        }
     ]
     assert skill_evals.run_queries(case, "traps") == []
 
@@ -480,6 +486,23 @@ def test_contains_answer(text: str, value: object, tolerance: float, found: bool
 )
 def test_percentages_match_only_percentages(text: str, found: bool):
     assert skill_evals.contains_answer(text, 10.18, 0.05, percent=True) is found
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("| 2024 | 654 | 174.9 | **42.7%** |", True),
+        ("It fell from 60% in 2014 to about 43% in 2024.", True),
+        ("In 2024 it was 42.5 percent.", True),
+        # Another year's figure is not 2024's.
+        ("| 2016 | 1,247 | 42.8% |\n| 2024 | 654 | 26.3% |", False),
+        ("It was 42.8% in 2016 and 26.3% in 2024.", False),
+        ("It was 42.8%.", False),
+    ],
+)
+def test_near_matches_only_percentages_by_the_label(text: str, found: bool):
+    answer = {"value": 42.55, "tolerance": 0.03, "percent": True, "near": "2024"}
+    assert skill_evals.states(text, answer) is found
 
 
 @pytest.mark.parametrize(

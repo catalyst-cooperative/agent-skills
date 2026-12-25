@@ -362,6 +362,23 @@
             "description": "Whether the value is a percentage, so that only numbers written as percentages can match it.",
             "type": "boolean",
             "default": false
+          },
+          "near": {
+            "description": "A regular expression for a label, such as a year. Only a percentage next to the label can match: the first one after it on the same line, or one just before it.",
+            "type": "string",
+            "format": "regex"
+          }
+        },
+        "dependentSchemas": {
+          "near": {
+            "required": [
+              "percent"
+            ],
+            "properties": {
+              "percent": {
+                "const": true
+              }
+            }
           }
         }
       }

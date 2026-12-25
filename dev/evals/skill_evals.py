@@ -284,6 +284,7 @@ def run_queries(
                 "value": value if isinstance(value, int | float) else str(value),
                 "tolerance": spec.get("tolerance", TOLERANCE),
                 "percent": spec.get("percent", False),
+                "near": spec.get("near"),
             }
         )
     return results
@@ -482,6 +483,25 @@ def numbers(text: str, percent: bool = False) -> list[str]:
     return re.findall(rf"(?<![\w.])-?\d+(?:\.\d+)?{after}", plain)
 
 
+def beside(text: str, label: str) -> str:
+    """The percentages in ``text`` that go with ``label``, a regular expression.
+
+    They are the first one after each match, such as the last column of a table
+    row that starts with a year, and one just before it, as in "60% in 2014".
+    """
+    percentage = r"-?\d+(?:\.\d+)?[\s*]*(?:%|\\%|percent)"
+    text = plain_numbers(text)
+    after = rf"(?:{label})[^%\n]{{0,80}}?(?<![\w.])({percentage})"
+    before = rf"(?<![\w.])({percentage})[^%\d\n]{{0,20}}(?:{label})"
+    # Lookaheads, so that one match can't hide another that overlaps it.
+    found = [
+        match.group(1)
+        for pattern in (after, before)
+        for match in re.finditer(rf"(?={pattern})", text)
+    ]
+    return "\n".join(found)
+
+
 def contains_number(text: str, number: str) -> bool:
     """Whether ``number`` appears in ``text`` as a whole number."""
     return (
@@ -491,6 +511,8 @@ def contains_number(text: str, number: str) -> bool:
 
 def states(text: str, answer: dict[str, Any]) -> bool:
     """Whether ``text`` states one of the values from ``run_queries``."""
+    if near := answer.get("near"):
+        text = beside(text, near)
     return contains_answer(
         text, answer["value"], answer["tolerance"], answer["percent"]
     )
