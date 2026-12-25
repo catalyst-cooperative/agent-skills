@@ -5,6 +5,9 @@ pixi.lock merge=binary linguist-language=YAML linguist-generated=true -diff
 dev/skills/datapackage/assets/examples/v1/** linguist-generated=true
 dev/skills/datapackage/assets/examples/v2/** linguist-generated=true
 
+# Released PUDL descriptors used as offline eval fixtures — collapsed in PR diffs
+dev/evals/fixtures/pudl/** linguist-generated=true -diff
+
 # Keep development files out of GitHub's "Download ZIP" and `git archive` output.
 # Only the paths listed in dev/tests/test_distribution.py (DISTRIBUTED) ship;
 # a test fails when a new top-level path is neither listed there nor ignored here.
@@ -16,6 +19,7 @@ dev/skills/datapackage/assets/examples/v2/** linguist-generated=true
 .gitignore export-ignore
 .markdownlint.yaml export-ignore
 .pre-commit-config.yaml export-ignore
+.taplo.toml export-ignore
 AGENTS.md export-ignore
 CLAUDE.md export-ignore
 dev export-ignore

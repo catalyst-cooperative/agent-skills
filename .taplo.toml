@@ -1,0 +1,4 @@
+# Formatting for TOML files, read by the taplo-format pre-commit hook and by
+# editors that format TOML with taplo, so both agree.
+[formatting]
+indent_string = "  "
