@@ -48,7 +48,8 @@ evals:
       topics: [coal, retirements]
       network: true
       references:
-        - data-quality-and-context.md
+        - table-naming-and-tiers.md
+        - usage-warnings.md
 
   - id: generation-from-s3
     prompt: >-
@@ -79,7 +80,8 @@ evals:
       topics: [data-access, generation]
       network: true
       references:
-        - data-access.md
+        - data-locations-and-setup.md
+        - loading-parquet.md
 
   - id: core-cooling-equipment
     prompt: >-
@@ -111,7 +113,7 @@ evals:
       topics: [metadata]
       network: true
       references:
-        - data-quality-and-context.md
+        - table-naming-and-tiers.md
 
   - id: hourly-generation-by-fuel
     prompt: >-
@@ -138,7 +140,7 @@ evals:
       topics: [generation]
       network: true
       references:
-        - data-access.md
+        - loading-parquet.md
 
   - id: offline-unit-id-pudl
     prompt: >-
@@ -170,7 +172,8 @@ evals:
       sources: [eia860, eia923]
       topics: [joins, metadata]
       references:
-        - metadata-and-querying.md
+        - table-and-column-descriptions.md
+        - joining-tables.md
 
   # Joining tables. Ported from the join cases drafted in #82.
   - id: ferc1-eia923-fuel-costs
@@ -212,8 +215,10 @@ evals:
       topics: [joins, fuel, costs]
       network: true
       references:
-        - metadata-and-querying.md
-        - data-sources.md
+        - joining-tables.md
+        - units.md
+        - source-metadata.md
+        - blank-forms-and-instructions.md
 
   - id: ferc1-income-eia861-sales
     prompt: >-
@@ -249,7 +254,7 @@ evals:
       topics: [joins, finance]
       network: true
       references:
-        - metadata-and-querying.md
+        - joining-tables.md
 
   - id: generator-capacity-factor-join
     prompt: >-
@@ -285,7 +290,7 @@ evals:
       topics: [joins, generation]
       network: true
       references:
-        - metadata-and-querying.md
+        - joining-tables.md
 
   - id: unit-id-pudl-boiler-generation
     prompt: >-
@@ -320,7 +325,7 @@ evals:
       topics: [joins, fuel, heat-rates]
       network: true
       references:
-        - metadata-and-querying.md
+        - joining-tables.md
 
   - id: plant-id-pudl-across-releases
     prompt: >-
@@ -351,7 +356,7 @@ evals:
       topics: [joins, entities]
       network: true
       references:
-        - metadata-and-querying.md
+        - joining-tables.md
 
   - id: utility-name-join
     prompt: >-
@@ -384,7 +389,7 @@ evals:
       topics: [joins, entities]
       network: true
       references:
-        - metadata-and-querying.md
+        - joining-tables.md
 
   # Explaining the data. Each of these is a wrong turn that PUDL's users take:
   # the question describes a puzzling result, or asks for data that is missing.
@@ -2077,7 +2082,7 @@ evals:
       sources: [none]
       topics: [metadata]
       references:
-        - metadata-and-querying.md
+        - table-and-column-descriptions.md
 
   - id: fuel-consumption-columns
     prompt: >-
@@ -2119,7 +2124,7 @@ evals:
       sources: [none]
       topics: [metadata, fuel]
       references:
-        - metadata-and-querying.md
+        - table-and-column-descriptions.md
 
   - id: usage-warnings
     prompt: >-
@@ -2147,7 +2152,7 @@ evals:
       sources: [none]
       topics: [metadata]
       references:
-        - metadata-and-querying.md
+        - usage-warnings.md
 
   - id: plant-id-eia-tables
     prompt: >-
@@ -2176,7 +2181,7 @@ evals:
       sources: [none]
       topics: [metadata, entities]
       references:
-        - metadata-and-querying.md
+        - table-and-column-descriptions.md
 
   - id: generation-data-sample
     prompt: >-
@@ -2204,8 +2209,8 @@ evals:
       topics: [data-access, generation]
       network: true
       references:
-        - metadata-and-querying.md
-        - data-access.md
+        - table-and-column-descriptions.md
+        - loading-parquet.md
 
   - id: row-counts
     prompt: >-
@@ -2232,8 +2237,7 @@ evals:
             SELECT sum(num_rows)
             FROM parquet_file_metadata('https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/out_eia923__generation.parquet')
       references:
-        - metadata-and-querying.md
-        - data-access.md
+        - loading-parquet.md
 
   - id: remote-descriptor-prices
     prompt: >-
@@ -2277,7 +2281,7 @@ evals:
             SELECT json_array_length(json, '$.resources')
             FROM read_json_objects('https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/pudl_parquet_datapackage.json')
       references:
-        - metadata-and-querying.md
+        - table-and-column-descriptions.md
 
   - id: hourly-tables-pandas
     prompt: >-
@@ -2312,8 +2316,8 @@ evals:
       sources: [none]
       topics: [data-access]
       references:
-        - metadata-and-querying.md
-        - data-access.md
+        - table-and-column-descriptions.md
+        - loading-parquet.md
 
   - id: duckdb-only-generators
     prompt: >-
@@ -2344,5 +2348,6 @@ evals:
       topics: [data-access, metadata]
       network: true
       references:
-        - metadata-and-querying.md
-        - data-access.md
+        - table-and-column-descriptions.md
+        - usage-warnings.md
+        - loading-parquet.md
