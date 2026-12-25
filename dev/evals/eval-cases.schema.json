@@ -30,7 +30,8 @@
       "required": [
         "id",
         "prompt",
-        "expected_output"
+        "expected_output",
+        "catalyst-cooperative"
       ],
       "additionalProperties": false,
       "properties": {
@@ -190,6 +191,118 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "kind": {
+          "description": "What the user wants: discover finds which data answers a question; explain says what data means, how to use it, or why it looks wrong; compute gets an answer from the data itself.",
+          "enum": [
+            "discover",
+            "explain",
+            "compute"
+          ]
+        },
+        "difficulty": {
+          "description": "How often models get the case right, by the rules in docs/eval-cases.md: easy, medium or hard.",
+          "enum": [
+            "easy",
+            "medium",
+            "hard"
+          ]
+        },
+        "sources": {
+          "description": "The data sources a good answer uses, by PUDL's short codes. Cases that use none in particular, such as those about any data package, have none.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "censusdp1tract",
+              "eia176",
+              "eia860",
+              "eia860m",
+              "eia861",
+              "eia923",
+              "eia930",
+              "eiaaeo",
+              "epacamd_eia",
+              "epacems",
+              "epamats",
+              "ferc1",
+              "ferc714",
+              "ferceqr",
+              "gridpathratoolkit",
+              "nrelatb",
+              "phmsagas",
+              "rus7",
+              "rus12",
+              "sec10k",
+              "vcerare",
+              "none"
+            ]
+          }
+        },
+        "topics": {
+          "description": "What the question is about.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "capacity",
+              "coal",
+              "costs",
+              "data-access",
+              "demand",
+              "emissions",
+              "entities",
+              "finance",
+              "forecasts",
+              "fuel",
+              "gas",
+              "generation",
+              "health",
+              "heat-rates",
+              "joins",
+              "metadata",
+              "nuclear",
+              "population",
+              "prices",
+              "reliability",
+              "renewables",
+              "retirements",
+              "storage",
+              "transmission",
+              "transport",
+              "validation",
+              "weather"
+            ]
+          }
+        },
+        "data": {
+          "description": "Whether the agent gets PUDL's Parquet tables. They are mounted at ~/pudl in an offline sandbox, and the prompt says so.",
+          "type": "boolean",
+          "default": false
+        },
+        "holdout": {
+          "description": "Whether the case is set aside to check that improvements carry over to questions the skills were not tuned on. Skipped by default.",
+          "type": "boolean",
+          "default": false
+        },
+        "short_list": {
+          "description": "Whether the case is one of the few to run for a quick comparison of models or skill revisions.",
+          "type": "boolean",
+          "default": false
+        },
+        "answers": {
+          "$ref": "#/$defs/queries",
+          "description": "Values the final answer must state, by name. Each counts as one more check, and {name} in expected_output or assertions is replaced by its value."
+        },
+        "traps": {
+          "$ref": "#/$defs/queries",
+          "description": "Values that a plausible mistake gives, by name. Runs record which of them an answer states, without lowering its score."
+        },
+        "context": {
+          "$ref": "#/$defs/queries",
+          "description": "Other values to fill in where expected_output or an assertion says {name}. They are neither checked nor recorded."
+        },
         "references": {
           "description": "Reference files of the skill (names in its references/ directory) that this case exercises. A diagnostic, not a requirement: runs record which reference files the agent read, and this list shows which cases to rerun when a reference file changes or is removed.",
           "type": "array",
@@ -199,14 +312,9 @@
           }
         },
         "network": {
-          "description": "Whether the case needs network access. Such cases are skipped, because the sandbox has none.",
+          "description": "Whether the case needs network access. Such cases run only with -T network=true.",
           "type": "boolean",
           "default": false
-        },
-        "answer_query": {
-          "description": "A DuckDB SQL query, run on the host when the task is created, that returns the one value the final answer must contain, for answers that change with the data, such as a row count in PUDL's nightly outputs. It counts as one more check.",
-          "type": "string",
-          "minLength": 1
         },
         "tool_preference": {
           "description": "Which tools a good run uses, for reviewers.",
@@ -216,12 +324,44 @@
           "description": "The GitHub issue a domain expert submitted this case in.",
           "type": "integer",
           "minimum": 1
-        },
-        "tags": {
-          "type": "array",
-          "items": {
+        }
+      },
+      "required": [
+        "kind",
+        "difficulty",
+        "sources",
+        "topics"
+      ]
+    },
+    "queries": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "description": "A DuckDB SQL query, run on the host when the task is created, that returns one value. It can use any PUDL table by name if the case has data: true.",
             "type": "string",
-            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            "minLength": 1
+          },
+          "tolerance": {
+            "description": "How far a number in the answer may be from this one, as a fraction of it. 0 requires the exact number.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.5,
+            "default": 0.01
+          },
+          "percent": {
+            "description": "Whether the value is a percentage, so that only numbers written as percentages can match it.",
+            "type": "boolean",
+            "default": false
           }
         }
       }

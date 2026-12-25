@@ -1,0 +1,16 @@
+# The same sandbox as compose-offline.yaml, with PUDL's Parquet tables, for
+# eval cases marked data: true. prepare_pudl_data.py puts them in the directory
+# mounted here, read-only, so an agent cannot change what the next one sees.
+services:
+  default:
+    build:
+      # The repository root, for pyproject.toml and pixi.lock; everything
+      # else is excluded by Dockerfile.dockerignore.
+      context: ../../..
+      dockerfile: dev/evals/sandbox/Dockerfile
+    image: agent-skills-eval-sandbox
+    init: true
+    command: tail -f /dev/null
+    network_mode: none
+    volumes:
+      - ../data/pudl:/home/ubuntu/pudl:ro

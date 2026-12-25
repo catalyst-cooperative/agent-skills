@@ -72,17 +72,49 @@ To use another OpenRouter model with the same filter, copy the file and change t
 ```sh
 pixi run -e evals eval                                # datapackage, with the skill
 pixi run -e evals eval -T arm=without_skills          # the same cases, without it
-pixi run -e evals eval -T skill=datapackage -T cases=example-usage-warnings
+pixi run -e evals eval -T skill=datapackage -T cases=example-average-rainfall
 pixi run -e evals eval --model openai-api/local/<other-model-id>
 ```
 
 Arguments after `eval` go to [`inspect eval`](https://inspect.aisi.org.uk/options.html).
-The task takes four arguments, each passed with `-T`:
+The task takes these arguments, each passed with `-T`:
 
 - `skill`: the skill to evaluate (default `datapackage`).
 - `arm`: `with_skills` (default) or `without_skills`.
-- `cases`: comma-separated case ids. By default, every case that does not need network access, or every case if `network` is true.
 - `network`: `true` to run the cases marked `network: true` as well (default `false`). Asking for one of them by id without it is an error.
+- `data`: `local` (default) or `remote`: where cases that use [PUDL's data](#pudls-data) get it.
+- `judge`: `true` to [grade answers with a model](#grading-answers-with-a-model) as well (default `false`).
+- `cases`, `short_list`, `kind`, `difficulty`, `sources`, `topics` and `holdout`: which cases to run, described next.
+
+### Choosing cases
+
+By default, a run covers every case that needs no network access and isn't a [holdout](eval-cases.md#holdout-cases).
+To run some of them, give their ids, or the [groups](eval-cases.md#grouping-cases) they belong to:
+
+```sh
+pixi run -e evals eval -T skill=pudl -T cases=ercot-peak-hour,net-metered-capacity
+pixi run -e evals eval -T skill=pudl -T kind=compute -T difficulty=medium,hard
+pixi run -e evals eval -T skill=pudl -T sources=ferc1
+pixi run -e evals eval -T skill=pudl -T holdout=only
+```
+
+A case must match every group argument given, and any one of the values in each.
+`holdout` is `skip` (default), `include` or `only`.
+`short_list=true` runs only the [short list](#getting-answers-sooner).
+
+## PUDL's data
+
+Most of the `pudl` cases answer questions from PUDL's tables, which the sandbox mounts read-only from `dev/evals/data/pudl`.
+Put them there once:
+
+```sh
+pixi run -e evals prepare-pudl-data --from-dir $PUDL_OUTPUT/parquet   # from PUDL outputs you have
+pixi run -e evals prepare-pudl-data --release v2026.12.0              # or a download, about 12 GB
+```
+
+The first makes copies that take no more disk space where the file system supports it.
+Run it again with `--force` to move to newer data; the correct answers are computed from the same files, so they follow.
+Compare results only between runs that used the same data.
 
 ## Network cases
 
@@ -92,16 +124,24 @@ Their cases are marked `network: true` and run only when you ask for them:
 ```sh
 pixi run -e evals eval -T network=true                     # every datapackage case
 pixi run -e evals eval -T skill=pudl -T network=true -T cases=generation-from-s3
+pixi run -e evals eval -T skill=pudl -T network=true -T data=remote
 ```
+
+With `data=remote`, the cases that use PUDL's data are network cases too.
+The correct answers are still computed from the tables in `dev/evals/data/pudl`, so those should be recent.
+
+Every `pudl` case that runs online ends with the same link to PUDL's [data access page](https://docs.catalyst.coop/pudl/en/nightly/data_access.html), since a user who asks about PUDL can usually point to something of ours.
+Finding the right table and reading it are still up to the agent.
 
 Each network case runs in its own sandbox from `dev/evals/sandbox/compose-online.yaml`, the same image as the offline sandbox but with unrestricted network access; the other cases still run offline.
 An allowlist of the hosts the skills use may replace unrestricted access later.
 
-The network cases read PUDL's nightly build outputs, which is what the skills tell agents to use.
+The `datapackage` network cases read real data packages, each pinned to a commit so that it doesn't change.
+The `pudl` ones read PUDL's nightly build outputs, which is what the skills tell agents to use.
 Nightly data changes, so a case's answer can change too.
-A case whose correct answer depends on the data gives an [`answer_query`](eval-cases.md#answer-queries) that computes it from the data when the eval starts, rather than storing a number that would go stale.
+A case whose correct answer depends on the data gives a [query](eval-cases.md#computed-answers) that computes it from the data when the eval starts, rather than storing a number that would go stale.
 
-Limits are short, so that a slow approach fails quickly instead of holding up a run: each shell command may take 60 seconds, and each sample 5 minutes of working time.
+Limits are short, so that a slow approach fails quickly instead of holding up a run: each shell command may take 60 seconds, and each sample 10 minutes of working time.
 Each sample may also use 2 million tokens, which bounds what a sample costs on a paid model.
 There is no limit on the number of messages: models that make several tool calls in one turn use messages much faster than others, and a message limit would cut them off for working that way.
 Working time leaves out time spent waiting for a connection to the model, so samples queued behind each other are not cut short, but it does include time a model server spends on other samples' requests while it works on several at once; with a local server, set `--max-connections` to match it.
@@ -282,6 +322,21 @@ A model that judges its own answers is loaded only once, but may be lenient with
 A different local judge must fit in memory along with the model it grades, or the server has to swap between them.
 `eval-models` uses a hosted model only if you name one, as a model to run or as the judge.
 
+### Comparing cases and groups
+
+To compare models across logs, by case or by group, give the report the logs or the directories that hold them:
+
+```sh
+pixi run -e evals eval-report logs/some-run
+pixi run -e evals eval-report logs/some-run --by difficulty
+pixi run -e evals eval-report logs/some-run --by sources --score rubric
+```
+
+It prints a Markdown table with a column for each model and arm.
+Each cell has the mean score and the share of samples that were perfect.
+The table of cases also says how well each separates the models, from the difference between the best and worst means, and which are `saturated` (every sample perfect) or `unsolved` (none was), along with the [traps](eval-cases.md#computed-answers) that answers stated.
+Inspect's own summary and log viewer show the scores by kind and difficulty too.
+
 ### Getting the local models
 
 Each config's `weights` entry is the Hugging Face repository to download.
@@ -300,7 +355,7 @@ If your server lists a model under another id, or you run another format of it s
 1. Edit the tier's file: the model id, everything under `metadata`, and the sampling settings its model card recommends for tool use.
     `weights_gb` is the memory the weights take when the model is loaded.
 1. Run `pixi run -e evals test-evals`, which checks that the file is complete and that the weights leave room in the tier's memory for the model's context.
-1. Run one case with `pixi run -e evals eval-models <tier> --skill datapackage --arm with_skills -- -T cases=example-usage-warnings`, and check in the log that the model calls tools.
+1. Run one case with `pixi run -e evals eval-models <tier> --skill datapackage --arm with_skills -- -T cases=example-average-rainfall`, and check in the log that the model calls tools.
 
 A model in a tier should have a standard open license such as MIT or Apache 2.0, and call tools reliably.
 Prefer a faster model when two do about equally well: a slow one makes evals take much longer, and can run out of time on cases it could otherwise answer.
@@ -311,10 +366,35 @@ To add a model instead of replacing one, add a config file to `dev/evals/models/
 If its name starts with `local-`, `eval-models` runs it by default, and the tests expect it to be a memory tier.
 Otherwise, `eval-models` runs it only when you give its name, such as `eval-models openrouter-deepseek-flash`.
 
+## Getting answers sooner
+
+Running every case on two local models, with and without the skills, took about eight hours on a fast laptop, nearly all of it spent waiting for the models.
+Run the smallest set that answers your question:
+
+- After changing a skill's content, run only the `with_skills` arm. The baseline without the skill doesn't change with the skill, and takes at least as long, so reuse its logs until the cases, the model or the data change.
+- Run the short list, below, for several epochs. That says more than one epoch of every case, most of which a given model nearly always passes or nearly always fails.
+- If a change is about one subject, run the cases on that subject instead, chosen by `topics` or `sources`.
+- Use the 16 GB tier's model to look for better answers, as it has the most room to improve, and the 128 GB tier's to check tokens, time and limits.
+- Run everything only before a release, or to choose new cases for the short list.
+
+The short list is the 15 cases marked `short_list: true`, the ones that have told models and arms apart best for the time they take:
+
+```sh
+pixi run -e evals eval-models local-16gb --arm with_skills -- -T short_list=true -T network=true -T data=remote --epochs 3
+```
+
+One epoch of it with the skills takes the 16 GB tier's model about 25 minutes, and the 128 GB tier's about 11.
+It covers each kind of question and most of the common data sources, and goes from cases that only the smallest model gets wrong to ones that the largest does.
+It leaves out holdouts, and says little about how a model does overall, as its cases are not typical ones.
+When every model gets one of its cases right, replace it.
+
+Lowering the limits saves little, because many right answers take a long time to reach.
+Raising `max_connections` may not help a local server either: measure its requests per minute at a few settings first.
+
 ## Expect results to vary between runs
 
 The same model, case and arm can behave very differently from one run to the next.
-In early runs of the `datapackage` case `example-usage-warnings` on a local Qwen4 model, the agent made anywhere from 1 to 9 tool calls and used from about 3,000 to 36,000 tokens, while giving correct answers every time.
+In early runs of the `datapackage` case `example-average-rainfall` on a local Qwen4 model, the agent made anywhere from 1 to 9 tool calls and used from about 3,000 to 36,000 tokens, while giving correct answers every time.
 A single run shows what an agent can do, not what it usually does.
 
 - Run each case several times with `--epochs`, for example `pixi run -e evals eval --epochs 5`.
