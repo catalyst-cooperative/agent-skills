@@ -1,0 +1,18 @@
+# Qwen4 35B through OpenRouter: the same model as the local-128gb tier, but
+# much faster, since many cases run at once. Use it while working on the
+# skills. It says nothing about speed or memory on a person's own computer.
+#
+# As in openrouter-deepseek-flash.yaml, the quantizations filter keeps the
+# cheapest provider that reports 8-bit precision or higher. The sampling
+# settings are those of local-128gb.yaml.
+model:
+  model: openrouter/qwen/qwen4-35b-a3b
+  args:
+    provider:
+      quantizations: [fp8, fp16, bf16, fp32]
+generate_config:
+  # Each connection runs a case in a sandbox of its own on this computer.
+  max_connections: 15
+  temperature: 1.0
+  top_p: 0.95
+  top_k: 20

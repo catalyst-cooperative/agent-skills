@@ -67,6 +67,17 @@ The precision is what each provider reports to OpenRouter.
 
 To use another OpenRouter model with the same filter, copy the file and change the model names.
 
+#### Qwen4 through OpenRouter
+
+`openrouter-qwen4.yaml` runs the model of the 128 GB tier on OpenRouter, for quick feedback while working on a skill:
+
+```sh
+pixi run -e evals eval-models openrouter-qwen4 --arm with_skills -- -T short_list=true -T network=true -T data=remote --epochs 3
+```
+
+It runs 15 cases at once, so a run takes little longer than its slowest case.
+Compare its results only with other hosted runs, since the providers run the model at other precisions and speeds than a local server does.
+
 ## Running an eval
 
 ```sh
@@ -83,7 +94,7 @@ The task takes these arguments, each passed with `-T`:
 - `arm`: `with_skills` (default) or `without_skills`.
 - `network`: `true` to run the cases marked `network: true` as well (default `false`). Asking for one of them by id without it is an error.
 - `data`: `local` (default) or `remote`: where cases that use [PUDL's data](#pudls-data) get it.
-- `judge`: `true` to [grade answers with a model](#grading-answers-with-a-model) as well (default `false`).
+- `judge`: `true` (default) to [grade answers with a model](#grading-answers-with-a-model) as well, or `false`. The default judge needs an OpenRouter key.
 - `cases`, `short_list`, `kind`, `difficulty`, `sources`, `topics` and `holdout`: which cases to run, described next.
 
 ### Choosing cases
@@ -205,11 +216,13 @@ Deterministic checks can only test for something specific, such as a table name 
 For the rest of a good answer, a model can judge it against the case's `assertions`:
 
 ```sh
-pixi run -e evals eval -T judge=true
-pixi run -e evals eval -T judge=true --model-role grader=openai-api/local/<model-id>
+pixi run -e evals eval                                                  # the default judge
+pixi run -e evals eval --model-role grader=openai-api/local/<model-id>  # another judge
+pixi run -e evals eval -T judge=false                                   # no judge
 ```
 
-The judge is the model bound to the `grader` role, or, without one, the model being evaluated.
+The judge is the model bound to the `grader` role, or, without one, [DeepSeek V4.1 Flash through OpenRouter](#deepseek-through-openrouter), which needs `OPENROUTER_API_KEY`.
+It is the default because it costs very little, about a cent or two to grade every case once, and is a different model from the ones we mostly evaluate.
 It sees the question, the case's `expected_output`, the shell commands the agent ran, the final answer, and the assertions, and gives a verdict on each assertion.
 The commands help it tell a figure that was looked up from one that was guessed; it is told not to grade the route.
 The `rubric` score is the fraction of assertions met; a case with no assertions is judged on whether the answer matches its `expected_output`.
@@ -275,7 +288,7 @@ pixi run -e evals judge-agreement logs/<log>-judged.eval
 
 Don't use `--action overwrite` with `--scorer`: it replaces every score in the log, including `case_checks`, not only the judge's.
 
-`inspect score` takes no `--run-config`, so to re-score with the [DeepSeek judge](#deepseek-through-openrouter), give its precision filter in the role:
+`inspect score` takes no `--run-config`, so a role needs the provider's settings spelled out, as here for the default judge:
 
 ```sh
 --model-role "grader={model: openrouter/deepseek/deepseek-v4.1-flash-1214, extra_body: {provider: {quantizations: [fp8, fp16, bf16, fp32]}}}"
@@ -291,7 +304,7 @@ In a run of all 25 cases on a local Qwen4 model, judging its own answers, the ju
 
 If every model passes every case, the evals can't show where performance breaks down.
 So we also run them on small open-weight models, chosen by how much memory the computer running them needs.
-Each memory tier has a run config in `dev/evals/models/`, from `local-4gb.yaml` to `local-128gb.yaml`, which names the model and its sampling settings.
+Each memory tier has a run config in `dev/evals/models/`, from `local-8gb.yaml` to `local-128gb.yaml`, which names the model and its sampling settings.
 The names describe the tier rather than the model, so commands stay the same when a better model replaces the one in a tier.
 Two tiers may hold the same model at different precisions, which shows what quantizing it costs.
 A config without `local-` in its name, such as `openrouter-deepseek-flash.yaml`, is not a tier, and runs only when you name it.
@@ -310,17 +323,16 @@ Running several at once on one computer saves little time, since they share its 
 Options after `--` go to every `inspect eval`.
 Each model's logs go to a directory of their own under `logs/models-<time>/`; pass that directory to `inspect view --log-dir` to see them together.
 
-To [grade the answers with a model](#grading-answers-with-a-model) as well, name any config as the judge, local or hosted:
+The [default judge](#grading-answers-with-a-model) grades every model's answers, so their scores can be compared.
+To use another, name any config, and to do without, pass `-- -T judge=false`:
 
 ```sh
-pixi run -e evals eval-models --judge local-128gb                # a local judge
-pixi run -e evals eval-models --judge openrouter-deepseek-flash  # a hosted judge, which costs money
+pixi run -e evals eval-models --judge local-128gb
 ```
 
-Every model then has the same judge, so their scores can be compared.
 A model that judges its own answers is loaded only once, but may be lenient with itself.
 A different local judge must fit in memory along with the model it grades, or the server has to swap between them.
-`eval-models` uses a hosted model only if you name one, as a model to run or as the judge.
+Apart from the judge, `eval-models` uses a hosted model only if you name one.
 
 ### Comparing cases and groups
 
@@ -354,6 +366,7 @@ If your server lists a model under another id, or you run another format of it s
 
 1. Edit the tier's file: the model id, everything under `metadata`, and the sampling settings its model card recommends for tool use.
     `weights_gb` is the memory the weights take when the model is loaded.
+    Aim for about 60% of the tier's memory or less.
 1. Run `pixi run -e evals test-evals`, which checks that the file is complete and that the weights leave room in the tier's memory for the model's context.
 1. Run one case with `pixi run -e evals eval-models <tier> --skill datapackage --arm with_skills -- -T cases=example-average-rainfall`, and check in the log that the model calls tools.
 
@@ -366,11 +379,37 @@ To add a model instead of replacing one, add a config file to `dev/evals/models/
 If its name starts with `local-`, `eval-models` runs it by default, and the tests expect it to be a memory tier.
 Otherwise, `eval-models` runs it only when you give its name, such as `eval-models openrouter-deepseek-flash`.
 
+## Checking when the skills trigger
+
+A skill helps only if the agent uses it, and an agent decides that mostly from the `description` in the skill's frontmatter.
+A separate task checks that decision alone:
+
+```sh
+pixi run -e evals eval-triggers --run-config dev/evals/models/local-16gb.yaml --epochs 2
+pixi run -e evals eval-triggers --run-config dev/evals/models/local-16gb.yaml -T holdout=only --epochs 5
+```
+
+Each sample is one turn: the agent gets a prompt, a shell and both skills, and is scored on which skill it calls first.
+Nothing is executed, so it needs no Docker, no data and no network, and takes a second or two per sample.
+The prompts are those of the eval cases, without the notes on where to find PUDL's data, plus those in `dev/evals/trigger-prompts.yaml`.
+Many of the extra prompts should trigger neither skill, but resemble ones that should; without them, a description that always triggers would score best.
+
+- `right_skill` is 1 if the agent chose a right skill, or none when none is right. The summary gives its mean for each skill and for the prompts that need none.
+- `skill_call_failed` is 1 if the agent called a skill as if it were a tool of that name, which fails. Small models do this often. It is a mistake in using the tool, so a better description won't fix it.
+
+An agent that opens a file first and calls the skill on a later turn scores 0 here, so these rates are lower than `skill_invoked` in a full run.
+
+To improve a description, edit it, run the task, and compare the scores for both skills and for the prompts that need none.
+Fix the idea behind the misses rather than adding words from the prompts that failed.
+Leave the [holdout](eval-cases.md#holdout-cases) prompts until you have chosen a version, then compare it with the original on those.
+The Agent Skills guide to [optimizing descriptions](https://agentskills.io/skill-creation/optimizing-descriptions) has more advice.
+
 ## Getting answers sooner
 
 Running every case on two local models, with and without the skills, took about eight hours on a fast laptop, nearly all of it spent waiting for the models.
 Run the smallest set that answers your question:
 
+- After changing only a skill's `description`, use the [trigger task](#checking-when-the-skills-trigger), which takes minutes.
 - After changing a skill's content, run only the `with_skills` arm. The baseline without the skill doesn't change with the skill, and takes at least as long, so reuse its logs until the cases, the model or the data change.
 - Run the short list, below, for several epochs. That says more than one epoch of every case, most of which a given model nearly always passes or nearly always fails.
 - If a change is about one subject, run the cases on that subject instead, chosen by `topics` or `sources`.
@@ -383,7 +422,8 @@ The short list is the 15 cases marked `short_list: true`, the ones that have tol
 pixi run -e evals eval-models local-16gb --arm with_skills -- -T short_list=true -T network=true -T data=remote --epochs 3
 ```
 
-One epoch of it with the skills takes the 16 GB tier's model about 25 minutes, and the 128 GB tier's about 11.
+One epoch of it with the skills takes the 16 GB tier's model about 45 minutes, and the 128 GB tier's about 11.
+[Hosted Qwen4](#qwen4-through-openrouter) takes 2 or 3, for about 6 cents.
 It covers each kind of question and most of the common data sources, and goes from cases that only the smallest model gets wrong to ones that the largest does.
 It leaves out holdouts, and says little about how a model does overall, as its cases are not typical ones.
 When every model gets one of its cases right, replace it.

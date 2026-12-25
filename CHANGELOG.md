@@ -23,15 +23,17 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 - Eval cases for both skills that judge whether the answer is complete and correct, not which tools the agent used; offline cases run against a copy of the PUDL v2026.12.0 descriptor, stored as published with its source and checksum, plus a script to add other releases. Which reference files the agent reads is recorded as a diagnostic.
 - The eval sandbox has polars and the Polars CLI alongside pandas and the DuckDB CLI, so an agent can use whichever it reaches for.
 - Eval cases that need network access run with `-T network=true`, each in a sandbox with network access, against PUDL's nightly build outputs. The sandbox gains curl, CA certificates and the DuckDB `httpfs` extension so agents can read remote data. Short limits on working time and on each shell command make a slow approach fail rather than hold up a run.
-- An optional LLM judge (`-T judge=true`) grades each answer against the case's assertions, using the `grader` model role or else the model being evaluated, and a `judge-agreement` task compares it with the deterministic checks.
+- An LLM judge grades each answer against the case's assertions, using the `grader` model role or else DeepSeek V4.1 Flash through OpenRouter (`-T judge=false` turns it off), and a `judge-agreement` task compares it with the deterministic checks.
 - A library of eval cases that answer real questions from PUDL's tables, such as how much coal capacity has retired or how far off utilities' demand forecasts were, alongside cases on puzzling results and on data PUDL lacks. Their correct answers are computed from the data when the eval starts, within a tolerance, and the wrong values that plausible mistakes give are recorded when an answer states them.
 - Harder `datapackage` eval cases on real published descriptors, several of which don't follow the specification. Cases that need knowledge of PUDL are now `pudl` cases.
 - PUDL's tables can be mounted in the eval sandbox, or with `-T data=remote` the agent reads them online. `pudl` cases that run online start from a link to PUDL's data access page.
 - Eval cases are grouped by kind, difficulty, data source and topic, and a run can cover chosen groups. Holdout cases, skipped by default, check that improvements carry over to new questions. A short list of 15 telling cases (`-T short_list=true`) gives a quick comparison. An `eval-report` task compares models across logs, by case or group.
+- An `eval-triggers` task that checks only whether an agent picks the right skill for a prompt, in one turn and without a sandbox, so that skill descriptions can be tuned quickly. It includes prompts that resemble the skills' subjects but need neither.
 - [lychee](https://lychee.cli.rs/) checks every external link in the skill Markdown and scripts, on pull requests that change the skills and weekly.
 
 ### Changed
 
+- `pudl` and `datapackage`: rewritten descriptions, which agents follow more reliably. They say to load the skill before opening a `datapackage.json` or searching the web, name the questions each covers, and rule out similar-sounding things such as npm packages and other countries' data.
 - `pudl`: the FERC schedule and account indexes are fetched with the descriptors instead of being bundled with the skill, so they stay in step with PUDL.
 - `pudl`: `www.ecfr.gov` is an allowed read-only host by any means, not only through `scripts/fetch_ferc_account.py`, and the EQR regulation is read with the eCFR API recipe.
 - `pudl` and `datapackage`: tools such as DuckDB 2 and `markitdown` are run on demand with `uvx` instead of being installed into the user's environment.

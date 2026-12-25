@@ -1,0 +1,134 @@
+# Extra prompts for trigger_eval.py, which checks only whether an agent picks
+# the right skill, so they need no answers or checks. Prompts from the eval
+# cases are used as well.
+#
+# Most of these should not trigger a skill but share words or subjects with
+# prompts that should: without them, a description that always triggers would
+# score best. The rest should trigger one without naming it.
+#
+# expected_skill is null when no skill should be used. Don't look at how the
+# holdout prompts fare while editing a description; they show whether an
+# improvement carries over to prompts it was not tuned on.
+prompts:
+  # PUDL's subjects, in the words of people who may not know PUDL.
+  - id: gas-plant-owners
+    prompt: who owns the big gas plants around Houston? need a list w/ capacity and what year they came online
+    expected_skill: pudl
+  - id: rate-case-om-costs
+    prompt: >-
+      I'm an analyst on a rate case and need Duke Energy Carolinas' transmission O&M
+      expenses for the last five years, as they reported them to FERC.
+    expected_skill: pudl
+  - id: so2-by-plant
+    prompt: Which US power plants released the most sulfur dioxide last year, hour by hour if possible?
+    expected_skill: pudl
+  - id: utility-customers-csv
+    prompt: Can you make me a CSV of the number of residential customers of every electric utility in Ohio, by year?
+    expected_skill: pudl
+  - id: coal-delivery-costs
+    prompt: how much are power plants in the midwest paying for coal deliveries these days, and from which mines
+    expected_skill: pudl
+  - id: planned-batteries
+    prompt: Make a chart of battery storage projects planned in Arizona by the year they're due online.
+    expected_skill: pudl
+    holdout: true
+  - id: wholesale-contracts
+    prompt: >-
+      I want to look at who sold wholesale power to whom in the Southeast, at what price,
+      from the quarterly reports sellers file with FERC.
+    expected_skill: pudl
+    holdout: true
+  - id: heat-wave-demand
+    prompt: How high did electricity demand get in the PJM region during the June 2025 heat wave?
+    expected_skill: pudl
+    holdout: true
+
+  # Data packages, described rather than named.
+  - id: downloaded-folder
+    prompt: >-
+      I downloaded a folder of CSVs that came with a datapackage.json. Which file has
+      the station locations, and what units is elevation in?
+    expected_skill: datapackage
+  - id: descriptor-to-sql
+    prompt: Write CREATE TABLE statements for ./survey/datapackage.json, with the primary and foreign keys.
+    expected_skill: datapackage
+  - id: frictionless-dataset
+    prompt: My collaborator says their river gauge dataset is "Frictionless". It's in ~/gauges. How do I load it in polars?
+    expected_skill: datapackage
+    holdout: true
+  - id: descriptor-license
+    prompt: can I use this commercially? https://example.org/data/bird-counts/datapackage.json
+    expected_skill: datapackage
+    holdout: true
+  - id: package-sources
+    prompt: Where did the numbers in ./housing/datapackage.json originally come from, and who do I credit?
+    expected_skill: datapackage
+    holdout: true
+  - id: compare-packages
+    prompt: >-
+      What changed between v1/datapackage.json and v2/datapackage.json? I need to know if
+      any columns were renamed or dropped.
+    expected_skill: datapackage
+    holdout: true
+  - id: average-from-url
+    prompt: >-
+      What was the average wait time in 2023 in the clinic data at
+      https://example.org/open-data/clinics/datapackage.json
+    expected_skill: datapackage
+    holdout: true
+  - id: load-into-r
+    prompt: I've got a datapackage.json and a pile of parquet files next to it, how do I get the tables into R
+    expected_skill: datapackage
+    holdout: true
+  - id: missing-value-codes
+    prompt: There are a lot of -999s in the CSVs in ~/buoys. Does its datapackage.json say what they mean?
+    expected_skill: datapackage
+    holdout: true
+  - id: join-two-resources
+    prompt: Using ./library/datapackage.json, which branch lent the most books last year? Loans and branches are separate files.
+    expected_skill: datapackage
+    holdout: true
+
+  # Energy, but not a question that data on the US power system answers.
+  - id: unit-conversion
+    prompt: Write a Python function that converts a heat rate in MMBtu per MWh to a thermal efficiency in percent.
+    expected_skill: null
+  - id: home-solar-quote
+    prompt: I got a quote of $24,000 for an 8 kW solar system on my roof. What should I ask the installer before I sign?
+    expected_skill: null
+  - id: reactive-power
+    prompt: Explain the difference between real and reactive power to a high school class.
+    expected_skill: null
+  - id: utility-bill-letter
+    prompt: Draft a polite letter to my electric utility disputing a late fee on last month's bill.
+    expected_skill: null
+  - id: german-spot-prices
+    prompt: Where can I download hourly day-ahead electricity prices for Germany and France?
+    expected_skill: null
+    holdout: true
+  - id: generator-maintenance
+    prompt: My backup generator won't start after sitting all winter. What should I check first?
+    expected_skill: null
+    holdout: true
+
+  # Data files and packages, but not data packages.
+  - id: plain-parquet
+    prompt: Use DuckDB to find the five best-selling products in ~/exports/sales_2025.parquet.
+    expected_skill: null
+  - id: npm-package-json
+    prompt: What's the difference between package.json and package-lock.json, and should I commit both?
+    expected_skill: null
+  - id: python-generators
+    prompt: How do generators help when I read a large CSV file in Python?
+    expected_skill: null
+  - id: phone-data-package
+    prompt: I'm spending two weeks in Spain. Is a local SIM with a data package cheaper than roaming?
+    expected_skill: null
+  - id: json-schema-config
+    prompt: Write a JSON Schema for config.json, which has a host, a port and an optional list of tags.
+    expected_skill: null
+    holdout: true
+  - id: postgres-window
+    prompt: In Postgres, how do I get each customer's most recent order from an orders table?
+    expected_skill: null
+    holdout: true

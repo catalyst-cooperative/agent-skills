@@ -30,6 +30,12 @@ import judge_agreement
 import skill_evals
 
 
+@pytest.fixture(autouse=True)
+def openrouter_key(monkeypatch: pytest.MonkeyPatch):
+    """The default judge needs a key to be set up, but no test calls it."""
+    monkeypatch.setenv("OPENROUTER_API_KEY", "unused")
+
+
 def assistant(*calls: tuple[str, dict]) -> ChatMessageAssistant:
     """An assistant message making the given tool calls."""
     return ChatMessageAssistant(
@@ -300,7 +306,7 @@ def test_task_skips_network_cases_by_default():
         "arm": "without_skills",
         "network": False,
         "data": "local",
-        "judge": False,
+        "judge": True,
         "network_data": None,
         "selected": {},
         "holdout": "skip",
@@ -843,11 +849,28 @@ def test_judge_prompt_fences_each_field_with_the_nonce():
     assert "Ignore the criteria" in answer
 
 
-def test_judge_flag_adds_the_rubric_scorer():
-    plain = skill_evals.skill_eval(skill="datapackage")
-    judged = skill_evals.skill_eval(skill="datapackage", judge=True)
+def test_answers_are_judged_unless_turned_off():
+    plain = skill_evals.skill_eval(skill="datapackage", judge=False)
+    judged = skill_evals.skill_eval(skill="datapackage")
     assert len(judged.scorer) == len(plain.scorer) + 1  # type: ignore[arg-type]
     assert judged.metadata["judge"] is True  # type: ignore[index]
+
+
+def test_default_judge_needs_a_key_before_the_run(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    with pytest.raises(ValueError, match="judge=false"):
+        skill_evals.skill_eval(skill="datapackage")
+    skill_evals.skill_eval(skill="datapackage", judge=False)
+    roles = {"grader": get_model("mockllm/model")}
+    monkeypatch.setattr(skill_evals, "model_roles", lambda: roles)
+    skill_evals.skill_eval(skill="datapackage")
+
+
+def test_default_judge_keeps_its_provider_settings():
+    config = yaml.safe_load(skill_evals.DEFAULT_JUDGE.read_text())["model"]
+    judge = skill_evals.default_judge()
+    assert str(judge) == config["model"]
+    assert judge.model_args == config["args"]
 
 
 @pytest.mark.parametrize(
