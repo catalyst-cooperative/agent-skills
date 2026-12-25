@@ -2,7 +2,7 @@
 
 # FERC Schedules and Their Tables
 
-Each FERC form is divided into numbered schedules, and the CFR defines the schedule numbers.
+Each FERC form is divided into numbered schedules, and the blank form defines the schedule numbers.
 The blank form's page numbers are the schedule numbers: each page is labeled with the schedule whose contents it holds, rather than counting pages from the start of the form.
 Users refer to schedules either way ("Schedule 301", "Page 400a").
 `fercN_schedules.json` maps every schedule of a form to the PUDL, XBRL and DBF tables that hold its data and to the accounts it cites.
@@ -31,11 +31,11 @@ Form 714 schedules are keyed `<part>_<schedule>` (for example `03_2`) to match i
 {
   "schedule": "204",
   "title": "Electric Plant in Service",
-  "description": "Original cost of electric plant in service (Accounts 101-106) with beginning-of-year balances, additions, retirements, and end-of-year balances by prescribed account.",
+  "description": "Original cost of electric plant in service by prescribed plant account, covering Account 101 (Electric Plant in Service, classified), ...",
   "pudl_tables": ["out_ferc1__yearly_plant_in_service_sched204"],
   "xbrl_tables": ["electric_plant_in_service_204_duration", "electric_plant_in_service_204_instant"],
   "dbf_tables": ["f1_plant", "f1_plant_in_srvce"],
-  "ferc_accounts": ["101", "102", "103", "104", "105", "106"],
+  "ferc_accounts": ["101", "102", "103", "..."],
   "other_form_accounts": {}
 }
 ```

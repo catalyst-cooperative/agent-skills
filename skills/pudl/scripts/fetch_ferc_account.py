@@ -76,9 +76,14 @@ def to_text(fragment: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
-def section_text(xml: str, start: int) -> str:
-    """Return the text from a heading at ``start`` to the next heading."""
-    end = re.compile(r"<HD5>|<EXTRACT|<DIV\d").search(xml, start + 5)
+def section_text(xml: str, start: int, through_lists: bool = False) -> str:
+    """Return the text from the heading at offset ``start`` to the next heading.
+
+    An ``<EXTRACT>`` block may start the next chart, so it ends the text too, unless
+    ``through_lists`` is set to keep the lists of sub-accounts such blocks also hold.
+    """
+    stop = r"<HD5>|<DIV\d" if through_lists else r"<HD5>|<EXTRACT|<DIV\d"
+    end = re.compile(stop).search(xml, start + 5)
     return to_text(xml[start : end.start() if end else len(xml)])
 
 
@@ -90,16 +95,27 @@ def account_text(xml: str, account: str) -> str:
     returned instead, after a line saying so.
     """
     # Headings look like "<HD5>182.3 Other regulatory assets.</HD5>" or, in Part 352,
-    # "<HD5>102, 152 Right of way.</HD5>" where several accounts share one text.
-    number = r"(?:\d+(?:[-.]\d+)?,\s*)*"
-    heading = re.compile(r"<HD5>\s*" + number + re.escape(account) + r"(?:,\s*\d+)*\s")
-    match = heading.search(xml)
+    # "<HD5>117, 167, 186.1 Asset retirement costs.</HD5>" where accounts share one text.
+    number = r"\d+(?:[-.]\d+)?"
+
+    def find_heading(acct: str) -> re.Match[str] | None:
+        return re.search(
+            rf"<HD5>\s*(?:{number},\s*)*{re.escape(acct)}(?:,\s*{number})*\s", xml
+        )
+
+    match = find_heading(account)
     if match is not None:
         return section_text(xml, match.start())
     children = re.compile(r"<HD5>\s*" + re.escape(account) + r"[.-]\d+\s")
     starts = [m.start() for m in children.finditer(xml)]
     if not starts:
-        sys.exit(f"No heading for account {account} found in the downloaded part.")
+        # "351.1 Well structures" is only a line in the text of account 351.
+        parent = re.split(r"[.-]", account)[0]
+        match = find_heading(parent) if parent != account else None
+        text = section_text(xml, match.start(), through_lists=True) if match else ""
+        if re.search(rf"^{re.escape(account)}\s", text, re.MULTILINE):
+            return f"Account {account} is described under account {parent}:\n\n{text}"
+        sys.exit(f"The CFR part has no text for account {account}.")
     texts = [section_text(xml, start) for start in starts]
     return (
         f"Account {account} has no heading of its own; its sub-accounts:\n\n"

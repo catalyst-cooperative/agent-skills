@@ -14,11 +14,12 @@ description: >
 license: CC-BY-4.0
 compatibility: |
   Required skills: datapackage
+  Required for the scripts: Python >= 3.10 (standard library only)
   Optional tools, run without installing into your environment (for example `uvx` or `uv run --with`): DuckDB >= 2, markitdown[pdf,docx] (to convert downloaded PDF/Word blank forms and instructions to text). Any tool that reads Parquet works.
 metadata:
   author: Catalyst Cooperative
   email: hello@catalyst.coop
-  last-updated: '2026-12-22'
+  last-updated: '2026-12-25'
 ---
 
 # PUDL Data Explorer Guide

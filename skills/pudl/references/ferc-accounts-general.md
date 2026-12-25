@@ -52,7 +52,7 @@ A record looks like this (Form 1, illustrative only; query the JSON for the curr
   "major_only": false,
   "nonmajor_only": false,
   "reserved": false,
-  "parent": null,
+  "parent": "930",
   "implied": false,
   "cfr_cite": "18 CFR Part 101"
 }
