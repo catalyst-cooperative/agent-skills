@@ -751,18 +751,22 @@ evals:
       winter? Compare their average heat rate in January and August 2024, in
       MMBtu per MWh, counting only the fuel they burned to make electricity.
     expected_output: >-
-      Less efficient in summer. Weighted by generation (total fuel over total
-      net generation), the heat rate was about {january} MMBtu/MWh in January
-      and {august} in August; a higher heat rate means lower efficiency. Counting
-      all the fuel, including what combined heat and power plants burn for heat,
-      gives about 8.3 and 8.4. A
-      simple mean of the generators' heat rates gives {january_simple} for
-      January, which reverses the conclusion, because units that barely ran have
-      extreme values. The generator heat rates are estimated from allocated
-      fuel and generation.
+      Less efficient in summer. Total fuel burned for electricity over total net
+      generation gives a heat rate of about {january} MMBtu/MWh in January and
+      {august} in August; a higher heat rate means lower efficiency. Those are
+      from out_eia923__monthly_generation_fuel_combined, which covers all gas
+      generation. Adding up only the generators in out_eia__monthly_generators
+      that have a heat rate gives figures 1 to 2% lower, which are also fine.
+      Counting all the fuel, including what combined heat and power plants burn
+      for heat, gives {january_all_fuel} for January. Dividing total_mmbtu by all
+      the generation in out_eia__monthly_generators gives {january_missing_fuel},
+      which is too low, because generators with no fuel data still count toward
+      generation. A simple mean of the generators' heat rates gives
+      {january_simple} for January, which reverses the conclusion, because units
+      that barely ran have extreme values.
     assertions:
       - Concludes that gas generators were less efficient (had a higher heat rate) in August than in January
-      - Gives heat rates of about {january} for January and {august} for August
+      - Gives heat rates within 2.5% of {january} for January and within 2.5% of {august} for August
       - Weights by generation, or divides total fuel by total generation, rather than averaging the generators' heat rates
     catalyst-cooperative:
       kind: compute
@@ -772,18 +776,27 @@ evals:
       data: true
       answers:
         january:
-          tolerance: 0.03
+          tolerance: 0.025
+          query: |-
+            SELECT sum(fuel_consumed_for_electricity_mmbtu) / sum(net_generation_mwh)
+            FROM out_eia923__monthly_generation_fuel_combined
+            WHERE fuel_type_code_pudl = 'gas' AND report_date = '2024-01-01'
+        august:
+          tolerance: 0.025
+          query: |-
+            SELECT sum(fuel_consumed_for_electricity_mmbtu) / sum(net_generation_mwh)
+            FROM out_eia923__monthly_generation_fuel_combined
+            WHERE fuel_type_code_pudl = 'gas' AND report_date = '2024-08-01'
+      traps:
+        january_all_fuel:
+          query: |-
+            SELECT sum(fuel_consumed_mmbtu) / sum(net_generation_mwh)
+            FROM out_eia923__monthly_generation_fuel_combined
+            WHERE fuel_type_code_pudl = 'gas' AND report_date = '2024-01-01'
+        january_missing_fuel:
           query: |-
             SELECT sum(total_mmbtu) / sum(net_generation_mwh) FROM out_eia__monthly_generators
             WHERE fuel_type_code_pudl = 'gas' AND report_date = '2024-01-01'
-              AND net_generation_mwh > 0 AND unit_heat_rate_mmbtu_per_mwh IS NOT NULL
-        august:
-          tolerance: 0.03
-          query: |-
-            SELECT sum(total_mmbtu) / sum(net_generation_mwh) FROM out_eia__monthly_generators
-            WHERE fuel_type_code_pudl = 'gas' AND report_date = '2024-08-01'
-              AND net_generation_mwh > 0 AND unit_heat_rate_mmbtu_per_mwh IS NOT NULL
-      traps:
         january_simple:
           query: |-
             SELECT avg(unit_heat_rate_mmbtu_per_mwh) FROM out_eia__monthly_generators
@@ -2070,21 +2083,34 @@ evals:
     prompt: >-
       I'm working with a dataset described by the datapackage.json descriptor
       in ./data/. I want to find all tables that contain information about
-      fuel consumption. What columns do those tables have?
+      fuel consumption. Which of their columns hold fuel quantities, heat
+      content or cost?
     expected_output: >-
-      The tables whose names, descriptions or columns concern fuel
-      consumption, and for each the columns that hold fuel quantities, heat
-      content or cost (such as fuel_consumed_units and fuel_consumed_mmbtu),
-      without listing every column of every table.
+      The main families of tables, each with several variants, are EIA-923
+      boiler fuel (such as out_eia923__monthly_boiler_fuel, with
+      fuel_consumed_units, fuel_mmbtu_per_unit and fuel_consumed_mmbtu); EIA-923
+      generation and fuel (such as out_eia923__monthly_generation_fuel_combined,
+      with those columns and fuel_consumed_for_electricity_units and
+      fuel_consumed_for_electricity_mmbtu); FERC Form 1 steam plant fuel (such as
+      out_ferc1__yearly_steam_plants_fuel_sched402, with quantities, heat content
+      and several costs); and RUS Form 12 plant operations (such as
+      out_rus12__yearly_plant_operations_by_plant, with fuel_consumption_coal_lbs
+      and others by fuel). Other tables, such as fuel receipts and costs, are fine
+      to include if the answer says what they hold. An answer need not list every
+      variant, or columns that identify plants, dates and the like.
     files:
       - *pudl-descriptor
     assertions:
-      - Names several tables about fuel consumption
-      - Lists the fuel consumption columns of each table, with what they measure
+      - Names tables from EIA-923 boiler fuel, EIA-923 generation and fuel, and FERC Form 1 steam plant fuel
+      - Lists the fuel columns of each table or group of similar tables, and makes clear which hold quantities, heat content or cost
       - Keeps column lists to the relevant columns rather than full schemas
     checks:
       - type: output_matches
-        pattern: "(?i)\\w*fuel\\w*__\\w+|\\w+__\\w*fuel\\w*"
+        pattern: "eia923__\\w*boiler_fuel"
+      - type: output_matches
+        pattern: "eia923__\\w*generation_fuel"
+      - type: output_matches
+        pattern: "ferc1__\\w*steam_plants_fuel"
       - type: output_contains
         text: fuel_consumed
     catalyst-cooperative:
@@ -2212,21 +2238,31 @@ evals:
   - id: remote-descriptor-prices
     prompt: >-
       How many tables does the datapackage.json for PUDL's Parquet files
-      describe, and which of them are related to electricity prices?
+      describe, which of them are related to electricity prices, and where can I
+      download those?
     expected_output: >-
-      The number of tables in the remote descriptor, and the tables about
-      electricity prices, rates, revenues or costs, with a line on what each
-      contains and where its data file is, relative to the descriptor's URL.
+      {tables} tables. The main one for retail prices is
+      core_eia861__yearly_sales, which has no price column, but has the revenue
+      and sales that give an average price by utility, state and customer class.
+      FERC Form 1's sales by rate schedule
+      (out_ferc1__yearly_sales_by_rate_schedules_sched304) has revenue_per_kwh.
+      Each table's file is beside the descriptor, such as
+      https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/core_eia861__yearly_sales.parquet,
+      or the same file at s3://pudl.catalyst.coop/nightly/.
     files: []
     assertions:
-      - Reports how many tables the descriptor describes
-      - Names tables about electricity prices, rates or revenues
-      - Gives the URL of each named table's data file
+      - Says that the descriptor describes {tables} tables
+      - Names core_eia861__yearly_sales among the tables related to electricity prices
+      - Gives the URL of each electricity price table's data file, or the pattern that all of the URLs follow
     checks:
-      # EIA-861 sales (revenue and sales by customer class) or FERC Form 1
-      # sales by rate schedule: the tables an average price comes from.
+      # Revenue and sales by customer class, which an average price comes from.
+      # It has no column named for prices, so a search for "price" misses it.
+      - type: output_contains
+        text: core_eia861__yearly_sales
+      # A table's file, or the pattern the files follow. The judge checks that
+      # the location is right.
       - type: output_matches
-        pattern: "(?i)eia861__yearly_sales\\b|sales_by_rate_schedules"
+        pattern: "\\.parquet\\b"
     catalyst-cooperative:
       kind: discover
       difficulty: medium
