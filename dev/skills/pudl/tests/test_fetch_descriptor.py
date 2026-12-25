@@ -1,4 +1,4 @@
-"""Tests for skills/pudl/scripts/fetch_descriptor.py.
+"""Tests for plugins/catalyst-cooperative/skills/pudl/scripts/fetch_descriptor.py.
 
 Exactly one test in this module makes a real network call — downloading the
 smallest of the eleven descriptors (ferc714_xbrl_datapackage.json, ~65 KB) from the
@@ -26,13 +26,16 @@ from pathlib import Path
 import pytest
 
 # fetch_descriptor.py is a distributed skill script, not a dev-only one, so it lives
-# under skills/pudl/scripts/ rather than dev/skills/pudl/scripts/. Pytest runs these
+# under plugins/catalyst-cooperative/skills/pudl/scripts/ rather than
+# dev/skills/pudl/scripts/. Pytest runs these
 # tests from the repository context where this path injection is valid, but static
 # analyzers may still report unresolved-import warnings.
 sys.path.insert(
     0,
     str(
         Path(__file__).parent.parent.parent.parent.parent
+        / "plugins"
+        / "catalyst-cooperative"
         / "skills"
         / "pudl"
         / "scripts"

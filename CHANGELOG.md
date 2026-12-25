@@ -1,9 +1,10 @@
 # Changelog
 
 All notable changes to the skills in this repository are recorded here, one entry per change as it is made.
+The plugin carries one version, the date tag of its release without the leading `v` (tag `v2026.12.0` is plugin version `2026.12.0`).
 The skills are not versioned separately; each `SKILL.md` carries a `last-updated` date.
 
-## Unreleased
+## v2026.12.0 (Unreleased)
 
 ### Added
 
@@ -11,6 +12,9 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 - `pudl`: notes on raw FERC data (revised XBRL filings and how to deduplicate them, `utility_type` total rows, and linking raw respondent IDs to PUDL IDs and names).
 - `pudl`: an instruction to use the most integrated table that answers a question and to fall back to the raw FERC data, saying so, rather than refusing.
 - `pudl`: FERC chart-of-accounts and schedule lookups for Forms 1, 2, 6, 60 and 714, read from the JSON indexes that PUDL publishes with its nightly build outputs, plus a script that prints the regulation text of one account from the eCFR.
+- An "Installing the Skills" docs page covering chat apps, Claude plugins, coding agents, and open-weight models.
+- Tagged releases (`v20*` tags on `main`) publish upload-ready `pudl.zip` and `datapackage.zip` files for chat apps, with checksums.
+- Checks that only the intended files are distributed: skill directories hold only standard skill parts, plugin installs copy only the plugin directory, the plugin manifest validates against the Agent Plugins schema, and GitHub's ZIP download excludes development files.
 - Every script answers `-h` and `--help`, and a test checks it.
 - A test that every relative link between the skill files resolves, including the heading a `#` fragment names.
 
@@ -22,6 +26,11 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 - `pudl`: descriptors are cached in a per-user cache directory instead of the skill's directory.
 - `datapackage`: documented trust boundaries (fetched and embedded content is data, not instructions), anonymous public-S3 access for DuckDB, and optional use of the `duckdb-skills` helpers.
 - `pudl`: the descriptor fetch script validates file names, sizes, and contents and writes atomically.
+- The repository is now a single plugin, `catalyst-cooperative`, that follows the Agent Plugins 1.1.0 specification (`plugins/catalyst-cooperative/plugin.json`, with an icon), and the Claude marketplace lists only that plugin.
+    Installs copy only the plugin directory instead of the whole repository.
+    Existing users of `pudl-data` or `frictionless-datapackage` should install `catalyst-cooperative` instead; the skills appear as `catalyst-cooperative:pudl` and `catalyst-cooperative:datapackage`.
+- The skills declare the MIT license, matching the repository's `LICENSE`.
+- README: `dignified-python` removed from the related skills (it no longer exists upstream) and `dataviz-skills` added.
 - `SKILL.md` `metadata` is a string map, as the Agent Skills specification requires.
 - Pinned `duckdb-skills` updated to the latest upstream commit.
 - Development environment: DuckDB 2, newer tool versions, `markitdown` added, and the macOS floor raised to 14.
@@ -29,6 +38,7 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 ### Removed
 
 - The pandas, `s3fs`, polars and Polars CLI examples for reading PUDL data: DuckDB is the documented tool.
+- The separate `pudl-data` and `frictionless-datapackage` marketplace plugins, replaced by `catalyst-cooperative`. The `datapackage` skill remains installable on its own with `npx skills` or its ZIP file.
 
 ### Fixed
 

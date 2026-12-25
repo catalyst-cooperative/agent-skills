@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).parents[4]
-SKILL_DOCS = sorted((REPO_ROOT / "skills").rglob("*.md"))
+SKILL_DOCS = sorted((REPO_ROOT / "plugins/catalyst-cooperative/skills").rglob("*.md"))
 SHELL_BLOCK_RE = re.compile(r"```(?:bash|sh|shell|console)\n(.*?)```", re.DOTALL)
 BARE_TOOL_RE = re.compile(r"^(?:[A-Za-z_]+=\S+\s+)*(duckdb|frictionless)\s")
 
@@ -58,7 +58,11 @@ def test_documented_frictionless_uvx_form_runs() -> None:
 
 
 @pytest.mark.parametrize(
-    "doc", ["skills/datapackage/SKILL.md", "skills/pudl/references/data-access.md"]
+    "doc",
+    [
+        "plugins/catalyst-cooperative/skills/datapackage/SKILL.md",
+        "plugins/catalyst-cooperative/skills/pudl/references/data-access.md",
+    ],
 )
 def test_each_skill_states_the_tool_rule_once(doc: str) -> None:
     text = (REPO_ROOT / doc).read_text(encoding="utf-8")

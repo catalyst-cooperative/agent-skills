@@ -8,14 +8,14 @@ Do not treat `CLAUDE.md` as a separate file or try to edit it to keep it in sync
 ## Project Overview
 
 This repository contains shareable agent skills — reusable, installable prompts that give agents specialized knowledge and workflows.
-Skills live under `skills/`, each providing distributed agent-facing guidance and assets.
+Skills live under `plugins/catalyst-cooperative/skills/`, each providing distributed agent-facing guidance and assets.
 Development-only tests, generators, and other validation artifacts live under `dev/skills/`.
 
 ## Repository Structure
 
 Important top-level paths:
 
-- `skills/` - first-party skills authored in this repository.
+- `plugins/catalyst-cooperative/` - the distributed plugin: `plugin.json`, its icon, and the first-party skills under `skills/`.
     These are the skill files you may edit.
 - `.agents/skills/` - installed dependency/support skills used while developing the first-party skills in this repository.
     Treat these as read-only inputs. Never edit files under this directory as part of work on this repo.
@@ -28,17 +28,24 @@ Important top-level paths:
 - `skills-lock.json` - pinned external skill dependencies and metadata
 - `zensical.toml` - documentation site configuration
 
-Current first-party skills live under `skills/`
+Current first-party skills live under `plugins/catalyst-cooperative/skills/`
 
 - `datapackage/` - generic Frictionless Data Package exploration skill
 - `pudl/` - PUDL data-user skill
 
-Python utilities for use by agents in skills live under paths like `skills/<skill>/scripts/`.
+Python utilities for use by agents in skills live under paths like `plugins/catalyst-cooperative/skills/<skill>/scripts/`.
 These are small CLI tools not a large application framework.
 
 ## Distribution Boundary
 
-Everything under `skills/<skill_name>/` is shipped with installed skills, including `SKILL.md`, `references/`, `assets/`, and (when present) `scripts/`.
+Everything under `plugins/catalyst-cooperative/` is the plugin and is shipped with installs.
+That covers `plugin.json`, `assets/icon.png`, and each `skills/<skill_name>/`, including `SKILL.md`, `references/`, `assets/`, and (when present) `scripts/`.
+Installs copy only `plugins/catalyst-cooperative/` (the `source` of the marketplace entry), which is also the Agent Plugins root, so `plugin.json` and `skills/` sit directly inside it, and `.gitattributes` marks every other top-level path `export-ignore` so GitHub's ZIP download excludes development files.
+Keep each skill directory to `SKILL.md`, `assets/`, `references/`, and `scripts/`, and when you add a top-level path, either list it as distributed in `dev/tests/test_distribution.py` or mark it `export-ignore`.
+Pushing a `v20*` tag on `main` runs `.github/workflows/release.yml`, which builds per-skill ZIPs for chat-app upload with `dev/scripts/build-skill-zips.sh`.
+The plugin has one version, in `plugins/catalyst-cooperative/plugin.json`, written as the tag without its `v` (tag `v2026.12.0` is version `2026.12.0`).
+Bump it in a PR before tagging, because the release workflow fails when the tag and `plugin.json` disagree and Claude users only receive updates when the version changes.
+The marketplace entry carries no `version`.
 Do not mention repository-internal dev paths, test suites, or example-generation scripts in distributed skill content (for example, anything under `dev/skills/`).
 If guidance needs those artifacts at runtime, move the required artifacts into the distributed skill first.
 
@@ -53,15 +60,21 @@ The main goals when working here are:
 
 ```
 agent-skills/
-├── skills/
-│   ├── datapackage/     # Generic Frictionless Data Package exploration skill
-│   │   ├── SKILL.md           # Skill descriptor (YAML front matter) + usage guide
-│   │   ├── assets/            # Distributed JSON schemas and skill assets
-│   │   ├── references/        # frictionless-validate.md, metadata-querying.md, storage-backends.md
-│   │   └── scripts/           # utility scripts (Python or shell) for use at runtime by agents
-│   ├── pudl/            # PUDL data-user skill (read tables, explore metadata)
+├── .claude-plugin/
+│   └── marketplace.json       # Claude marketplace: one plugin, catalyst-cooperative
+├── plugins/
+│   └── catalyst-cooperative/  # The plugin root (Agent Plugins 1.1.0); installs copy only this
+│       ├── plugin.json        # Agent Plugins manifest
+│       ├── assets/icon.png    # Plugin icon
+│       └── skills/
+│           ├── datapackage/   # Generic Frictionless Data Package exploration skill
+│           │   ├── SKILL.md           # Skill descriptor (YAML front matter) + usage guide
+│           │   ├── assets/            # Distributed JSON schemas and skill assets
+│           │   ├── references/        # frictionless-validate.md, metadata-querying.md, storage-backends.md
+│           │   └── scripts/           # utility scripts (Python or shell) for use at runtime by agents
+│           └── pudl/          # PUDL data-user skill (read tables, explore metadata)
 ├── docs/                # Zensical documentation site source (markdown)
-├── .github/workflows/   # CI: test-datapackage.yml, docs.yml
+├── .github/workflows/   # CI: tests.yml, docs.yml, release.yml
 ├── pyproject.toml       # Pixi workspace: dependencies, tasks, tool config
 ├── skills-lock.json     # Pinned external skill versions and hashes
 └── .pre-commit-config.yaml
@@ -84,7 +97,7 @@ Tests exist to validate those patterns and should stay in sync with them.
 Each skill directory generally follows this layout:
 
 ```text
-skills/<name>/
+plugins/catalyst-cooperative/skills/<name>/
 ├── SKILL.md       # Required: YAML front matter descriptor + usage guide
 ├── assets/        # Schemas, cached data, and distributed skill assets
 ├── references/    # Long-form reference docs (markdown)
@@ -130,7 +143,7 @@ When you update a documented workflow, keep its corresponding tests in sync so g
 
 When editing a documented workflow snippet:
 
-1. Update the snippet in `skills/<skill>/references/`.
+1. Update the snippet in `plugins/catalyst-cooperative/skills/<skill>/references/`.
 1. Update the relevant tests in `dev/skills/<skill>/tests/`.
 1. Run the relevant skill test suite.
 
@@ -167,7 +180,7 @@ Never commit the built `site/` output.
 
 ## Python And Script Conventions
 
-Python in this repository is mostly utility scripting. Follow the style already present in `skills/*/scripts/`.
+Python in this repository is mostly utility scripting. Follow the style already present in `plugins/catalyst-cooperative/skills/*/scripts/`.
 
 - use `pathlib.Path` for filesystem work
 - add explicit type hints where they improve readability
@@ -197,7 +210,8 @@ Useful repo tasks:
 - `pixi run test-datapackage` - run the datapackage reference-example test suite
 - `pixi run test-pudl` - run the pudl reference-example test suite
 - `pixi run test-links` - check that relative links between the skill files resolve, including `#` fragments
-- `pixi run test` - run every skill's test suite in one command
+- `pixi run test-distribution` - check that only the intended files are distributed to users
+- `pixi run test` - run every test suite in one command
 
 This repository targets modern Python only; do not add `from __future__ import annotations`.
 
@@ -245,7 +259,7 @@ If a task touches multiple file types, prefer `pixi run prek run --files ...` on
 - **Explicit dependencies**: Every tool or runtime invoked directly must be listed as an explicit dependency in `pyproject.toml`.
     Do not rely on transitive dependencies — they are an implementation detail of another package and can disappear without warning if that package changes.
     Add missing dependencies with `pixi add <package>`.
-- **Typos**: The `typos` checker excludes `skills/*/assets/` and certain generated reference tables because upstream data may contain canonical misspellings.
+- **Typos**: The `typos` checker excludes `plugins/catalyst-cooperative/skills/*/assets/` and certain generated reference tables because upstream data may contain canonical misspellings.
     Do not add spurious typo suppressions elsewhere.
 - **Line endings**: LF only. The `mixed-line-ending` hook enforces this; do not commit CRLF line endings.
 - **Shell scripts**: Write POSIX-compatible shell.
@@ -273,7 +287,7 @@ Keep changes focused.
 - do not remove generated-content markers or explanatory comments that other scripts rely on
 
 When you are unsure whether a section is generated or hand-maintained, inspect nearby
-comments and the corresponding `skills/*/scripts/` directory before editing.
+comments and the corresponding `plugins/catalyst-cooperative/skills/*/scripts/` directory before editing.
 
 ## Generated Content
 
@@ -289,7 +303,7 @@ Check `dev/skills/<skill>/tests/conftest.py` for shared constants (row counts, c
 - sentinel comments that mark generated regions
 - JSON sidecars or cached metadata used to render tables
 - files marked `linguist-generated=true` in `.gitattributes`
-- utility scripts under `skills/*/scripts/` that regenerate sections or datasets
+- utility scripts under `plugins/catalyst-cooperative/skills/*/scripts/` that regenerate sections or datasets
 
 After modifying `dev/skills/datapackage/scripts/generate_examples.py`, regenerate all example datasets and verify nothing regressed:
 

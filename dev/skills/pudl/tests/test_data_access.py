@@ -28,7 +28,10 @@ from pathlib import Path
 import duckdb
 import pytest
 
-DATA_ACCESS_DOC = Path(__file__).parents[4] / "skills/pudl/references/data-access.md"
+DATA_ACCESS_DOC = (
+    Path(__file__).parents[4]
+    / "plugins/catalyst-cooperative/skills/pudl/references/data-access.md"
+)
 
 
 def _documented_duckdb_secret_sql() -> str:
