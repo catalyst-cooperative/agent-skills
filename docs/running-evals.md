@@ -254,7 +254,7 @@ So we also run them on small open-weight models, chosen by how much memory the c
 Each memory tier has a run config in `dev/evals/models/`, from `local-4gb.yaml` to `local-128gb.yaml`, which names the model and its sampling settings.
 The names describe the tier rather than the model, so commands stay the same when a better model replaces the one in a tier.
 Two tiers may hold the same model at different precisions, which shows what quantizing it costs.
-A config without `local-` in its name, such as `mistral-5-nano.yaml`, is a model we compare with the tiers, and runs only when you name it.
+A config without `local-` in its name, such as `openrouter-deepseek-flash.yaml`, is not a tier, and runs only when you name it.
 
 Run every tier, with and without each skill, or name the models you want:
 
@@ -309,7 +309,7 @@ Inspect copies `metadata` into each log, so older results still say which model 
 
 To add a model instead of replacing one, add a config file to `dev/evals/models/`.
 If its name starts with `local-`, `eval-models` runs it by default, and the tests expect it to be a memory tier.
-Otherwise, `eval-models` runs it only when you give its name, such as `eval-models mistral-5-nano`.
+Otherwise, `eval-models` runs it only when you give its name, such as `eval-models openrouter-deepseek-flash`.
 
 ## Expect results to vary between runs
 
