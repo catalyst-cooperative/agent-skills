@@ -65,7 +65,7 @@ def test_get_docs_url_for_known_short_code() -> None:
 def test_sources_with_no_docs_page() -> None:
     """The documented null check lists sources lacking a documentation page."""
     names = jq("[.sources[] | select(.documentation == null) | .name]")
-    assert "ferc2" in names
+    assert "eia757a" in names
     assert "ferc1" not in names
 
 

@@ -834,19 +834,18 @@
       "documentation": "https://docs.catalyst.coop/pudl/en/nightly/data_sources/ferc714.html"
     },
     {
-      "name": "ferc2",
-      "title": "FERC Form 2 -- Annual Report of Major Natural Gas Companies",
-      "path": "https://www.ferc.gov/industries-data/natural-gas/industry-forms/form-2-2a-3-q-gas-historical-vfp-data",
-      "email": "Form2@ferc.gov",
-      "description": "The Federal Energy Regulatory Commission (FERC) Form 2 is a comprehensive financial and operating report submitted for natural gas pipelines rate regulation and financial audits.",
+      "name": "eia757a",
+      "title": "EIA Form 757A -- Natural Gas Processing Plant Survey",
+      "path": "https://www.eia.gov/naturalgas/ngqs/",
+      "description": "The EIA Form 757A, also known as the Natural Gas Processing Plant Survey Schedule A provides detailed plant-level information on the capacity, status, operations and connecting infrastructure of natural gas processing plants. The form is completed tri-annually.",
       "keywords": [
-        "accounting",
-        "capex",
-        "capital",
-        "capital expenses",
-        "contract"
+        "eia",
+        "eia757",
+        "eia757a",
+        "energy information administration",
+        "federal"
       ],
-      "concept_doi": "https://doi.org/10.5281/zenodo.5879542",
+      "concept_doi": "https://doi.org/10.5281/zenodo.10607838",
       "license_raw": {
         "name": "other-pd",
         "title": "U.S. Government Works",
@@ -868,9 +867,20 @@
           "zenodo_role": "distributor",
           "organization": "Catalyst Cooperative",
           "name": "catalyst-cooperative"
+        },
+        {
+          "title": "SwitchBox",
+          "path": "https://www.switch.box/",
+          "email": "hello@switch.box",
+          "roles": [
+            "contributor"
+          ],
+          "zenodo_role": "project member",
+          "organization": "SwitchBox",
+          "name": "switchbox"
         }
       ],
-      "doi": "https://doi.org/10.5281/zenodo.23296841"
+      "doi": "https://doi.org/10.5281/zenodo.10635277"
     },
     {
       "name": "pudl",

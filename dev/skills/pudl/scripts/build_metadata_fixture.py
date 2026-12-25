@@ -32,7 +32,7 @@ OUT = Path(__file__).parent.parent / "assets" / "pudl_parquet_datapackage_sample
 
 # Top-level sources kept, chosen to cover the lookups documented in data-sources.md:
 # keyword/title search ("balancing authority" -> eia930, "CEMS" -> epacems), a known
-# short code -> docs URL (ferc1), and sources with no documentation page (ferc2).
+# short code -> docs URL (ferc1), and sources with no documentation page (eia757a).
 SOURCE_NAMES = [
     "eia860",
     "eia923",
@@ -40,7 +40,7 @@ SOURCE_NAMES = [
     "epacems",
     "ferc1",
     "ferc714",
-    "ferc2",
+    "eia757a",
     "pudl",
 ]
 

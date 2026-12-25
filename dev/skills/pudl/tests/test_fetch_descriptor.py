@@ -219,6 +219,23 @@ def test_cli_rejects_unknown_filenames(monkeypatch: pytest.MonkeyPatch) -> None:
     assert exc.value.code == 2
 
 
+def test_cli_without_filenames_fetches_every_descriptor(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The documented no-argument call. Fails on Python < 3.12 if choices= is used."""
+    fetched: list[str] = []
+
+    def _record(name: str, force: bool = False) -> tuple[str, int, str, bool]:
+        fetched.append(name)
+        return name, 0, "", True
+
+    monkeypatch.setattr(fetch_descriptor, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(fetch_descriptor, "fetch_one", _record)
+    monkeypatch.setattr("sys.argv", ["fetch_descriptor.py"])
+    fetch_descriptor.main()
+    assert sorted(fetched) == sorted(fetch_descriptor.DESCRIPTORS)
+
+
 @pytest.mark.parametrize("payload", [b"<html>not json</html>", b"[1, 2, 3]"])
 def test_non_object_json_does_not_replace_the_cache(
     payload: bytes, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
