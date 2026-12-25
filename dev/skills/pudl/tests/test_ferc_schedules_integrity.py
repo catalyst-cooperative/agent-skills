@@ -57,11 +57,11 @@ def resource_names(name: str) -> set[str] | None:
 
 @pytest.mark.parametrize("form", FORMS)
 def test_schedule_entries_have_expected_structure(form: str) -> None:
-    """Every entry has exactly the documented keys and typed values."""
+    """Every entry has the documented keys (PUDL may add others) and typed values."""
     entries = load(form)
     assert entries
     for e in entries:
-        assert set(e) == KEYS, e.get("schedule")
+        assert set(e) >= KEYS, e.get("schedule")
         assert isinstance(e["schedule"], str) and e["schedule"]
         assert e["title"].strip(), f"ferc{form} {e['schedule']}: empty title"
         for field in ("pudl_tables", "xbrl_tables", "dbf_tables", "ferc_accounts"):

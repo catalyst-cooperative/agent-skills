@@ -139,7 +139,7 @@ def test_every_record_has_the_documented_fields(form: str) -> None:
     records = jq(".", SCHEDULE_FILES[form])
     assert records
     for record in records:
-        assert set(record) == FIELDS, (form, record.get("schedule"))
+        assert set(record) >= FIELDS, (form, record.get("schedule"))
         for field in ("pudl_tables", "xbrl_tables", "dbf_tables", "ferc_accounts"):
             assert isinstance(record[field], list)
         assert isinstance(record["other_form_accounts"], dict)

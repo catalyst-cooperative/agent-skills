@@ -89,7 +89,7 @@ def test_ferc2_charts_and_fields() -> None:
         "om_expenses",
     }
     for r in records:
-        assert set(r) == COMMON_FIELDS | {"major_only", "nonmajor_only"}
+        assert set(r) >= COMMON_FIELDS | {"major_only", "nonmajor_only"}
 
 
 def test_ferc6_lookup_hyphenated_account() -> None:
@@ -134,7 +134,7 @@ def test_ferc6_charts_and_fields() -> None:
         "retained_income",
     }
     for r in records:
-        assert set(r) == COMMON_FIELDS
+        assert set(r) >= COMMON_FIELDS
 
 
 def test_ferc60_lookup_and_section_cite() -> None:
@@ -199,5 +199,5 @@ def test_ferc60_charts_and_fields() -> None:
         "om_expenses",
     }
     for r in records:
-        assert set(r) == COMMON_FIELDS | {"uses_form"}
+        assert set(r) >= COMMON_FIELDS | {"uses_form"}
         assert r["section"] is None
