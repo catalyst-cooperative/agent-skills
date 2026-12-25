@@ -17,6 +17,8 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 - Checks that only the intended files are distributed: skill directories hold only standard skill parts, plugin installs copy only the plugin directory, the plugin manifest validates against the Agent Plugins schema, and GitHub's ZIP download excludes development files.
 - Every script answers `-h` and `--help`, and a test checks it.
 - A test that every relative link between the skill files resolves, including the heading a `#` fragment names.
+- [`skill-validator`](https://github.com/agent-ecosystem/skill-validator) checks the skills against the Agent Skills specification in a pre-commit hook, and a workflow annotates its errors and warnings on pull requests.
+- [lychee](https://lychee.cli.rs/) checks every external link in the skill Markdown and scripts, on pull requests that change the skills and weekly.
 
 ### Changed
 

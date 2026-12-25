@@ -104,7 +104,7 @@ jq --arg t "out_eia923__generation" '
 ## Package-level unit registry: `unit_registry`
 
 The top-level descriptor carries a `unit_registry` object defining non-SI units used in
-`schema.fields[].unit` values, in [Pint](https://pint.readthedocs.io/) format:
+`schema.fields[].unit` values, in [Pint](https://pint.readthedocs.io/en/stable/) format:
 
 ```jsonc
 {
@@ -124,7 +124,7 @@ jq -r --arg u "MMBtu" '.unit_registry.definitions[] | select(startswith($u + " =
 ```
 
 **Most `unit` values need no lookup at all.** Things like `MW`, `MWh`, `foot`, `acre`,
-`gallon / minute`, and `percent` are units [Pint](https://pint.readthedocs.io/) already
+`gallon / minute`, and `percent` are units [Pint](https://pint.readthedocs.io/en/stable/) already
 understands out of the box from a plain `pint.UnitRegistry()` — `unit_registry` exists
 only for the smaller set of non-standard abbreviations Pint doesn't know natively:
 `MMBtu`, `Mcf`, `MMcf`, `TBtu`, `VAr`, `MVAr`, and the currency unit `USD` (Pint has no

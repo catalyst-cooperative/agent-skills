@@ -1,0 +1,29 @@
+name: external-links
+
+on:
+  pull_request:
+    paths:
+      - "plugins/catalyst-cooperative/skills/**"
+      - "lychee.toml"
+  push:
+    branches: [main]
+    paths:
+      - "plugins/catalyst-cooperative/skills/**"
+      - "lychee.toml"
+  # Links rot whether or not the skills change.
+  schedule:
+    - cron: "0 14 * * 1"
+  workflow_dispatch:
+
+jobs:
+  check-external-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          frozen: true
+
+      - name: Check the external links in the skills
+        run: pixi run check-external-links
