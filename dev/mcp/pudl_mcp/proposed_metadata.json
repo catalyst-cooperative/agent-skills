@@ -1,0 +1,6 @@
+{
+  "table_types": {
+    "changelog": "Use it for the history of reported values: each change and when it was reported, such as a delay, revision or cancellation, or plans that were delayed or revised."
+  },
+  "total_rows": "Rows where {column} is {values} already include amounts that are also in other rows. Use either the total rows or the detailed rows, never both, and check that the ones you use are there for every period and group you need."
+}
