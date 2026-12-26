@@ -519,6 +519,10 @@ def judge_prompt(
     )
 
 
+# How many times to ask the judge before giving up on a readable reply.
+JUDGE_ATTEMPTS = 3
+
+
 def parse_verdicts(reply: str, count: int) -> list[dict[str, Any]] | None:
     """The judge's verdicts, or None if the reply is not the JSON asked for."""
     match = re.search(r"\{.*\}", reply, re.DOTALL)
@@ -545,22 +549,31 @@ def rubric(model: str | Model | None = None) -> Scorer:
     The judge is ``model`` if given, else the model bound to the ``grader``
     role (``--model-role grader=...``), else the model being evaluated. A
     case with no assertions is judged on whether the answer matches its
-    ``expected_output``. A reply that is not the JSON asked for scores 0,
-    with the reply kept in the score's metadata.
+    ``expected_output``. If the reply is empty or not the JSON asked for, the
+    judge is asked again, up to ``JUDGE_ATTEMPTS`` times in all. If no reply
+    can be read, the score is 0, with the replies kept in its metadata.
     """
 
     async def score(state: TaskState, target: Target) -> Score:
         criteria = list(state.metadata.get("assertions") or [REFERENCE_CRITERION])
         grader = get_model(model, role="grader", config=GenerateConfig(temperature=0))
-        prompt = judge_prompt(state, target.text, criteria, secrets.token_hex(4))
-        reply = (await grader.generate(prompt)).completion
-        verdicts = parse_verdicts(reply, len(criteria))
+        verdicts = None
+        unreadable: list[str] = []
+        while verdicts is None and len(unreadable) < JUDGE_ATTEMPTS:
+            prompt = judge_prompt(state, target.text, criteria, secrets.token_hex(4))
+            reply = (await grader.generate(prompt)).completion
+            verdicts = parse_verdicts(reply, len(criteria))
+            if verdicts is None:
+                unreadable.append(reply)
         if verdicts is None:
             return Score(
                 value=0.0,
                 answer=state.output.completion,
-                explanation="The grader's reply was not the JSON asked for.",
-                metadata={"grader": str(grader), "reply": reply},
+                explanation=(
+                    f"None of the grader's {JUDGE_ATTEMPTS} replies was the JSON "
+                    "asked for."
+                ),
+                metadata={"grader": str(grader), "unreadable_replies": unreadable},
             )
         passed = [v["pass"] for v in verdicts]
         failed = [
@@ -576,6 +589,7 @@ def rubric(model: str | Model | None = None) -> Scorer:
                 "grader": str(grader),
                 "criteria": criteria,
                 "verdicts": verdicts,
+                "unreadable_replies": unreadable,
             },
         )
 
