@@ -23,6 +23,7 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 - Eval cases for both skills that judge whether the answer is complete and correct, not which tools the agent used; offline cases run against a copy of the PUDL v2026.12.0 descriptor, stored as published with its source and checksum, plus a script to add other releases. Which reference files the agent reads is recorded as a diagnostic.
 - The eval sandbox has polars and the Polars CLI alongside pandas and the DuckDB CLI, so an agent can use whichever it reaches for.
 - Eval cases that need network access run with `-T network=true`, each in a sandbox with network access, against PUDL's nightly build outputs. The sandbox gains curl, CA certificates and the DuckDB `httpfs` extension so agents can read remote data. A case can give a DuckDB SQL query that computes its answer from the data when the eval starts, such as a table's row count. Short limits on working time and on each shell command make a slow approach fail rather than hold up a run.
+- An optional LLM judge (`-T judge=true`) grades each answer against the case's assertions, using the `grader` model role or else the model being evaluated, and a `judge-agreement` task compares it with the deterministic checks.
 - [lychee](https://lychee.cli.rs/) checks every external link in the skill Markdown and scripts, on pull requests that change the skills and weekly.
 
 ### Changed

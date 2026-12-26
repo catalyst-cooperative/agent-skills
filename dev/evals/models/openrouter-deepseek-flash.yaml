@@ -1,0 +1,25 @@
+# DeepSeek V4.1 Flash through OpenRouter, as the evaluated model and the
+# judge. Use it with --run-config in place of --model:
+#
+#   pixi run -e evals eval --run-config dev/evals/models/openrouter-deepseek-flash.yaml
+#
+# OpenRouter routes each request to the cheapest provider that serves the
+# model, and providers differ in the precision they run it at. DeepSeek
+# releases its weights in FP8, with the mixture-of-experts layers in FP4, so a
+# provider reporting fp8 most likely serves the weights as released; one
+# reporting fp4 may have reduced the rest of the model too. The quantizations
+# filter keeps the cheapest provider that reports fp8 or higher, and leaves out
+# providers that report no precision. Which provider that is can change from
+# day to day.
+#
+# The grader gets the same settings. A --model-role grader=... option on the
+# command line replaces it. The judge's temperature is left to the scorer.
+model:
+  model: openrouter/deepseek/deepseek-v4.1-flash-1214
+  args: &routing
+    provider:
+      quantizations: [fp8, fp16, bf16, fp32]
+model_roles:
+  grader:
+    model: openrouter/deepseek/deepseek-v4.1-flash-1214
+    args: *routing

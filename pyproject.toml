@@ -144,6 +144,10 @@ duckdb = ">=2"
 cmd = "pytest dev/evals/tests/ -v"
 description = "Test the eval task's case loader and scorers (no model or API key needed)"
 
+[tool.pixi.feature.evals.tasks.judge-agreement]
+cmd = "python dev/evals/judge_agreement.py"
+description = "Compare the LLM judge with the deterministic checks in eval logs that have both scores"
+
 [tool.pixi.feature.evals.tasks.eval]
 cmd = "inspect eval dev/evals/skill_evals.py"
 description = "Run the skill evals; pass Inspect options, e.g. -T skill=datapackage -T arm=without_skills"

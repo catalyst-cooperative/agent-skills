@@ -46,6 +46,27 @@ Inspect also has providers of its own for some local servers, such as [Ollama an
 Set the provider's API key and model name, for example `INSPECT_EVAL_MODEL=openrouter/<provider>/<model>` with `OPENROUTER_API_KEY`.
 Hosted models cost money: check the price, and try a single case before running many.
 
+#### DeepSeek through OpenRouter
+
+The hosted model we compare against is DeepSeek V4.1 Flash through [OpenRouter](https://openrouter.ai/), with its settings in `dev/evals/models/openrouter-deepseek-flash.yaml`.
+Pass the file with `--run-config` in place of `--model`:
+
+```sh
+pixi run -e evals eval --run-config dev/evals/models/openrouter-deepseek-flash.yaml
+```
+
+It sets both the model being evaluated and the [judge](#grading-answers-with-a-model).
+A `--model-role grader=...` option replaces the judge and leaves the evaluated model alone.
+
+OpenRouter sends each request to the cheapest of the many providers that serve the model, and they run it at different [precisions](https://openrouter.ai/docs/guides/routing/provider-selection).
+DeepSeek releases its weights in FP8, with the mixture-of-experts layers in FP4.
+A provider that reports `fp8` most likely serves the weights as released, while one that reports `fp4` may have reduced the rest of the model too, which costs accuracy.
+So the file keeps the cheapest provider that reports `fp8` or higher, and leaves out providers that report no precision.
+Which provider that is can change from day to day; the provider of each response is in the log's model calls.
+The precision is what each provider reports to OpenRouter.
+
+To use another OpenRouter model with the same filter, copy the file and change the model names.
+
 ## Running an eval
 
 ```sh
@@ -81,9 +102,30 @@ Nightly data changes, so a case's answer can change too.
 A case whose correct answer depends on the data gives an [`answer_query`](eval-cases.md#answer-queries) that computes it from the data when the eval starts, rather than storing a number that would go stale.
 
 Limits are short, so that a slow approach fails quickly instead of holding up a run: each shell command may take 60 seconds, and each sample 5 minutes of working time.
+Each sample may also use 2 million tokens, which bounds what a sample costs on a paid model.
+There is no limit on the number of messages: models that make several tool calls in one turn use messages much faster than others, and a message limit would cut them off for working that way.
 Working time leaves out time spent waiting for a connection to the model, so samples queued behind each other are not cut short, but it does include time a model server spends on other samples' requests while it works on several at once; with a local server, set `--max-connections` to match it.
 A sample that runs out of time is scored on what it did by then, which usually fails its checks.
 So that this is fair, no network case should need a slow operation, such as downloading a whole large table, to be answered well.
+
+### Watching for skill leaks
+
+The `without_skills` arm is only a baseline while agents can't find the skills on their own, but the skills are public, and PUDL's README links to them.
+Networked runs of that arm therefore have one more score, `skill_leak`, which is 1 for a sample if:
+
+- a shell command named this repository or its documentation site, whether or not the command worked, or
+- the tool outputs hold several long lines from the skills' files, wherever they came from, such as a fork.
+
+The eval also prints a warning for each such sample.
+Any `skill_leak` above 0 means that sample is no longer a fair baseline, and that it's time to restrict what the online sandbox can reach.
+Seeing a link to the repository in a page is not a leak, but the score's metadata counts those as `pointers_seen`.
+A leak in other words, such as a summary of a skill on another site, goes unnoticed.
+
+To check logs written without this score, add it without running the eval again:
+
+```sh
+pixi run -e evals inspect score --scorer dev/evals/skill_evals.py@skill_leak --action append <log file>
+```
 
 ## Reading the results
 
@@ -92,11 +134,16 @@ Open the logs in a browser with:
 
 ```sh
 pixi run -e evals inspect view
+pixi run -e evals inspect view --log-dir <dir>   # logs written with --log-dir
 ```
+
+It opens no window of its own: it prints a local address, `http://127.0.0.1:7575`, to open in your browser, and runs until you stop it with Ctrl-C.
+It shows the logs in `logs/` under the directory you run it from, so run it from the repository root, or pass `--log-dir` for logs written elsewhere.
+Starting it stops any other `inspect view` already using the same port; pass `--port` to run two at once.
 
 The log viewer shows each sample's transcript (every message, tool call, and tool output), its scores and their explanations, and the tokens and time it used.
 
-Two scores measure the quality of a run, and two are diagnostics that help explain it:
+Two scores measure the quality of a run, and two are diagnostics that help explain it; others are added when a [model grades the answers](#grading-answers-with-a-model) (`rubric`) or to [watch for skill leaks](#watching-for-skill-leaks) (`skill_leak`):
 
 | Score             | Kind       | Meaning                                                                                       |
 | ----------------- | ---------- | --------------------------------------------------------------------------------------------- |
@@ -110,8 +157,95 @@ Its explanation lists the files read and which of the references the case exerci
 It finds reads in shell commands, so it sees nothing in harnesses that deliver skill files another way.
 Inspect also records the tokens and time of every sample, the other measures of cost.
 
-Every score is computed from the transcript, the final answer, or the sandbox: no model grades the answers yet.
-A case's `expected_output` and `assertions` are there for people reviewing the transcripts, and for model grading later.
+These scores are computed from the transcript, the final answer, or the sandbox, with no model involved.
+
+## Grading answers with a model
+
+Deterministic checks can only test for something specific, such as a table name or a number.
+For the rest of a good answer, a model can judge it against the case's `assertions`:
+
+```sh
+pixi run -e evals eval -T judge=true
+pixi run -e evals eval -T judge=true --model-role grader=openai-api/local/<model-id>
+```
+
+The judge is the model bound to the `grader` role, or, without one, the model being evaluated.
+It sees the question, the case's `expected_output`, the shell commands the agent ran, the final answer, and the assertions, and gives a verdict on each assertion.
+The commands help it tell a figure that was looked up from one that was guessed; it is told not to grade the route.
+The `rubric` score is the fraction of assertions met; a case with no assertions is judged on whether the answer matches its `expected_output`.
+Each field of the judge's prompt is wrapped in markers holding a random code, so that an answer cannot pass itself off as the judge's instructions.
+The judge runs at temperature 0.
+If its reply is empty or not the JSON it was asked for, it is asked again, up to three times in all.
+If none of the replies can be read, the score is 0, with the replies kept in the score's metadata.
+
+### Checking the judge
+
+A judge is a model too, and can be wrong.
+A model judging its own answers may be lenient with them, so prefer a different, stronger grader when the results matter.
+
+The deterministic checks are the nearest thing to ground truth the evals have: they test little, but when one fails, you can see why.
+`judge-agreement` sets the judge's scores beside theirs, sample by sample, to point you at the samples worth reading:
+
+```sh
+pixi run -e evals judge-agreement logs/<log>.eval
+```
+
+For each sample scored both ways, it prints the `case_checks` score and the `rubric` score.
+It counts a sample as passing a score only when that score is 1: every check passed, or every assertion was met.
+Each sample then falls in one of four groups:
+
+|                | Judge passes it          | Judge fails it          |
+| -------------- | ------------------------ | ----------------------- |
+| Checks pass it | Agree                    | Only the checks pass it |
+| Checks fail it | Only the judge passes it | Agree                   |
+
+```text
+judge 1 (rubric): openai-api/local/<model-id>
+
+sample                                   epoch checks  judge 1
+hourly-tables-pandas                         1   1.00     0.75  <- disagree
+list-tables                                  1   0.75     1.00  <- disagree
+row-counts                                   1   1.00     1.00
+...
+
+checks and judge 1: agree on 20 of 25
+  both pass: 14, neither passes: 6, only the checks pass: 3, only the judge passes: 2
+```
+
+A disagreement does not mean either score is wrong, because checks and assertions usually test different things:
+
+- **Only the checks pass it:** the answer has the specific facts the checks look for, but the judge found an assertion it misses, such as a warning the user needed. Often the judge is right, and the case may need another check; sometimes the judge is too strict.
+- **Only the judge passes it:** either a check is too strict, rejecting a correct answer phrased in a way its pattern did not expect, or the judge is too lenient.
+
+To tell which, open the sample in `inspect view`: the `case_checks` explanation lists the checks that failed, and the `rubric` explanation lists the assertions the judge failed, each with its reason.
+
+Agreement is a way to find samples worth reading, not a measure of the judge's accuracy, which would need answers graded by people.
+Use it when you try a new judge model or change the cases: read the samples in the disagreeing groups, and fix whichever of the checks, the assertions or the judge is at fault.
+
+### Comparing judges
+
+To try another judge on answers you already have, re-score a log rather than running the agents again.
+`--action append` keeps the log's scores and adds the new judge's as `rubric1` (a third would be `rubric2`), so write the result to a new file:
+
+```sh
+pixi run -e evals inspect score logs/<log>.eval --scorer dev/evals/skill_evals.py@rubric \
+    --model-role grader=<model> --action append --output-file logs/<log>-judged.eval
+pixi run -e evals judge-agreement logs/<log>-judged.eval
+```
+
+Don't use `--action overwrite` with `--scorer`: it replaces every score in the log, including `case_checks`, not only the judge's.
+
+`inspect score` takes no `--run-config`, so to re-score with the [DeepSeek judge](#deepseek-through-openrouter), give its precision filter in the role:
+
+```sh
+--model-role "grader={model: openrouter/deepseek/deepseek-v4.1-flash-1214, extra_body: {provider: {quantizations: [fp8, fp16, bf16, fp32]}}}"
+```
+
+With several judges in a log, `judge-agreement` gives each a column, labeled with its grader model, compares each with the checks, and counts how often the judges agree with each other.
+To see why two judges differ on a sample, compare their `rubric` explanations in `inspect view`.
+
+Judging costs one more model call per sample, which a hosted grader charges for.
+In a run of all 25 cases on a local Qwen4 model, judging its own answers, the judge used about 3% of the run's tokens but about 18% of its model time, since each judging call starts a new conversation and writes out its reasoning.
 
 ## Expect results to vary between runs
 
