@@ -114,9 +114,11 @@ dev/evals/
 ├── skill_evals.py           # Inspect AI task that runs the cases, with and without the skills
 ├── eval-cases.schema.json   # JSON Schema for evals.yaml (see docs/eval-cases.md)
 ├── fetch_pudl_descriptor.py # Adds a released PUDL descriptor to fixtures/
+├── prepare_pudl_data.py     # Puts PUDL's tables in data/pudl (git-ignored) for the cases that use them
+├── report.py                # Compares models across eval logs, by case or group of cases
 ├── judge_agreement.py       # Compares the LLM judge with the deterministic checks in eval logs
 ├── fixtures/                # Released PUDL descriptors, byte for byte, with fixtures.yaml recording their source and SHA-256
-├── sandbox/                 # Docker sandbox the eval agent works in, built from the `sandbox` pixi environment; offline, or online for network cases
+├── sandbox/                 # Docker sandbox the eval agent works in, built from the `sandbox` pixi environment; offline (with or without PUDL's tables), or online for network cases
 └── tests/                   # Tests for the case loader and scorers (no model needed)
 ```
 
@@ -224,6 +226,8 @@ Useful repo tasks:
 - `pixi run check-external-links` - check that the external links in the skill Markdown and scripts resolve, with lychee (needs network)
 - `pixi run -e evals test-evals` - test the eval task's case loader and scorers
 - `pixi run -e evals eval` - run the skill evals with Inspect AI (see `docs/running-evals.md`)
+- `pixi run -e evals prepare-pudl-data` - get PUDL's tables for the eval cases that use them
+- `pixi run -e evals eval-report` - compare models and groups of cases across eval logs
 - `pixi run test` - run every test suite in one command
 
 The tests are not a pre-commit hook, because they take too long to run on every commit.

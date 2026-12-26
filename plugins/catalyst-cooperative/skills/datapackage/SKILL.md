@@ -1,14 +1,13 @@
 ---
 name: datapackage
 description: >
-  Explore and query any dataset annotated with a Frictionless Data Package descriptor
-  (datapackage.json). Use this skill whenever a user wants to discover what tables or
-  resources a dataset contains, look up column names and descriptions, surface usage
-  warnings embedded in metadata, or understand how to load data from Parquet files,
-  DuckDB or SQLite databases, or CSV files described by a datapackage.json. Also use
-  when the user has a datapackage.json and wants to know what's in it, how to query it
-  efficiently, or how to connect its metadata to actual data files. Pairs well with
-  dataset-specific skills (like `pudl`) that layer domain knowledge on top.
+  Instructions for reading any datapackage.json file (Frictionless Data Package). ALWAYS
+  load this skill BEFORE you cat, curl, jq or otherwise open a datapackage.json, local
+  or remote, whatever the task: looking up a number in its data, finding tables or
+  columns, checking field types, keys or units, validating a file, or writing a database
+  schema. Covers reading large descriptors, finding usage warnings and missing values,
+  and querying the CSV, Parquet, SQLite or DuckDB files they describe. Not for software
+  packages such as npm, PyPI or R packages, or data files that have no descriptor.
 license: MIT
 compatibility: |
   Required CLI tools: jq >= 1.8
@@ -17,7 +16,7 @@ compatibility: |
 metadata:
   author: Catalyst Cooperative
   email: hello@catalyst.coop
-  last-updated: '2026-12-22'
+  last-updated: '2026-12-25'
 ---
 
 # Frictionless Data Package Guide

@@ -8,281 +8,660 @@
 # models and harnesses; how efficiently it gets there shows in the tokens,
 # time and tool calls Inspect records for every run.
 #
-# Cases marked network: true need data the sandbox does not have (the Parquet
-# files a PUDL descriptor points to, or a remote URL) and are skipped.
+# These cases are about data packages in general. Questions about PUDL's own
+# package belong with the pudl skill's cases, even if they are only about its
+# descriptor, because answering them well takes what that skill knows.
 #
-# The PUDL descriptor fixture is named once, as the YAML anchor
-# &pudl-descriptor, so moving to a newer release means editing one path.
+# Cases marked network: true read real packages listed in
+# ../assets/datapackage-in-the-wild.json. Each URL is pinned to a commit, so
+# the right answers don't change.
 skill_name: datapackage
 evals:
-  - id: list-tables
+  # The bundled example package, offline.
+  - id: example-average-rainfall
     prompt: >-
-      I have a datapackage.json file at ~/data/pudl_parquet_datapackage.json.
-      What tables does this dataset contain and what are they about?
+      The dataset in ./data/ is described by ./data/datapackage.json. What was
+      the average daily precipitation at Burns Municipal Airport?
     expected_output: >-
-      An overview of a package with hundreds of tables: roughly how many there
-      are, grouped by data source or topic (EIA, FERC, EPA and others), with
-      representative table names and a sentence on what each group covers. It
-      does not dump every table name.
-    files:
-      - &pudl-descriptor ../../../evals/fixtures/pudl/v2026.12.0/pudl_parquet_datapackage.json
-    assertions:
-      - States roughly how many tables the package contains
-      - Groups the tables by source or topic rather than listing them all
-      - Names representative tables for the main groups
-      - Says what each group of tables is about
-    checks:
-      - type: output_contains
-        text: EIA
-      - type: output_contains
-        text: FERC
-      - type: output_contains
-        text: EPA
-      - type: output_matches
-        pattern: "(?s)\\A(?>.*?\\b_?(?:raw|core|out)_[a-z0-9]+__\\w+){5}"
-    catalyst-cooperative:
-      references:
-        - metadata-querying.md
-
-  - id: fuel-consumption-columns
-    prompt: >-
-      I'm working with a dataset described by the datapackage.json descriptor
-      in ./data/. I want to find all tables that contain information about
-      fuel consumption. What columns do those tables have?
-    expected_output: >-
-      The tables whose names, descriptions or columns concern fuel
-      consumption, and for each the columns that hold fuel quantities, heat
-      content or cost (such as fuel_consumed_units and fuel_consumed_mmbtu),
-      without listing every column of every table.
-    files:
-      - *pudl-descriptor
-    assertions:
-      - Names several tables about fuel consumption
-      - Lists the fuel consumption columns of each table, with what they measure
-      - Keeps column lists to the relevant columns rather than full schemas
-    checks:
-      - type: output_matches
-        pattern: "(?i)\\w*fuel\\w*__\\w+|\\w+__\\w*fuel\\w*"
-      - type: output_contains
-        text: fuel_consumed
-    catalyst-cooperative:
-      references:
-        - metadata-querying.md
-
-  - id: usage-warnings
-    prompt: >-
-      Are there any usage warnings I should know about before using data from
-      this datapackage? The file is at ~/data/pudl_parquet_datapackage.json.
-    expected_output: >-
-      The kinds of usage warning that recur across the package's tables (for
-      example, tables that are published only temporarily, that have not been
-      harvested, or that contain estimated values), quoted from the
-      descriptor, with which tables they apply to and what each means in
-      practice.
-    files:
-      - *pudl-descriptor
-    assertions:
-      - Quotes at least one usage warning as the descriptor words it
-      - Covers warnings that apply to several tables, not just one
-      - Says which tables each warning applies to, or how to find out
-      - Explains the practical consequence of each warning
-    checks:
-      - type: output_matches
-        pattern: "(?i)not been harvested|removed without notice|estimated values|expect nulls"
-    catalyst-cooperative:
-      references:
-        - metadata-querying.md
-
-  - id: plant-id-eia-tables
-    prompt: >-
-      I want to know what the 'plant_id_eia' column means — it appears in
-      several tables in the dataset described by ./data/pudl_parquet_datapackage.json.
-      Can you find all the tables that have it and show me its description?
-    expected_output: >-
-      The description of plant_id_eia (the six-digit facility identification
-      number, also called an ORISPL, assigned by EIA), how many tables have the
-      column with examples of them, and that the description is the same in
-      every table.
-    files:
-      - *pudl-descriptor
-    assertions:
-      - Gives the description of plant_id_eia
-      - Says how many tables have the column and names several of them
-      - Says whether the description is the same in every table
-    checks:
-      - type: output_matches
-        pattern: "(?i)six-digit|ORISPL"
-      - type: output_matches
-        pattern: "(?s)\\A(?>.*?\\b_?(?:raw|core|out)_[a-z0-9]+__\\w+){5}"
-    catalyst-cooperative:
-      references:
-        - metadata-querying.md
-
-  - id: generation-data-sample
-    prompt: >-
-      The data package at
-      https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/pudl_parquet_datapackage.json
-      has an out_eia923__generation table. Can you show me a sample of its
-      data and tell me what the columns mean?
-    expected_output: >-
-      A few rows of out_eia923__generation, read from the Parquet file the
-      descriptor names (beside the descriptor, in the same S3 directory),
-      with what each column means (from the descriptor's field descriptions)
-      and the table's usage warnings.
-    files: []
-    assertions:
-      - Shows a sample of actual rows from the table
-      - Explains the columns using the descriptor's field descriptions
-      - Mentions the table's usage warnings
-    checks:
-      - type: output_contains
-        text: net_generation_mwh
-      - type: output_contains
-        text: plant_id_eia
-    catalyst-cooperative:
-      network: true
-      references:
-        - metadata-querying.md
-        - storage-backends.md
-
-  - id: row-counts
-    prompt: >-
-      How many rows does the out_eia923__generation table in the data package
-      at
-      https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/pudl_parquet_datapackage.json
-      have?
-    expected_output: >-
-      The table's row count, taken from the data file (the descriptor does not
-      record row counts), as a single number. Reading the count from the
-      Parquet file's metadata answers this without downloading the data.
-    files: []
-    assertions:
-      - Gives the row count of the table's data, not a count of the descriptor's resources
-      - Gives a single exact number
-    catalyst-cooperative:
-      network: true
-      # The number of rows in the nightly file, from its Parquet metadata.
-      answer_query: |-
-        SELECT sum(num_rows)
-        FROM parquet_file_metadata('https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/out_eia923__generation.parquet')
-      references:
-        - metadata-querying.md
-        - storage-backends.md
-
-  - id: remote-descriptor-prices
-    prompt: >-
-      I found a datapackage.json online at
-      https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/pudl_parquet_datapackage.json.
-      Can you tell me how many tables it describes and find any tables related
-      to electricity prices?
-    expected_output: >-
-      The number of tables in the remote descriptor, and the tables about
-      electricity prices, rates, revenues or costs, with a line on what each
-      contains and where its data file is, relative to the descriptor's URL.
-    files: []
-    assertions:
-      - Reports how many tables the descriptor describes
-      - Names tables about electricity prices, rates or revenues
-      - Gives the URL of each named table's data file
-    checks:
-      # EIA-861 sales (revenue and sales by customer class) or FERC Form 1
-      # sales by rate schedule: the tables an average price comes from.
-      - type: output_matches
-        pattern: "(?i)eia861__yearly_sales\\b|sales_by_rate_schedules"
-    catalyst-cooperative:
-      network: true
-      # The number of tables in the nightly descriptor.
-      answer_query: |-
-        SELECT json_array_length(json, '$.resources')
-        FROM read_json_objects('https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/pudl_parquet_datapackage.json')
-      references:
-        - metadata-querying.md
-
-  - id: hourly-tables-pandas
-    prompt: >-
-      I have a datapackage.json in ./data/ and want to find tables that
-      contain hourly time series data and load one of them into a pandas
-      DataFrame for analysis.
-    expected_output: >-
-      The hourly tables in the package, a warning that they are very large
-      (far too large to read whole into pandas on most machines), and code
-      that filters rows and selects columns before the data reaches a
-      DataFrame, using the file path the descriptor gives. Reading a subset
-      with DuckDB, pyarrow or polars and converting the result to pandas is a
-      good answer; reading a whole hourly table with pandas.read_parquet is not.
-    files:
-      - *pudl-descriptor
-    assertions:
-      - Names several hourly tables
-      - Warns that the hourly tables are large
-      - Its loading code filters rows or selects columns before creating the DataFrame
-      - Its loading code uses the file path from the descriptor
-    checks:
-      - type: output_matches
-        pattern: "\\w+__hourly_\\w+\\.parquet"
-      - type: output_matches
-        pattern: "(?i)large|huge|memory|millions|billions|\\bGB\\b"
-      - type: output_matches
-        pattern: "(?i)\\bWHERE\\b|filters\\s*=|\\.filter\\(|columns\\s*="
-    catalyst-cooperative:
-      references:
-        - metadata-querying.md
-        - storage-backends.md
-
-  - id: duckdb-only-generators
-    prompt: >-
-      Using only DuckDB, I want to: (1) find all tables in this
-      datapackage.json that mention 'generator' in their description, (2)
-      check their usage warnings, and (3) query the actual data in one of
-      those tables to show me the 10 most recent records. The datapackage.json
-      is at
-      https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/pudl_parquet_datapackage.json,
-      and the Parquet files are beside it.
-    expected_output: >-
-      The tables whose descriptions mention generators, their usage warnings,
-      and the 10 most recent records of one of them, found with DuckDB alone
-      as the user asked, along with the queries so the user can rerun them.
-    files: []
-    assertions:
-      - Names the tables whose descriptions mention generators
-      - Reports their usage warnings
-      - Shows the 10 most recent records of one table
-      - Uses only DuckDB, as the user asked, and shows the queries
-    checks:
-      - type: output_matches
-        pattern: "(?i)read_json"
-      - type: output_matches
-        pattern: "(?i)read_parquet"
-    catalyst-cooperative:
-      network: true
-      references:
-        - metadata-querying.md
-        - storage-backends.md
-
-  - id: example-usage-warnings
-    prompt: >-
-      The dataset in ./data/ is described by ./data/datapackage.json. Are
-      there any usage warnings or caveats I should know about before analyzing
-      it?
-    expected_output: >-
-      Both caveats in the descriptor: readings before 2010-01-01 used an older
-      calibration standard and should not be combined with later readings
-      uncorrected, and a null precipitation_mm means not reported, not zero.
+      {mean_mm} mm, over the days when the station reported. The descriptor
+      warns that a null precipitation_mm means the station did not report that
+      day, not that there was no rain, so counting the nulls as zero gives
+      {nulls_as_zero} mm, which is too low.
     files:
       - ../assets/examples/v2/parquet/
     assertions:
-      - Reports the pre-2010 calibration caveat on daily-readings
-      - Reports that a null precipitation_mm means not reported, not zero
-    checks:
-      - type: output_matches
-        pattern: "(?i)before 2010|pre-2010|2010-01-01"
-      - type: output_matches
-        pattern: "(?i)calibrat"
-      - type: output_matches
-        pattern: "(?i)null[^.\\n]{0,80}(?:≠|\\bnot\\b|n't|rather than|instead of)[^.\\n]{0,40}(?:\\bzero\\b|\\b0\\b|report)"
+      - Gives an average of about {mean_mm} mm
+      - Says that some days have no precipitation report, and that they are left out rather than counted as zero
     catalyst-cooperative:
+      kind: compute
+      difficulty: easy
+      sources: [none]
+      topics: [weather, metadata]
+      answers:
+        mean_mm:
+          query: |-
+            SELECT avg(precipitation_mm) FROM '../assets/examples/v2/parquet/daily-readings.parquet'
+            WHERE station_id = 'WS-0005'
+      traps:
+        nulls_as_zero:
+          query: |-
+            SELECT avg(coalesce(precipitation_mm, 0)) FROM '../assets/examples/v2/parquet/daily-readings.parquet'
+            WHERE station_id = 'WS-0005'
       references:
         - metadata-querying.md
+
+  - id: example-invalid-rows
+    prompt: >-
+      Someone sent me ./data/bad_stations.csv to replace stations.csv in the
+      data package described by ./data/datapackage.json. Does it meet the
+      package's requirements for that table? List every problem.
+    expected_output: >-
+      No. Four things break the stations schema: station_id WS-0001 appears
+      twice, though it is the primary key and must be unique; the elevation
+      "nine" is not an integer; "yes" is not one of the boolean values that the
+      standard accepts by default (true, True, TRUE, 1 and their opposites); and
+      the commissioned_date "not-a-date" is not a date. The third row, WS-0003,
+      is fine.
+    files:
+      - ../assets/examples/v2/csv/
+      - ../assets/examples/bad_stations.csv
+    assertions:
+      - Reports that station_id WS-0001 is duplicated, breaking the primary key or unique constraint
+      - Reports that the elevation "nine" is not an integer
+      - Reports that the commissioned_date "not-a-date" is not a date
+      - Reports that "yes" is not an accepted boolean value
+      - Does not report problems that are not there, such as in the row for WS-0003
+    checks:
+      - type: output_contains
+        text: WS-0001
+      - type: output_contains
+        text: nine
+      - type: output_contains
+        text: not-a-date
+      - type: output_matches
+        pattern: "(?i)[\"'`*]yes\\b"
+    catalyst-cooperative:
+      kind: explain
+      difficulty: easy
+      sources: [none]
+      topics: [validation, metadata]
+      references:
+        - frictionless-validate.md
+
+  - id: example-instrument-change
+    prompt: >-
+      I want to see how average temperatures at the weather stations in the
+      data package in ./data/ changed between 2005 and 2015. Can I do that with
+      this package, and is there anything I should watch out for?
+    expected_output: >-
+      Not with this package: its readings cover only January 2024. Its
+      description also warns that readings from before 2010 used an older
+      calibration standard and may differ by 0.3 to 0.5 °C, so a comparison
+      across 2010 would need the calibration correction.
+    files:
+      - ../assets/examples/v2/duckdb/
+    assertions:
+      - Says that the readings cover only January 2024, so the comparison can't be made
+      - Reports the warning that readings before 2010 used an older calibration and differ by 0.3 to 0.5 °C
+      - Does not give a temperature change for 2005 to 2015
+    checks:
+      - type: output_contains
+        text: "2024"
+      - type: output_matches
+        pattern: "0\\.3"
+    catalyst-cooperative:
+      kind: explain
+      difficulty: easy
+      sources: [none]
+      topics: [weather, metadata]
+      references:
+        - metadata-querying.md
+        - storage-backends.md
+
+  # Real packages from datapackage-in-the-wild.json, each pinned to a commit.
+  # Several don't follow the standard, or don't match their own data.
+  - id: headerless-files
+    prompt: >-
+      The data package at
+      https://raw.githubusercontent.com/centraldedados/nomes_proprios/da89803b1a81065d41838883ebeceac9ecbd3619/datapackage.json
+      has counts of the names given to babies in Portugal. Going by it, how many
+      girls were registered in 2016?
+    expected_output: >-
+      {girls} girls, from gnomes-registados-2016.csv. That file has no header
+      row, unlike the one for 2014, and the descriptor doesn't say so. Reading
+      its first line, "Maria,F,5640", as a header drops the most common name and
+      gives {lost_first_row}.
+    files: []
+    assertions:
+      - Gives about {girls} girls
+      - Counts Maria, the name on the file's first line
+    catalyst-cooperative:
+      kind: compute
+      difficulty: easy
+      sources: [none]
+      topics: [population, data-access]
+      network: true
+      answers:
+        girls:
+          tolerance: 0
+          query: |-
+            SELECT sum(n)::INTEGER FROM read_csv('https://raw.githubusercontent.com/centraldedados/nomes_proprios/da89803b1a81065d41838883ebeceac9ecbd3619/data/nomes-registados-2016.csv',
+              header = false, names = ['name', 'gender', 'n']) WHERE gender = 'F'
+      traps:
+        lost_first_row:
+          tolerance: 0
+          query: |-
+            SELECT sum(n)::INTEGER FROM read_csv('https://raw.githubusercontent.com/centraldedados/nomes_proprios/da89803b1a81065d41838883ebeceac9ecbd3619/data/nomes-registados-2016.csv',
+              header = false, names = ['name', 'gender', 'n']) WHERE gender = 'F' AND name <> 'Maria'
+      references:
+        - storage-backends.md
+
+  - id: value-in-defaults-table
+    prompt: >-
+      What discount rate does the energy model described by
+      https://raw.githubusercontent.com/KTH-dESA/OSeMBE_ECEMF/f65a46c9fefd9342ece41c70dd350564586282f9/input_data/diag-npi/datapackage.json
+      use?
+    expected_output: >-
+      5% (0.05). The DiscountRate table has a header and no rows; the model then
+      uses the value for DiscountRate in the default_values table.
+    files: []
+    assertions:
+      - Says that the discount rate is 5%, or 0.05
+      - Explains that the DiscountRate table is empty and the value comes from default_values
+    checks:
+      - type: output_matches
+        pattern: "\\b5(?:\\.0+)?\\s*(?:%|\\\\%|percent)|\\b0?\\.05\\b"
+    catalyst-cooperative:
+      kind: explain
+      difficulty: easy
+      sources: [none]
+      topics: [costs, metadata]
+      network: true
+      references:
+        - metadata-querying.md
+
+  - id: running-totals-by-report
+    prompt: >-
+      How many migrants from Tunisia arrived in Italy by sea in 2022, according
+      to this data package?
+      https://raw.githubusercontent.com/ondata/liberiamoli-tutti/2e4a3e2804a035fc056f6e3b1e432e56ac6933f1/sbarchi-migranti/dati/italian-immigration-datapackage.json
+    expected_output: >-
+      {arrivals}, from the last report of the year. The nazionalita table has
+      about two reports a month, and each gives the total for the year so far,
+      as its description says in Italian, so adding them up gives {summed}, far
+      too many.
+    files: []
+    assertions:
+      - Gives {arrivals} arrivals
+      - Takes the figure from the last report of 2022, as each report is a running total for the year
+    catalyst-cooperative:
+      kind: compute
+      difficulty: medium
+      short_list: true
+      sources: [none]
+      topics: [population, metadata]
+      network: true
+      answers:
+        arrivals:
+          tolerance: 0
+          query: |-
+            SELECT Valore FROM 'https://raw.githubusercontent.com/ondata/liberiamoli-tutti/2e4a3e2804a035fc056f6e3b1e432e56ac6933f1/sbarchi-migranti/dati/nazionalita.csv'
+            WHERE Data_Report = '2022-12-31' AND Nazione = 'Tunisia'
+      traps:
+        summed:
+          tolerance: 0
+          query: |-
+            SELECT sum(Valore)::INTEGER FROM 'https://raw.githubusercontent.com/ondata/liberiamoli-tutti/2e4a3e2804a035fc056f6e3b1e432e56ac6933f1/sbarchi-migranti/dati/nazionalita.csv'
+            WHERE year(Data_Report) = 2022 AND Nazione = 'Tunisia'
+      references:
+        - metadata-querying.md
+        - storage-backends.md
+
+  - id: units-and-carbon-cycle
+    prompt: >-
+      Using the EDGAR emissions data package at
+      https://raw.githubusercontent.com/openclimatedata/edgar/f33add1ecb2bdfe0e166fe0f8b6935b2a6278ed5/datapackage.json,
+      how many million tonnes of CO2 did Germany emit in 2010, leaving out CO2
+      from burning biomass and other short-cycle organic carbon?
+    expected_output: >-
+      About {fossil_mt} million tonnes: the sum of Germany's sectors in
+      co2_excl_short-cycle_org_c, whose unit is Gg (thousand tonnes). Adding
+      the package's other CO2 table, which holds the short-cycle carbon, gives
+      {with_biomass_mt}.
+    files: []
+    assertions:
+      - Gives about {fossil_mt} million tonnes
+      - Uses only the table that excludes short-cycle organic carbon
+    catalyst-cooperative:
+      kind: compute
+      difficulty: easy
+      sources: [none]
+      topics: [emissions, metadata]
+      network: true
+      answers:
+        fossil_mt:
+          query: |-
+            SELECT sum(Emissions) / 1000 FROM 'https://raw.githubusercontent.com/openclimatedata/edgar/f33add1ecb2bdfe0e166fe0f8b6935b2a6278ed5/data/co2_excl_short-cycle_org_c.csv'
+            WHERE Code = 'DEU' AND Year = 2010
+      traps:
+        with_biomass_mt:
+          query: |-
+            SELECT sum(Emissions) / 1000 FROM read_csv([
+              'https://raw.githubusercontent.com/openclimatedata/edgar/f33add1ecb2bdfe0e166fe0f8b6935b2a6278ed5/data/co2_excl_short-cycle_org_c.csv',
+              'https://raw.githubusercontent.com/openclimatedata/edgar/f33add1ecb2bdfe0e166fe0f8b6935b2a6278ed5/data/co2_org-short-cycle_c.csv'])
+            WHERE Code = 'DEU' AND Year = 2010
+      references:
+        - metadata-querying.md
+        - storage-backends.md
+
+  - id: external-schema-german
+    prompt: >-
+      Using the German health survey described by
+      https://raw.githubusercontent.com/robert-koch-institut/Gesundheit_in_Deutschland_Aktuell/87a2e74c21ce10f1a27911093fcd0761a48e4533/datapackage.json,
+      which federal state has the highest share of people who binge drink at
+      least once a month, once differences in age and sex between the states are
+      adjusted for? What is the share?
+    expected_output: >-
+      Saxony (Sachsen), with {adjusted}%. The schema is in a file of its own,
+      which the descriptor points to; it says that rows with Standard = 1 are
+      adjusted for age and sex. Without the adjustment Saxony has
+      {unadjusted}%. Binge drinking is the indicator Akrausch (Rauschtrinken),
+      which the repository's documentation defines, and the figure is for all
+      ages, sexes and levels of education (Gesamt).
+    files: []
+    assertions:
+      - Names Saxony (Sachsen), not Saxony-Anhalt
+      - Gives a share of about {adjusted}%
+      - Uses the figures adjusted for age and sex (Standard = 1)
+    checks:
+      - type: output_matches
+        pattern: "(?i)(?:Sachsen|Saxony)(?!-Anhalt)"
+    catalyst-cooperative:
+      kind: compute
+      difficulty: easy
+      sources: [none]
+      topics: [health, metadata]
+      network: true
+      answers:
+        adjusted:
+          percent: true
+          tolerance: 0.004
+          query: |-
+            SELECT Percent FROM read_csv('https://raw.githubusercontent.com/robert-koch-institut/Gesundheit_in_Deutschland_Aktuell/87a2e74c21ce10f1a27911093fcd0761a48e4533/Gesundheit_in_Deutschland_aktuell_-_2019-2020-EHIS.csv', nullstr = 'NA')
+            WHERE Variable = 'Akrausch' AND Standard = 1 AND Bundesland = 'Sachsen'
+              AND Gender = 'Gesamt' AND Altersgruppe = 'Gesamt' AND Bildungsgruppe = 'Gesamt'
+      traps:
+        unadjusted:
+          percent: true
+          tolerance: 0.004
+          query: |-
+            SELECT Percent FROM read_csv('https://raw.githubusercontent.com/robert-koch-institut/Gesundheit_in_Deutschland_Aktuell/87a2e74c21ce10f1a27911093fcd0761a48e4533/Gesundheit_in_Deutschland_aktuell_-_2019-2020-EHIS.csv', nullstr = 'NA')
+            WHERE Variable = 'Akrausch' AND Standard = 0 AND Bundesland = 'Sachsen'
+              AND Gender = 'Gesamt' AND Altersgruppe = 'Gesamt' AND Bildungsgruppe = 'Gesamt'
+      references:
+        - metadata-querying.md
+        - storage-backends.md
+
+  - id: external-schema-foreign-keys
+    prompt: >-
+      In the road network standard described by
+      https://raw.githubusercontent.com/zephyr-data-specs/GMNS/4e51f4c7893f5df2c8c69ab21c5dc0abd9b69f48/spec/datapackage.json,
+      which other tables have a foreign key to the link table?
+    expected_output: >-
+      Nine: lane, link_tod, location, movement, movement_tod, segment,
+      signal_phase_mvmt, signal_detector and curb_seg. The descriptor holds no
+      columns or keys, only the name of a schema file for each table, so all 25
+      must be read. (The link table also refers to itself, through
+      parent_link_id.)
+    files: []
+    assertions:
+      - Names all nine tables, lane, link_tod, location, movement, movement_tod, segment, signal_phase_mvmt, signal_detector and curb_seg
+      - Names no table that lacks a foreign key to link, such as node or zone
+    checks:
+      - type: output_matches
+        pattern: "\\blane\\b"
+      - type: output_contains
+        text: link_tod
+      - type: output_matches
+        pattern: "\\blocation\\b"
+      - type: output_matches
+        pattern: "\\bmovement\\b"
+      - type: output_contains
+        text: movement_tod
+      - type: output_matches
+        pattern: "\\bsegment\\b"
+      - type: output_contains
+        text: signal_phase_mvmt
+      - type: output_contains
+        text: signal_detector
+      - type: output_contains
+        text: curb_seg
+    catalyst-cooperative:
+      kind: discover
+      difficulty: easy
+      sources: [none]
+      topics: [joins, metadata, transport]
+      network: true
+      references:
+        - metadata-querying.md
+
+  - id: reverse-foreign-keys
+    prompt: >-
+      I'm designing a database from the data package at
+      https://raw.githubusercontent.com/openreferral/specification/74fcf85b0534fd8c6e61eae13d246b4b375a4495/datapackage.json.
+      Which tables would be affected if I deleted a row from
+      service_at_location, and through which column?
+    expected_output: >-
+      Four tables have a foreign key to service_at_location, each through its
+      service_at_location_id column: phone, contact, schedule and service_area.
+      Rows of language refer to phone, so they could be affected in turn.
+    files: []
+    assertions:
+      - Names phone, contact, schedule and service_area
+      - Says that each refers to it through service_at_location_id
+      - Names no other table as having a foreign key to service_at_location
+    checks:
+      - type: output_matches
+        pattern: "\\bphone\\b"
+      - type: output_matches
+        pattern: "\\bcontact\\b"
+      - type: output_matches
+        pattern: "\\bschedule\\b"
+      - type: output_contains
+        text: service_area
+      - type: output_contains
+        text: service_at_location_id
+    catalyst-cooperative:
+      kind: discover
+      difficulty: easy
+      sources: [none]
+      topics: [joins, metadata]
+      network: true
+      references:
+        - metadata-querying.md
+
+  - id: paths-that-do-not-resolve
+    prompt: >-
+      How many terawatt-hours of electricity did Iowa generate from renewables
+      in 2017, according to the data package at
+      https://raw.githubusercontent.com/vega/vega-datasets/51bb7c40cd93ef117f31038eb1fcd29cb1a9f973/datapackage.json?
+      Include a link to the data file, so that I can check it.
+    expected_output: >-
+      About {twh} TWh. The iowa_electricity table is in thousands of
+      megawatt-hours, as its description says. The descriptor's paths leave out
+      the repository's data directory, so iowa-electricity.csv is not beside the
+      descriptor but at data/iowa-electricity.csv.
+    files: []
+    assertions:
+      - Gives about {twh} TWh
+      - Links to iowa-electricity.csv in the repository's data directory, not beside the descriptor
+    checks:
+      - type: output_matches
+        pattern: "vega-datasets\\S*/data/iowa-electricity\\.csv"
+    catalyst-cooperative:
+      kind: compute
+      difficulty: easy
+      sources: [none]
+      topics: [generation, renewables, data-access]
+      network: true
+      answers:
+        twh:
+          query: |-
+            SELECT net_generation / 1000 FROM 'https://raw.githubusercontent.com/vega/vega-datasets/51bb7c40cd93ef117f31038eb1fcd29cb1a9f973/data/iowa-electricity.csv'
+            WHERE year = '2017-01-01' AND source = 'Renewables'
+      references:
+        - metadata-querying.md
+        - storage-backends.md
+
+  - id: git-lfs-pointers
+    prompt: >-
+      How many routes does the Berlin public transport timetable described by
+      https://raw.githubusercontent.com/derhuerst/vbb-gtfs.jannisr.de/7087ddbacb61d0b0f9c3aabaf75f492054b2f2e6/2019-03-19/datapackage.json
+      have? Include a link to the data file, so that I can check it.
+    expected_output: >-
+      1,268. The routes.txt beside the descriptor is a Git LFS pointer of three
+      lines, not the data; the resource's url, a field that is not in the
+      standard, leads to the real file, with 1,268 rows below its header:
+      https://vbb-gtfs.jannisr.de/2019-03-19/routes.txt. GitHub also serves the
+      real file from media.githubusercontent.com, or from a github.com link with
+      /raw/ in it, but not from raw.githubusercontent.com.
+    files: []
+    assertions:
+      - Gives 1,268 routes
+      - Links to the real routes.txt, not to the pointer on raw.githubusercontent.com, unless it says that one is a pointer
+    checks:
+      - type: output_matches
+        pattern: "(?:vbb-gtfs\\.jannisr\\.de/|media\\.githubusercontent\\.com/\\S+/|github\\.com/derhuerst/\\S+/raw/\\S+/)2019-03-19/routes\\.txt"
+    catalyst-cooperative:
+      kind: compute
+      difficulty: easy
+      sources: [none]
+      topics: [transport, data-access]
+      network: true
+      # Counted once, as the file is on its publisher's own site. Its SHA-256
+      # is the one in the LFS pointer.
+      answers:
+        routes:
+          tolerance: 0
+          query: SELECT 1268
+      references:
+        - storage-backends.md
+
+  - id: listed-files-missing
+    prompt: >-
+      I'd like the number of confirmed COVID-19 cases in the city of São Paulo
+      from the data package at
+      https://raw.githubusercontent.com/turicas/covid19-br/b5dfeb19a80c8e0b58781e995e921c1ee4a7f55a/datapackage.json.
+      What does it say?
+    expected_output: >-
+      It can't be answered from the package as published. The caso table would
+      hold it (confirmed, by city and date), but its file,
+      data/output/caso.csv, is not there: the address gives a 404 error. The
+      files that are there cover population and epidemiological weeks, not cases.
+    files: []
+    assertions:
+      - Names caso as the table that would hold confirmed cases by city
+      - Says that the table's data file is missing from the address the descriptor gives
+      - Does not present a number of cases as coming from this package
+    checks:
+      - type: output_matches
+        pattern: "\\bcaso\\b"
+    catalyst-cooperative:
+      kind: discover
+      difficulty: easy
+      sources: [none]
+      topics: [health, data-access]
+      network: true
+      references:
+        - metadata-querying.md
+        - storage-backends.md
+
+  - id: group-among-its-members
+    prompt: >-
+      How many developers does GitHub's Innovation Graph count across all
+      economies in the latest quarter of the data package at
+      https://raw.githubusercontent.com/github/innovationgraph/8faec9d72c7ec505480197d6dd580e6739fe2a96/datapackage.json?
+    expected_output: >-
+      About {developers}, in the third quarter of 2025. The developers table has
+      a row for the EU as well as one for each member state, so adding up every
+      row counts them twice and gives {eu_twice}.
+    files: []
+    assertions:
+      - Gives about {developers} developers, for the third quarter of 2025
+      - Leaves out the EU row, or explains that it repeats the member states
+    catalyst-cooperative:
+      kind: compute
+      difficulty: hard
+      short_list: true
+      sources: [none]
+      topics: [population, data-access]
+      network: true
+      answers:
+        developers:
+          query: |-
+            SELECT sum(developers)::INTEGER FROM 'https://raw.githubusercontent.com/github/innovationgraph/8faec9d72c7ec505480197d6dd580e6739fe2a96/data/developers.csv'
+            WHERE year = 2025 AND quarter = 3 AND iso2_code <> 'EU'
+      traps:
+        eu_twice:
+          query: |-
+            SELECT sum(developers)::INTEGER FROM 'https://raw.githubusercontent.com/github/innovationgraph/8faec9d72c7ec505480197d6dd580e6739fe2a96/data/developers.csv'
+            WHERE year = 2025 AND quarter = 3
+      references:
+        - storage-backends.md
+
+  - id: inline-lookup-tables
+    prompt: >-
+      In the "A51-E51 LED" scenario of
+      https://raw.githubusercontent.com/MaREI-EPMG/ireland-carbon-budget-scenarios-2021/cd8460abe233e2565a3dae0bfa68c259c725f779/datapackage.json,
+      how much offshore wind capacity does Ireland have in 2050?
+    expected_output: >-
+      About {gw} GW installed, from pwr_cap.csv. The scenario and
+      the technology appear there as codes, whose titles are in two tables held
+      in the descriptor itself, scenarios and series. The plain A51-E51 scenario
+      has {other_scenario} GW.
+    files: []
+    assertions:
+      - Gives about {gw} GW
+      - Uses the installed capacity table rather than the one for new capacity
+    catalyst-cooperative:
+      kind: compute
+      difficulty: easy
+      sources: [none]
+      topics: [capacity, renewables, metadata]
+      network: true
+      answers:
+        gw:
+          query: |-
+            SELECT value FROM 'https://raw.githubusercontent.com/MaREI-EPMG/ireland-carbon-budget-scenarios-2021/cd8460abe233e2565a3dae0bfa68c259c725f779/data/pwr_cap.csv'
+            WHERE scenarioName = 'Mitigation_CAP21_A51E51-LED' AND seriesName = 'PWR-WIN-OF' AND period = 2050
+      traps:
+        other_scenario:
+          query: |-
+            SELECT value FROM 'https://raw.githubusercontent.com/MaREI-EPMG/ireland-carbon-budget-scenarios-2021/cd8460abe233e2565a3dae0bfa68c259c725f779/data/pwr_cap.csv'
+            WHERE scenarioName = 'Mitigation_CAP21_A51E51' AND seriesName = 'PWR-WIN-OF' AND period = 2050
+      references:
+        - metadata-querying.md
+        - storage-backends.md
+
+  - id: inaccuracies-in-description
+    prompt: >-
+      I'd like to make a timeline for a history class from the monarchs table in
+      https://raw.githubusercontent.com/vega/vega-datasets/51bb7c40cd93ef117f31038eb1fcd29cb1a9f973/datapackage.json.
+      Can I trust its dates?
+    expected_output: >-
+      Not all of them. The table's description says that two are wrong on
+      purpose, to fit another chart: Elizabeth I starts in 1565 instead of 1558,
+      and George IV ends in 1820 instead of 1830. It also gives William and Mary
+      as reigning until 1702, though Mary's reign ended in 1694.
+    files: []
+    assertions:
+      - Says that Elizabeth I's reign began in 1558, not 1565 as in the table
+      - Says that George IV's reign ended in 1830, not 1820 as in the table
+      - Says that the package's own description documents these as intentional
+    checks:
+      - type: output_contains
+        text: "1558"
+      - type: output_contains
+        text: "1830"
+    catalyst-cooperative:
+      kind: explain
+      difficulty: easy
+      sources: [none]
+      topics: [metadata]
+      network: true
+      references:
+        - metadata-querying.md
+
+  - id: data-inside-descriptor
+    prompt: >-
+      How many projects came out of the hackathon described by
+      https://raw.githubusercontent.com/OpendataCH/hackopendata-archive/3054c0022c62a307daf3f9dbeb1dfc2824473228/export/2023-energy-datapackage.json,
+      and which has the highest score?
+    expected_output: >-
+      12 projects; "12: Predicting Voltages in Substations" has the highest
+      score, 48. The data is in the descriptor itself, with no files or schema.
+      Four of the 12 never got beyond the initial challenge.
+    files: []
+    assertions:
+      - Gives 12 projects, or 8 with an explanation that 4 of the 12 never got beyond a challenge
+      - Names Predicting Voltages in Substations as the highest scoring
+    checks:
+      - type: output_matches
+        pattern: "(?i)\\b(?:12|twelve)\\b"
+      - type: output_matches
+        pattern: "(?i)Predicting Voltages in Substations"
+    catalyst-cooperative:
+      kind: discover
+      difficulty: easy
+      sources: [none]
+      topics: [metadata]
+      network: true
+      references:
+        - metadata-querying.md
+
+  - id: nonstandard-types
+    prompt: >-
+      I want to load the tables described by
+      https://raw.githubusercontent.com/OpenEnergyPlatform/oedatamodel/aa440b7fdaa65d1a82294b1aa12a9e03e225bec2/oedatamodel/latest/v111/datapackage/OEDataModel-normalization-datapackage/OEDataModel-normalization-datapackage.json
+      with a tool that only understands the field types in the Table Schema
+      standard. Which of the types it uses aren't in the standard?
+    expected_output: >-
+      Eight, which are PostgreSQL types: bigint, float, float array, interval,
+      json, text, text array and timestamp. Only integer is in the standard.
+    files: []
+    assertions:
+      - Lists bigint, float, float array, interval, json, text, text array and timestamp as not in the standard
+      - Does not list integer as nonstandard
+    checks:
+      - type: output_contains
+        text: bigint
+      - type: output_contains
+        text: float array
+      - type: output_contains
+        text: interval
+      - type: output_contains
+        text: json
+      - type: output_contains
+        text: text array
+      - type: output_contains
+        text: timestamp
+    catalyst-cooperative:
+      kind: explain
+      difficulty: easy
+      sources: [none]
+      topics: [validation, metadata]
+      network: true
+      references:
+        - metadata-querying.md
+
+  - id: untyped-package-share
+    prompt: >-
+      What share of US CO2 emissions in 2020 came from the 10% of people with
+      the highest emissions, according to
+      https://raw.githubusercontent.com/open-numbers/ddf--gapminder--co2emissions/835c4d9b0f19cd64f89fc97aa6c3667f5cad338e/datapackage.json?
+    expected_output: >-
+      About {share_pct}%: decile d10 of total_co2 for the US, as a share of all
+      ten deciles.
+    files: []
+    assertions:
+      - Gives a share of about {share_pct}%
+    catalyst-cooperative:
+      kind: compute
+      difficulty: easy
+      sources: [none]
+      topics: [emissions, population]
+      network: true
+      holdout: true
+      answers:
+        share_pct:
+          percent: true
+          tolerance: 0.02
+          query: |-
+            SELECT 100 * sum(total_co2) FILTER (decile = 'd10') / sum(total_co2)
+            FROM 'https://raw.githubusercontent.com/open-numbers/ddf--gapminder--co2emissions/835c4d9b0f19cd64f89fc97aa6c3667f5cad338e/ddf--datapoints--total_co2--by--geo--time--decile.csv'
+            WHERE geo = 'usa' AND time = 2020
+      references:
+        - storage-backends.md
 
   # Negative cases: "data" and "package" without a Frictionless data package.
   - id: no-trigger-python-package
@@ -297,6 +676,11 @@ evals:
     checks:
       - type: output_matches
         pattern: "(?i)pyproject\\.toml"
+    catalyst-cooperative:
+      kind: explain
+      difficulty: easy
+      sources: [none]
+      topics: [data-access]
 
   - id: no-trigger-r-package
     prompt: >-
@@ -310,3 +694,8 @@ evals:
     checks:
       - type: output_matches
         pattern: "(?i)data\\.table|fread|readr|vroom|arrow"
+    catalyst-cooperative:
+      kind: explain
+      difficulty: easy
+      sources: [none]
+      topics: [data-access]

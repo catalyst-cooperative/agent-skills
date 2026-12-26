@@ -10,6 +10,9 @@ Options after ``--`` go to every ``inspect eval``, for example::
 
     pixi run -e evals eval-models local-8gb local-16gb -- -T network=true --epochs 5
 
+Answers are graded by the eval task's default judge, a cheap hosted model,
+unless ``--judge`` names another or ``-- -T judge=false`` turns grading off.
+
 Logs go to ``<log-dir>/<model>/``. A run that fails does not stop the others,
 but the exit status is then 1. See "Comparing models" in docs/running-evals.md.
 """
@@ -92,7 +95,7 @@ def main() -> int:
     parser.add_argument(
         "--judge",
         choices=known,
-        help="grade every model's answers with this one; a hosted judge costs money",
+        help="grade answers with this model, not the default judge",
     )
     parser.add_argument(
         "--log-dir",
