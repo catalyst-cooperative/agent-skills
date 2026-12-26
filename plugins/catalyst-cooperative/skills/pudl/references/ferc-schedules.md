@@ -19,7 +19,7 @@ Query it with jq, as below, so that only the matching schedules enter context.
 | 60   | Centralized service companies | 23        | `ferc60_schedules.json`  | none         | `nightly/ferc60_xbrl/`, `nightly/ferc60_dbf/` |
 | 714  | Balancing authorities         | 10        | `ferc714_schedules.json` | 2 schedules  | `nightly/ferc714_xbrl/` (no DBF)              |
 
-See [Raw per-form Parquet directories](./data-access.md#raw-per-form-parquet-directories) for how to load the raw tables.
+See [Raw per-form Parquet directories](./ferc-raw-parquet.md#raw-per-form-parquet-directories) for how to load the raw tables.
 
 ## Querying the schedule index
 
@@ -107,6 +107,6 @@ These `out_ferc1__*` tables combine several schedules and are often more useful 
 
 Titles and descriptions are compiled from each form's blank form (the XBRL list of schedules for Form 714).
 The blank form and filer instructions are also the best source for what a schedule or line item asks respondents to report.
-See [Blank forms and filer instructions](./data-sources.md#blank-forms-and-filer-instructions) for how to find the current and historical editions.
+See [Blank forms and filer instructions](./blank-forms-and-instructions.md) for how to find the current and historical editions.
 When a form's `sources` record has no `documentation` page, use the source agency's own page from its `path` field.
 The DBF table names for Form 1 are documented in the [FERC Form 1 DBF data dictionary](https://docs.catalyst.coop/pudl/en/nightly/data_dictionaries/ferc1_db.html).

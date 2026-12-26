@@ -48,7 +48,7 @@ evals:
             SELECT avg(coalesce(precipitation_mm, 0)) FROM '../assets/examples/v2/parquet/daily-readings.parquet'
             WHERE station_id = 'WS-0005'
       references:
-        - metadata-querying.md
+        - querying-resources-and-fields.md
 
   - id: example-invalid-rows
     prompt: >-
@@ -86,7 +86,7 @@ evals:
       sources: [none]
       topics: [validation, metadata]
       references:
-        - frictionless-validate.md
+        - validate-basics.md
 
   - id: example-instrument-change
     prompt: >-
@@ -115,8 +115,8 @@ evals:
       sources: [none]
       topics: [weather, metadata]
       references:
-        - metadata-querying.md
-        - storage-backends.md
+        - querying-resources-and-fields.md
+        - loading-with-duckdb.md
 
   # Real packages from datapackage-in-the-wild.json, each pinned to a commit.
   # Several don't follow the standard, or don't match their own data.
@@ -154,7 +154,7 @@ evals:
             SELECT sum(n)::INTEGER FROM read_csv('https://raw.githubusercontent.com/centraldedados/nomes_proprios/da89803b1a81065d41838883ebeceac9ecbd3619/data/nomes-registados-2016.csv',
               header = false, names = ['name', 'gender', 'n']) WHERE gender = 'F' AND name <> 'Maria'
       references:
-        - storage-backends.md
+        - loading-with-duckdb.md
 
   - id: value-in-defaults-table
     prompt: >-
@@ -178,7 +178,7 @@ evals:
       topics: [costs, metadata]
       network: true
       references:
-        - metadata-querying.md
+        - querying-resources-and-fields.md
 
   - id: running-totals-by-report
     prompt: >-
@@ -214,8 +214,8 @@ evals:
             SELECT sum(Valore)::INTEGER FROM 'https://raw.githubusercontent.com/ondata/liberiamoli-tutti/2e4a3e2804a035fc056f6e3b1e432e56ac6933f1/sbarchi-migranti/dati/nazionalita.csv'
             WHERE year(Data_Report) = 2022 AND Nazione = 'Tunisia'
       references:
-        - metadata-querying.md
-        - storage-backends.md
+        - querying-resources-and-fields.md
+        - loading-with-duckdb.md
 
   - id: units-and-carbon-cycle
     prompt: >-
@@ -251,8 +251,8 @@ evals:
               'https://raw.githubusercontent.com/openclimatedata/edgar/f33add1ecb2bdfe0e166fe0f8b6935b2a6278ed5/data/co2_org-short-cycle_c.csv'])
             WHERE Code = 'DEU' AND Year = 2010
       references:
-        - metadata-querying.md
-        - storage-backends.md
+        - querying-resources-and-fields.md
+        - loading-with-duckdb.md
 
   - id: external-schema-german
     prompt: >-
@@ -299,8 +299,9 @@ evals:
             WHERE Variable = 'Akrausch' AND Standard = 0 AND Bundesland = 'Sachsen'
               AND Gender = 'Gesamt' AND Altersgruppe = 'Gesamt' AND Bildungsgruppe = 'Gesamt'
       references:
-        - metadata-querying.md
-        - storage-backends.md
+        - querying-resources-and-fields.md
+        - spec-versions-and-extensions.md
+        - loading-with-duckdb.md
 
   - id: external-schema-foreign-keys
     prompt: >-
@@ -343,7 +344,8 @@ evals:
       topics: [joins, metadata, transport]
       network: true
       references:
-        - metadata-querying.md
+        - querying-resources-and-fields.md
+        - joining-resources.md
 
   - id: reverse-foreign-keys
     prompt: >-
@@ -378,7 +380,7 @@ evals:
       topics: [joins, metadata]
       network: true
       references:
-        - metadata-querying.md
+        - joining-resources.md
 
   - id: paths-that-do-not-resolve
     prompt: >-
@@ -410,8 +412,8 @@ evals:
             SELECT net_generation / 1000 FROM 'https://raw.githubusercontent.com/vega/vega-datasets/51bb7c40cd93ef117f31038eb1fcd29cb1a9f973/data/iowa-electricity.csv'
             WHERE year = '2017-01-01' AND source = 'Renewables'
       references:
-        - metadata-querying.md
-        - storage-backends.md
+        - locating-descriptor.md
+        - loading-with-duckdb.md
 
   - id: git-lfs-pointers
     prompt: >-
@@ -445,7 +447,7 @@ evals:
           tolerance: 0
           query: SELECT 1268
       references:
-        - storage-backends.md
+        - loading-with-duckdb.md
 
   - id: listed-files-missing
     prompt: >-
@@ -473,8 +475,8 @@ evals:
       topics: [health, data-access]
       network: true
       references:
-        - metadata-querying.md
-        - storage-backends.md
+        - locating-descriptor.md
+        - loading-with-duckdb.md
 
   - id: group-among-its-members
     prompt: >-
@@ -507,7 +509,7 @@ evals:
             SELECT sum(developers)::INTEGER FROM 'https://raw.githubusercontent.com/github/innovationgraph/8faec9d72c7ec505480197d6dd580e6739fe2a96/data/developers.csv'
             WHERE year = 2025 AND quarter = 3
       references:
-        - storage-backends.md
+        - loading-with-duckdb.md
 
   - id: inline-lookup-tables
     prompt: >-
@@ -540,8 +542,8 @@ evals:
             SELECT value FROM 'https://raw.githubusercontent.com/MaREI-EPMG/ireland-carbon-budget-scenarios-2021/cd8460abe233e2565a3dae0bfa68c259c725f779/data/pwr_cap.csv'
             WHERE scenarioName = 'Mitigation_CAP21_A51E51' AND seriesName = 'PWR-WIN-OF' AND period = 2050
       references:
-        - metadata-querying.md
-        - storage-backends.md
+        - querying-resources-and-fields.md
+        - loading-with-duckdb.md
 
   - id: inaccuracies-in-description
     prompt: >-
@@ -570,7 +572,7 @@ evals:
       topics: [metadata]
       network: true
       references:
-        - metadata-querying.md
+        - querying-resources-and-fields.md
 
   - id: data-inside-descriptor
     prompt: >-
@@ -597,7 +599,7 @@ evals:
       topics: [metadata]
       network: true
       references:
-        - metadata-querying.md
+        - querying-resources-and-fields.md
 
   - id: nonstandard-types
     prompt: >-
@@ -632,7 +634,7 @@ evals:
       topics: [validation, metadata]
       network: true
       references:
-        - metadata-querying.md
+        - spec-versions-and-extensions.md
 
   - id: untyped-package-share
     prompt: >-
@@ -661,7 +663,7 @@ evals:
             FROM 'https://raw.githubusercontent.com/open-numbers/ddf--gapminder--co2emissions/835c4d9b0f19cd64f89fc97aa6c3667f5cad338e/ddf--datapoints--total_co2--by--geo--time--decile.csv'
             WHERE geo = 'usa' AND time = 2020
       references:
-        - storage-backends.md
+        - loading-with-duckdb.md
 
   # Negative cases: "data" and "package" without a Frictionless data package.
   - id: no-trigger-python-package

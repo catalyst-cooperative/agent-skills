@@ -33,6 +33,10 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 
 ### Changed
 
+- `pudl` and `datapackage`: the long reference files are split into short ones, each on one topic, and a table near the top of `SKILL.md` says which to read for a task. A test keeps them short and linked.
+- `pudl`: a guide to joining tables, with a procedure to follow, what each ID identifies and how stable it is, and examples that run.
+- `pudl`: a complete, recent local copy of PUDL is used without asking first, and the agent says which copy it read.
+- `pudl`: how to find out what the columns and rows of raw FERC tables mean.
 - `pudl` and `datapackage`: rewritten descriptions, which agents follow more reliably. They say to load the skill before opening a `datapackage.json` or searching the web, name the questions each covers, and rule out similar-sounding things such as npm packages and other countries' data.
 - `pudl`: the FERC schedule and account indexes are fetched with the descriptors instead of being bundled with the skill, so they stay in step with PUDL.
 - `pudl`: `www.ecfr.gov` is an allowed read-only host by any means, not only through `scripts/fetch_ferc_account.py`, and the EQR regulation is read with the eCFR API recipe.

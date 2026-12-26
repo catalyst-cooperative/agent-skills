@@ -74,7 +74,7 @@ evals:
       sources: [eia860, eia923]
       topics: [joins, metadata]
       references:
-        - metadata-and-querying.md
+        - joining-tables.md
 ```
 
 | Field                  | Required | Meaning                                                                                                               |

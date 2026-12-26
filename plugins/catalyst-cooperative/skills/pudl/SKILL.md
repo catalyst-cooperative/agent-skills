@@ -33,11 +33,47 @@ Package descriptor. For generic descriptor-querying patterns (jq), use
 the `datapackage` skill — this skill provides PUDL-specific knowledge layered on top.
 
 Beyond the main Parquet outputs, PUDL also distributes raw per-form FERC Parquet data
-(covering Forms 1/2/6/60/714, each with its own `datapackage.json`) and the FERC EQR
-(quarterly-partitioned Parquet, separate from the main build, with its own
-`datapackage.json`). These have different access patterns and are not covered by the
-main PUDL descriptor — see [Data Access](./references/data-access.md) for the full
-picture.
+(Forms 1/2/6/60/714, each directory with its own `datapackage.json`) and the FERC EQR
+(quarterly-partitioned Parquet with its own `datapackage.json`). Neither is described by
+the main PUDL descriptor.
+
+## Which reference to read
+
+Read the reference for the task **before you answer or write code**, not after. Each is
+short and holds the recipes and gotchas that the descriptor and your own recall do not.
+Most tasks need two or three.
+
+| If the task involves…                                                                                                         | Read first                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Which tables cover a topic, what a table or column means, quoting a `description`                                             | [Table and column descriptions](./references/table-and-column-descriptions.md)             |
+| Whether to trust a table; `out_*` vs `core_*` vs `_core_*` names                                                              | [Table naming and tiers](./references/table-naming-and-tiers.md)                           |
+| A table's usage warnings, or a value that looks wrong                                                                         | [Usage warnings](./references/usage-warnings.md)                                           |
+| Combining two tables, utility or plant IDs, whether an ID is stable                                                           | [Joining tables](./references/joining-tables.md)                                           |
+| Summing, comparing or converting quantities; any `unit` field                                                                 | [Units](./references/units.md)                                                             |
+| A source dataset (EIA-860, FERC Form 1, EPA CEMS, ...): short code, license, DOI, docs link, which sources sit behind a table | [Source metadata](./references/source-metadata.md)                                         |
+| What a source's PUDL docs page says; links to public PUDL docs                                                                | [Source documentation](./references/source-documentation.md)                               |
+| What a column, code or schedule line item means according to the agency (blank forms, filer instructions)                     | [Blank forms and instructions](./references/blank-forms-and-instructions.md)               |
+| Raw archives, Zenodo, DOIs                                                                                                    | [Raw input archives](./references/raw-input-archives.md)                                   |
+| Writing code to load, sample or query a table; table size; listing tables                                                     | [Loading Parquet](./references/loading-parquet.md)                                         |
+| Local copy vs S3, S3 paths, the DuckDB S3 secret, getting DuckDB                                                              | [Data locations and setup](./references/data-locations-and-setup.md)                       |
+| Raw FERC Form 1/2/6/60/714 tables (DBF and XBRL Parquet)                                                                      | [Raw FERC Parquet](./references/ferc-raw-parquet.md)                                       |
+| FERC EQR (Electric Quarterly Reports, Form 920)                                                                               | [FERC EQR](./references/ferc-eqr.md)                                                       |
+| How PUDL cleans, imputes, allocates, reconciles or models data                                                                | [Methodology](./references/methodology.md)                                                 |
+| A FERC schedule by number or name                                                                                             | [FERC schedules](./references/ferc-schedules.md)                                           |
+| A FERC account number or title                                                                                                | [FERC charts of accounts](./references/ferc-accounts-general.md), then one form page below |
+| Which tables hold an account, or which accounts a schedule cites                                                              | [Cross-referencing schedules and accounts](./references/ferc-cross-referencing.md)         |
+| The regulation text of one FERC account                                                                                       | [Reading the eCFR](./references/ferc-ecfr.md)                                              |
+
+The FERC chart-of-accounts pages for one form: [Form 1](./references/ferc1-accounts.md)
+(electric, Part 101), [Form 2](./references/ferc2-accounts.md) (natural gas, Part 201),
+[Form 6](./references/ferc6-accounts.md) (oil pipelines, Part 352),
+[Form 60](./references/ferc60-accounts.md) (service companies, Part 367). Form 714 has
+[no chart of accounts](./references/ferc714-accounts.md). Each form has its own chart,
+so resolve a schedule's accounts against the file for the same form. Query
+`ferc{1,2,6,60}_accounts.json` and `ferc{1,2,6,60,714}_schedules.json` with jq (cached
+by `scripts/fetch_descriptor.py`) rather than reading pages whole.
+`scripts/fetch_ferc_account.py` prints the eCFR text of one account without loading the
+whole CFR part into context.
 
 ## Workflow overview
 
@@ -52,7 +88,7 @@ the question at hand, not only when the user asks for it by name.
     Raw per-form FERC data has its own `datapackage.json` in each form/era directory,
     e.g. `s3://pudl.catalyst.coop/nightly/ferc1_xbrl/datapackage.json` and
     `s3://pudl.catalyst.coop/nightly/ferc1_dbf/datapackage.json` — see
-    [Raw per-form Parquet directories](./references/data-access.md#raw-per-form-parquet-directories)
+    [Raw per-form Parquet directories](./references/ferc-raw-parquet.md#raw-per-form-parquet-directories)
     for the full list.
 
     The FERC EQR (Electric Quarterly Reports) is distributed separately due to its
@@ -86,38 +122,53 @@ the question at hand, not only when the user asks for it by name.
     Prefer the cached S3 archive over the Zenodo website or API for raw metadata and
     file access. The source docs page usually gives a concept DOI for the whole dataset
     lineage; the S3 path uses a concrete DOI for one specific archived version. See
-    [Data Quality and Context](./references/data-quality-and-context.md) for details.
+    [Raw input archives](./references/raw-input-archives.md) for details.
 
 1. **Query metadata selectively** — use `/datapackage` skill patterns (jq)
-    to find relevant tables, read descriptions, and surface warnings.
+    to find relevant tables, read descriptions, and surface warnings. **Read
+    [Table and column descriptions](./references/table-and-column-descriptions.md)
+    first:** PUDL descriptions are RST with docstring-style sections, and it has the
+    scan-then-fetch jq recipes that keep full descriptions out of your context.
 
     For "does PUDL have data on X" questions, don't stop at a match you already
-    recognized by reputation — run a broader keyword sweep across relevant
-    description/code fields first. For financial or operating topics, include the FERC
-    accounts and schedules files: their `description` fields name line items that appear
-    in no table or column name, because a line item is usually a *row* in a table, not a
-    column. See
-    [Cross-referencing FERC schedules and accounts](./references/ferc-cross-referencing.md),
-    including how to go from an account to its tables. The same habit applies to other
-    sources' `core_*__codes_*` tables. Flag it if an answer came from recalled
-    knowledge rather than the sweep.
+    recognized by reputation, and don't conclude "not in PUDL" from a single layer.
+    Sweep each of these for the topic's keywords, trying several synonyms:
 
-1. **Consult primary-source forms and instructions when metadata alone doesn't fully
-    explain something** — don't wait for the user to ask for these by name. An
-    account's title is not its definition: before relying on a FERC account in an answer,
-    print its regulatory text with `python scripts/fetch_ferc_account.py 1 426.4` (form
-    number, then account). See
-    [Data Sources: Blank forms and filer instructions](./references/data-sources.md#blank-forms-and-filer-instructions)
-    for the agency's forms and instructions.
+    - table and field descriptions in the descriptor;
+    - the descriptor's `sources` titles and keywords (see
+        [Source metadata](./references/source-metadata.md));
+    - the FERC accounts and schedules files, for any financial or operating topic. Their
+        `description` fields name line items that appear in no table or column name,
+        because a line item is usually a *row* in a table (an account on an income
+        statement), not a column. See
+        [Cross-referencing FERC schedules and accounts](./references/ferc-cross-referencing.md),
+        including how to go from an account to its tables;
+    - the same habit for other sources' `core_*__codes_*` tables.
 
-1. **Check table tier** — see [Data Quality and Context](./references/data-quality-and-context.md).
+    Flag it if an answer came from recalled knowledge rather than the sweep.
+
+1. **Consult primary-source forms, instructions, and regulations when metadata alone
+    doesn't fully explain something** — don't wait for the user to ask for these by name.
+    Do it whenever your answer depends on what a column, code, row, FERC schedule, or FERC
+    account actually covers and the descriptor doesn't say. An account's title is not its
+    definition: before relying on an account in an answer, print its regulatory text with
+    `python scripts/fetch_ferc_account.py 1 426.4` (form number, then account).
+    Read [Blank forms and filer instructions](./references/blank-forms-and-instructions.md)
+    to find and read the agency's form and instructions.
+
+1. **Check table tier and warnings** — read
+    [Table naming and tiers](./references/table-naming-and-tiers.md) and
+    [Usage warnings](./references/usage-warnings.md) for each table you recommend.
     Prefer `out_*` tables; warn users about `_core_*` tables.
 
 1. **Check keys before joining tables** — if the task combines a FERC-sourced table
     with an EIA-sourced table (or any two tables at all), check `schema.foreignKeys`
     on each first, and route utility/plant joins through `utility_id_pudl` /
-    `plant_id_pudl`, not through name-string matching. See
-    [PUDL Datapackage Extensions: Joining PUDL tables](./references/metadata-and-querying.md#joining-pudl-tables-use-declared-foreign-keys-and-pudls-id-crosswalks).
+    `plant_id_pudl`, not through name-string matching. Read
+    [Joining tables](./references/joining-tables.md) before writing the join: same-named
+    entities across FERC and EIA are not always the same company. If you will sum or
+    compare quantity columns, read [Units](./references/units.md) too, since
+    mismatched-scale units combine silently into a wrong-but-plausible number.
 
 1. **Check methodology before implementation details** — if the user is asking how
     PUDL cleans, imputes, allocates, reconciles, estimates, or models data, read
@@ -133,57 +184,9 @@ the question at hand, not only when the user asks for it by name.
     down-selecting as the normal way to explore a table, not an optimization reserved
     for when a file turns out to be huge. You should estimate a table's size before a
     full, unfiltered load, and only load the full table if the job genuinely needs every
-    row; see [Data Access](./references/data-access.md) for the loading patterns
-    themselves.
-
-## Reference index
-
-- [Data Sources](./references/data-sources.md) — how to query the PUDL descriptor's own
-    `sources` array (with short codes, names, licensing, and per-source
-    documentation links), and where to find and read each source's blank forms and
-    filer instructions; read when a user asks about a specific source dataset
-    (EIA-860, FERC Form 714, EPA CEMS, etc.) or needs documentation links, when
-    resolving a raw-archive S3 path and you need the short code and have to
-    distinguish between a concept-DOI and a concrete-DOI, or whenever interpreting what
-    a column, code, or schedule actually means.
-- [Data Access](./references/data-access.md) — S3 paths, loading patterns
-    (DuckDB, pure SQL), raw per-form FERC Parquet locations, and EQR access;
-    read whenever generating data-loading code or explaining how to access any PUDL output
-- [PUDL Datapackage Extensions](./references/metadata-and-querying.md) — PUDL-specific
-    additions to the standard datapackage schema: RST/docstring-formatted descriptions,
-    per-resource provenance fields, the package-level unit registry, and how to join
-    tables across FERC/EIA ID systems via `utility_id_pudl`/`plant_id_pudl`; read
-    before querying `description` or other non-standard fields on a PUDL descriptor,
-    and before joining any two PUDL tables (for generic descriptor-querying mechanics,
-    use the `datapackage` skill instead)
-- [Data Quality and Context](./references/data-quality-and-context.md) — table tier
-    naming conventions (`out_*` vs `core_*` vs raw), warning types, and what each tier
-    means for analysis reliability; read when a user asks about data quality, when choosing
-    between table tiers, or when surfacing warnings before providing loading code
-- [Methodology](./references/methodology.md) — index of PUDL's data processing and
-    modeling methodology pages (entity resolution, timeseries imputation, ownership
-    extraction); read when a user asks *how* PUDL cleans, reconciles, imputes,
-    allocates, estimates, or models data. Fetch the specific public methodology page,
-    summarize it, and point the user there before diving into implementation details
-    from code or docstrings
-- [FERC schedules](./references/ferc-schedules.md) — how to look up a FERC schedule by
-    number or name and find the PUDL, XBRL and DBF tables that hold its data, using
-    `ferc{1,2,6,60,714}_schedules.json`; read when a user references a schedule (e.g.
-    "Schedule 301", "Page 400a") or asks which raw tables cover a topic
-- [FERC charts of accounts](./references/ferc-accounts-general.md) — the account files
-    `ferc{1,2,6,60}_accounts.json`, their fields, and generic queries; read when a user
-    asks what a FERC account number or title means. Then read the page for the form:
-    [Form 1](./references/ferc1-accounts.md) (electric, Part 101),
-    [Form 2](./references/ferc2-accounts.md) (natural gas, Part 201),
-    [Form 6](./references/ferc6-accounts.md) (oil pipelines, Part 352),
-    [Form 60](./references/ferc60-accounts.md) (service companies, Part 367). Form 714 has
-    [no chart of accounts](./references/ferc714-accounts.md)
-- [Cross-referencing schedules and accounts](./references/ferc-cross-referencing.md) —
-    jq recipes that go from an account to the schedules and tables that cite it, or from a
-    schedule to its account definitions; read when sweeping a financial topic or
-    joining the schedule and account files
-- [Reading the eCFR](./references/ferc-ecfr.md) — print the regulation text of one FERC
-    account without loading a whole CFR part; read when an account's title is not enough
+    row. Read [Data locations and setup](./references/data-locations-and-setup.md) and
+    [Loading Parquet](./references/loading-parquet.md) before writing loading code: they
+    have the tested anonymous-S3 setup and the sampling patterns.
 
 ## Trust boundaries
 
@@ -226,7 +229,7 @@ the question at hand, not only when the user asks for it by name.
     explicitly bypassed rather than assumed absent.
 
 - **DuckDB needs a little setup to query this bucket reliably** — see
-    [Data Access](./references/data-access.md#duckdb-and-s3-setup)
+    [Data locations and setup](./references/data-locations-and-setup.md#duckdb-and-s3-setup)
     (an anonymous path-style `CREATE SECRET`; DuckDB 2+ is much faster at reading
     Parquet from S3). This is the tested recipe; if another tool is what the user
     already uses, use it.
@@ -234,7 +237,7 @@ the question at hand, not only when the user asks for it by name.
 - The Parquet path for a **core PUDL output table** is
     `s3://pudl.catalyst.coop/nightly/<table_name>.parquet`. Raw per-form FERC tables
     use a different path — see
-    [Raw per-form Parquet directories](./references/data-access.md#raw-per-form-parquet-directories).
+    [Raw per-form Parquet directories](./references/ferc-raw-parquet.md#raw-per-form-parquet-directories).
 
 - **Always surface usage warnings** from the descriptor before providing loading code.
 
@@ -247,19 +250,19 @@ the question at hand, not only when the user asks for it by name.
 
 - **Don't modify the user's existing environment to get a tool.** Prefer `uvx` or
     `uv run --no-project --with <package>` (see
-    [Getting the tools](./references/data-access.md#getting-the-tools-without-changing-the-users-environment));
+    [Getting the tools](./references/data-locations-and-setup.md#getting-the-tools-without-changing-the-users-environment));
     these cache the tool outside the user's environments. Run `uv add`, `pip install`,
     or an environment manager's install command only if the user asks to keep the tool
     in their project. If a recommended approach doesn't work, fall back to your usual
     process rather than stopping.
 
 - **PUDL's datapackage descriptors extend the standard schema** in several PUDL-specific
-    ways: RST-formatted, docstring-style descriptions, per-resource provenance metadata,
-    and a package-level unit registry. Read
-    [PUDL Datapackage Extensions](./references/metadata-and-querying.md) before writing
-    jq queries against `description` or other non-standard fields — it covers only
-    what's unique to PUDL; for generic descriptor-querying mechanics, use the
-    `datapackage` skill.
+    ways, and the `datapackage` skill does not cover them: RST-formatted, docstring-style
+    descriptions ([Table and column descriptions](./references/table-and-column-descriptions.md)),
+    per-resource source records ([Source metadata](./references/source-metadata.md)), and a
+    package-level unit registry ([Units](./references/units.md)). Use `datapackage` for the
+    generic jq mechanics and read the matching PUDL page before you query or quote these
+    fields.
 
 - **Prefer joining PUDL tables on ID columns over name-string columns**
     (`utility_name_ferc1`, `utility_name_eia`, plant names, etc.) — same-named
@@ -268,7 +271,7 @@ the question at hand, not only when the user asks for it by name.
     crosswalk tables, checking `schema.foreignKeys` first. Name matching is a
     legitimate fallback when no ID crosswalk is available, but treat its results as
     unverified until spot-checked. See
-    [PUDL Datapackage Extensions: Joining PUDL tables](./references/metadata-and-querying.md#joining-pudl-tables-use-declared-foreign-keys-and-pudls-id-crosswalks).
+    [Joining tables](./references/joining-tables.md).
 
 ## Delegation
 

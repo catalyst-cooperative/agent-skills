@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a small, offline PUDL descriptor fixture for the dev test suite.
 
-The jq examples in ``metadata-and-querying.md`` and ``data-sources.md`` run against
+The jq examples in ``source-metadata.md``, ``units.md`` and ``table-and-column-descriptions.md`` run against
 a live ``pudl_parquet_datapackage.json`` descriptor, which is ~4.4 MB and refreshed
 nightly — too large and too volatile to check into the repo whole. This script
 extracts a handful of real resources and sources from a locally cached copy of
@@ -33,7 +33,7 @@ import fetch_descriptor
 CACHE = fetch_descriptor.CACHE_DIR / "pudl_parquet_datapackage.json"
 OUT = Path(__file__).parent.parent / "assets" / "pudl_parquet_datapackage_sample.json"
 
-# Top-level sources kept, chosen to cover the lookups documented in data-sources.md:
+# Top-level sources kept, chosen to cover the lookups documented in source-metadata.md:
 # keyword/title search ("balancing authority" -> eia930, "CEMS" -> epacems), a known
 # short code -> docs URL (ferc1), and sources with no documentation page (eia757a).
 SOURCE_NAMES = [
@@ -51,7 +51,7 @@ SOURCE_NAMES = [
 # all fields (the resource is already small). Each subset still includes whatever
 # fields the documented jq examples or primaryKey reference.
 RESOURCE_FIELDS: dict[str, list[str] | None] = {
-    # Docstring-convention + Usage Warnings + RST-role example (metadata-and-querying.md).
+    # Docstring-convention + Usage Warnings + RST-role example (table-and-column-descriptions.md).
     "core_eia860__scd_generators": [
         "plant_id_eia",
         "generator_id",
@@ -70,7 +70,7 @@ RESOURCE_FIELDS: dict[str, list[str] | None] = {
         "pond_surface_area_acres",
         "power_requirement_mw",
     ],
-    # unit_id_pudl usage-warning example + data-access.md loading example columns.
+    # unit_id_pudl usage-warning example + loading-parquet.md loading example columns.
     "out_eia923__generation": None,
     # unit_registry / MMBtu cross-reference example.
     "out_ferc1__yearly_steam_plants_fuel_by_plant_sched402": [
@@ -85,7 +85,7 @@ RESOURCE_FIELDS: dict[str, list[str] | None] = {
 }
 
 
-# Keywords the data-sources.md examples search for; kept verbatim wherever a
+# Keywords the source-metadata.md examples search for; kept verbatim wherever a
 # source has them, on top of the first few keywords, so a blind slice can't
 # silently drop the one keyword a documented query relies on.
 _KEYWORDS_TO_KEEP = {"emissions", "cems"}
