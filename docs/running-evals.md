@@ -91,7 +91,9 @@ Arguments after `eval` go to [`inspect eval`](https://inspect.aisi.org.uk/option
 The task takes these arguments, each passed with `-T`:
 
 - `skill`: the skill to evaluate (default `datapackage`).
-- `arm`: `with_skills` (default) or `without_skills`.
+- `arm`: `with_skills` (default), `without_skills`, or `mcp`.
+    The `mcp` arm is for `pudl` cases only.
+    It gives the agent the tools of the prototype MCP server in `dev/mcp`, and no shell, skill or sandbox, much like a chat app.
 - `network`: `true` to run the cases marked `network: true` as well (default `false`). Asking for one of them by id without it is an error.
 - `data`: `local` (default) or `remote`: where cases that use [PUDL's data](#pudls-data) get it.
 - `judge`: `true` (default) to [grade answers with a model](#grading-answers-with-a-model) as well, or `false`. The default judge needs an OpenRouter key.
