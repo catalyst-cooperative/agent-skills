@@ -31,6 +31,8 @@ EVALS_DIR = Path(__file__).resolve().parent
 MODELS_DIR = EVALS_DIR / "models"
 SKILLS = ("datapackage", "pudl")
 ARMS = ("with_skills", "without_skills")
+# Run only when asked for, as it has no datapackage cases.
+EXTRA_ARMS = ("mcp",)
 
 
 def model_names(pattern: str = "*") -> list[str]:
@@ -91,7 +93,9 @@ def main() -> int:
         help=f"model configs to run (default: every local-*): {', '.join(known)}",
     )
     parser.add_argument("--skill", choices=SKILLS, action="append", dest="skills")
-    parser.add_argument("--arm", choices=ARMS, action="append", dest="arms")
+    parser.add_argument(
+        "--arm", choices=ARMS + EXTRA_ARMS, action="append", dest="arms"
+    )
     parser.add_argument(
         "--judge",
         choices=known,
