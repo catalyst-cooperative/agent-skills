@@ -613,6 +613,7 @@ def test_rubric_without_assertions_judges_against_the_reference():
 @pytest.mark.parametrize(
     "reply",
     [
+        "",
         "The answer is good.",
         '{"verdicts": [{"criterion": 1, "pass": "yes"}]}',
         verdicts(True, True),  # one verdict too many
@@ -621,10 +622,26 @@ def test_rubric_without_assertions_judges_against_the_reference():
 )
 def test_unparsable_judge_replies_score_zero(reply: str):
     graded = state([], "An answer.", assertions=["Says A"])
-    result = run_scorer(judge(reply), graded, Target("ref"))
+    replies = [reply] * skill_evals.JUDGE_ATTEMPTS
+    result = run_scorer(judge(*replies), graded, Target("ref"))
     assert result.value == 0
     assert result.metadata is not None
-    assert result.metadata["reply"] == reply
+    assert result.metadata["unreadable_replies"] == replies
+
+
+def test_the_judge_is_asked_again_after_an_unreadable_reply():
+    graded = state([], "An answer.", assertions=["Says A", "Says B"])
+    replies = ["", "The answer is good.", verdicts(True, False)]
+    result = run_scorer(judge(*replies), graded, Target("ref"))
+    assert result.value == 0.5
+    assert result.metadata is not None
+    assert result.metadata["unreadable_replies"] == ["", "The answer is good."]
+
+
+def test_a_readable_reply_is_not_asked_for_again():
+    graded = state([], "An answer.", assertions=["Says A"])
+    result = run_scorer(judge(verdicts(False), verdicts(True)), graded, Target("ref"))
+    assert result.value == 0
 
 
 def test_judge_prompt_fences_each_field_with_the_nonce():

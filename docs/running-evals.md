@@ -174,7 +174,9 @@ It sees the question, the case's `expected_output`, the shell commands the agent
 The commands help it tell a figure that was looked up from one that was guessed; it is told not to grade the route.
 The `rubric` score is the fraction of assertions met; a case with no assertions is judged on whether the answer matches its `expected_output`.
 Each field of the judge's prompt is wrapped in markers holding a random code, so that an answer cannot pass itself off as the judge's instructions.
-The judge runs at temperature 0, and a reply that is not the JSON it was asked for scores 0, with the reply kept in the score's metadata.
+The judge runs at temperature 0.
+If its reply is empty or not the JSON it was asked for, it is asked again, up to three times in all.
+If none of the replies can be read, the score is 0, with the replies kept in the score's metadata.
 
 ### Checking the judge
 
