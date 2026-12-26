@@ -247,6 +247,70 @@ To see why two judges differ on a sample, compare their `rubric` explanations in
 Judging costs one more model call per sample, which a hosted grader charges for.
 In a run of all 25 cases on a local Qwen4 model, judging its own answers, the judge used about 3% of the run's tokens but about 18% of its model time, since each judging call starts a new conversation and writes out its reasoning.
 
+## Comparing models
+
+If every model passes every case, the evals can't show where performance breaks down.
+So we also run them on small open-weight models, chosen by how much memory the computer running them needs.
+Each memory tier has a run config in `dev/evals/models/`, from `local-4gb.yaml` to `local-128gb.yaml`, which names the model and its sampling settings.
+The names describe the tier rather than the model, so commands stay the same when a better model replaces the one in a tier.
+Two tiers may hold the same model at different precisions, which shows what quantizing it costs.
+A config without `local-` in its name, such as `openrouter-deepseek-flash.yaml`, is not a tier, and runs only when you name it.
+
+Run every tier, with and without each skill, or name the models you want:
+
+```sh
+pixi run -e evals eval-models                                  # every local tier
+pixi run -e evals eval-models local-8gb local-16gb --skill pudl
+pixi run -e evals eval-models --dry-run                        # print the commands only
+pixi run -e evals eval-models local-8gb -- -T network=true --epochs 5
+```
+
+Models run one after another, smallest first.
+Running several at once on one computer saves little time, since they share its GPU, and it slows each of them down, so their times can't be compared and slow samples may hit the [time limit](#network-cases).
+Options after `--` go to every `inspect eval`.
+Each model's logs go to a directory of their own under `logs/models-<time>/`; pass that directory to `inspect view --log-dir` to see them together.
+
+To [grade the answers with a model](#grading-answers-with-a-model) as well, name any config as the judge, local or hosted:
+
+```sh
+pixi run -e evals eval-models --judge local-128gb                # a local judge
+pixi run -e evals eval-models --judge openrouter-deepseek-flash  # a hosted judge, which costs money
+```
+
+Every model then has the same judge, so their scores can be compared.
+A model that judges its own answers is loaded only once, but may be lenient with itself.
+A different local judge must fit in memory along with the model it grades, or the server has to swap between them.
+`eval-models` uses a hosted model only if you name one, as a model to run or as the judge.
+
+### Getting the local models
+
+Each config's `weights` entry is the Hugging Face repository to download.
+The builds are in MLX format, for Apple Silicon.
+The configs use the server settings from [A local model](#a-local-model), and expect the server to list each model under its repository's name, without the organization.
+Some servers name a model after the directory that holds it, so download it to a directory with that name:
+
+```sh
+hf download <organization>/<name> --local-dir <your server's model directory>/<name>
+```
+
+If your server lists a model under another id, or you run another format of it such as GGUF, pass a copy of the config with that id.
+
+### Changing the model in a tier
+
+1. Edit the tier's file: the model id, everything under `metadata`, and the sampling settings its model card recommends for tool use.
+    `weights_gb` is the memory the weights take when the model is loaded.
+1. Run `pixi run -e evals test-evals`, which checks that the file is complete and that the weights leave room in the tier's memory for the model's context.
+1. Run one case with `pixi run -e evals eval-models <tier> --skill datapackage --arm with_skills -- -T cases=example-usage-warnings`, and check in the log that the model calls tools.
+
+A model in a tier should have a standard open license such as MIT or Apache 2.0, and call tools reliably.
+Prefer a faster model when two do about equally well: a slow one makes evals take much longer, and can run out of time on cases it could otherwise answer.
+Leave room for the conversation as well as the weights, since some models need several times as much memory for it as others of the same size.
+Inspect copies `metadata` into each log, so older results still say which model produced them.
+
+To add a model instead of replacing one, add a config file to `dev/evals/models/`.
+If its name starts with `local-`, `eval-models` runs it by default, and the tests expect it to be a memory tier.
+Otherwise, `eval-models` runs it only when you give its name, such as `eval-models openrouter-deepseek-flash`.
+
 ## Expect results to vary between runs
 
 The same model, case and arm can behave very differently from one run to the next.
