@@ -29,6 +29,7 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 - PUDL's tables can be mounted in the eval sandbox, or with `-T data=remote` the agent reads them online. `pudl` cases that run online start from a link to PUDL's data access page.
 - Eval cases are grouped by kind, difficulty, data source and topic, and a run can cover chosen groups. Holdout cases, skipped by default, check that improvements carry over to new questions. A short list of 15 telling cases (`-T short_list=true`) gives a quick comparison. An `eval-report` task compares models across logs, by case or group.
 - An `eval-triggers` task that checks only whether an agent picks the right skill for a prompt, in one turn and without a sandbox, so that skill descriptions can be tuned quickly. It includes prompts that resemble the skills' subjects but need neither.
+- A prototype MCP server in `dev/mcp` that lets an agent search, understand and query PUDL's tables without a terminal, as in a chat app. It is not distributed with the skills.
 - [lychee](https://lychee.cli.rs/) checks every external link in the skill Markdown and scripts, on pull requests that change the skills and weekly.
 
 ### Changed
