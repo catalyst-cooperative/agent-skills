@@ -349,6 +349,7 @@ def test_queries_return_named_values():
             "tolerance": 0,
             "percent": False,
             "near": None,
+            "instead_of": None,
         }
     ]
     assert skill_evals.run_queries(case, "traps") == []
@@ -420,6 +421,21 @@ def test_case_checks_counts_answers_and_records_traps():
     assert scored.value == 1
     assert scored.metadata["traps"] == ["sum"]  # type: ignore[index]
     assert run_scorer(score, wrong, Target([])).value == pytest.approx(1 / 2)
+
+
+@pytest.mark.parametrize(
+    ("text", "value"), [("49.1%", 1), ("52.4%", 1), ("50.5%", 0), ("no idea", 0)]
+)
+def test_an_answer_can_stand_in_for_another(text: str, value: float):
+    shared = {"tolerance": 0.02, "percent": True}
+    answers = [
+        {"name": "monthly", "value": 49.1, **shared},
+        {"name": "annual", "value": 52.4, "instead_of": "monthly", **shared},
+    ]
+    scored = run_scorer(
+        skill_evals.case_checks(), state([], text, answers=answers), Target([])
+    )
+    assert scored.value == value
 
 
 def test_sandbox_files_exist():

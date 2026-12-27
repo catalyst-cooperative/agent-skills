@@ -61,6 +61,7 @@ The server should hold code, not knowledge about PUDL, so that there is one copy
 
 - What a table, column or warning means comes from PUDL's metadata, in the descriptor.
 - `proposed_metadata.json` holds wording we are trying out before proposing it for PUDL's metadata. The server applies it to every table of a type, every table that a warning fits, such as those with total rows, or every column of a name. Move it to PUDL if it helps, then delete it here.
+- `proposed-docs.md` lists changes to propose for PUDL's documentation, and for metadata that the server can't try out.
 - `read_guide` reads sections of the `pudl` skill's reference files. `guides.py` only lists which ones.
 - `find_entity` looks names up in PUDL's own tables. `entities.py` lists which tables and columns hold each kind of entity.
 - `lookup_ferc` reads the account and schedule indexes that PUDL publishes, and gets an account's definition from the eCFR.

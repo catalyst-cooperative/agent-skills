@@ -221,20 +221,45 @@ def test_a_changelog_says_how_to_see_everything_on_a_date():
     assert not cautions("out_eia__yearly_generators", until)
 
 
-def test_annual_tables_say_that_they_describe_the_end_of_the_year():
-    def found(name: str, source: str) -> str:
-        resource = {
-            "name": name,
-            "path": "a.parquet",
-            "schema": {"fields": [{"name": "report_date", "type": "date"}]},
-            "sources": [{"name": source}],
-        }
-        return " ".join(catalog.read_table(resource, {}).cautions())
+@pytest.mark.parametrize(
+    ("table", "expected"),
+    [
+        ("out_eia__yearly_generators", "The year that"),
+        ("core_eia860__scd_generators", "The year that"),
+        ("out_eia__monthly_generators", "The month that"),
+        ("out_eia923__generation", "The month that"),
+        # Its rows are monthly, whatever its name says.
+        ("_core_eia923__yearly_fuel_stocks", "The month that"),
+        ("core_eia860m__changelog_generators", "Date reported."),
+    ],
+)
+def test_report_date_says_what_period_it_stands_for(table: str, expected: str):
+    field = {"name": "report_date", "description": "Date reported."}
+    assert catalog.describe_field(field, table).startswith(expected)
 
-    assert "end of that year" in found("out_eia__yearly_generators", "eia860")
-    assert "end of that year" in found("core_eia860__scd_generators", "eia860")
-    assert not found("out_eia__monthly_generators", "eia860")
-    assert not found("core_eia861__yearly_sales", "eia861")
+
+@pytest.mark.parametrize(
+    ("key", "expected"),
+    [
+        (["plant_id", "report_date"], ["plant_id", "report_date"]),
+        (["plant_id", "datetime_utc"], ["plant_id", "datetime_utc"]),
+        (["record_id"], ["record_id", "report_date"]),
+        ([], ["report_date"]),
+    ],
+)
+def test_key_columns_have_one_date_at_most(key: list[str], expected: list[str]):
+    names = ["record_id", "plant_id", "datetime_utc", "report_date", "retirement_date"]
+    fields = [{"name": name, "type": "string"} for name in names]
+    schema = {"fields": fields, "primaryKey": key}
+    resource = {"name": "out_plants", "path": "a.parquet", "schema": schema}
+    columns = catalog.read_table(resource, {}).key_columns
+    assert [column.name for column in columns] == expected
+
+
+def test_a_table_of_mixed_periods_lists_its_monthly_columns():
+    found = cautions("out_eia__monthly_generators", {"name": "report_date"})
+    assert "Only these columns are monthly: capacity_factor, " in found
+    assert not cautions("out_eia923__monthly_generation", {"name": "report_date"})
 
 
 def test_descriptions_are_split_into_parts():
@@ -292,7 +317,16 @@ def test_describe_table_can_show_some_columns(app: FastMCP):
         table="core_eia861__yearly_net_metering",
         columns_about="technology",
     )
-    assert "Columns (1 of 4)" in text
+    # The columns that identify a row are always there.
+    assert "Columns (3 of 4)" in text
+    assert "report_date (date): The year that" in text and "capacity_mw" not in text
+    text, _ = call(
+        app,
+        "describe_table",
+        table="core_eia861__yearly_net_metering",
+        columns_about="zebra",
+    )
+    assert "Columns (3 of 4)" in text and "No columns match 'zebra'" in text
 
 
 def test_an_unknown_table_or_column_suggests_others(app: FastMCP):
@@ -454,6 +488,23 @@ def test_find_entity_uses_only_tables_and_columns_that_exist(real: entities.Dire
         assert directory.load(kind, "georgia power")
     for kind in entities.UNITS:
         assert directory.units(kind, ["703"])[1]
+
+
+def test_the_columns_listed_as_monthly_are_the_ones_that_are(
+    real: entities.Directory,
+):
+    for name, monthly in catalog.PROPOSED["monthly_columns"].items():
+        table = real.catalog.tables[name]
+        keys = [key for key in table.primary_key if key != "report_date"]
+        others = [c.name for c in table.columns if c.name not in table.primary_key]
+        path = Path(real.database.source) / table.path
+        varied = duckdb.execute(
+            f"SELECT {', '.join(f'bool_or({c} > 1)' for c in others)} FROM ("
+            f"SELECT {', '.join(f'count(DISTINCT {c}) AS {c}' for c in others)} "
+            f"FROM '{path}' WHERE year(report_date) = 2024 GROUP BY {', '.join(keys)})"
+        ).fetchall()[0]
+        found = {c for c, more in zip(others, varied, strict=True) if more}
+        assert found == set(monthly)
 
 
 ACCOUNTS = [

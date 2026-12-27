@@ -141,7 +141,7 @@ class Table:
     @property
     def kind(self) -> str:
         """The type of table, from its name, such as ``yearly`` or ``changelog``."""
-        return self.name.partition("__")[2].partition("_")[0]
+        return table_kind(self.name)
 
     @property
     def use(self) -> str:
@@ -153,6 +153,14 @@ class Table:
         """The column that says when each row is from."""
         names = {column.name for column in self.columns}
         return next((name for name in TIME_COLUMNS if name in names), None)
+
+    @property
+    def key_columns(self) -> list[Column]:
+        """The primary key, and the column for the period if the key has none."""
+        names: set[str | None] = {*self.primary_key}
+        if not names.intersection(TIME_COLUMNS):
+            names.add(self.time_column)
+        return [column for column in self.columns if column.name in names]
 
     def column(self, name: str) -> Column | None:
         """The column with this name, if there is one."""
@@ -174,10 +182,26 @@ class Table:
             found.append(PROPOSED["generator_status"])
         if self.kind == "changelog" and self.column("valid_until_date"):
             found.append(PROPOSED["changelog_rows"])
-        annual = self.kind in ("yearly", "scd") and self.column("report_date")
-        if annual and "eia860" in self.sources:
-            found.append(PROPOSED["annual_rows"])
+        if monthly := PROPOSED["monthly_columns"].get(self.name):
+            columns = ", ".join(monthly)
+            found.append(PROPOSED["mixed_periods"].format(columns=columns))
         return found
+
+
+def table_kind(name: str) -> str:
+    """The type of table, from its name, such as ``yearly`` or ``changelog``."""
+    return name.partition("__")[2].partition("_")[0]
+
+
+def describe_field(field: dict[str, Any], table: str) -> str:
+    """A column's description, with any proposed text for it."""
+    name, description = field["name"], flat(field.get("description", ""))
+    if name == "report_date":
+        periods = PROPOSED["periods"]
+        period = periods.get(table) or periods.get(table_kind(table))
+        return PROPOSED["report_date"].get(period, description)
+    # The proposed text goes first, as a long description may be cut short.
+    return f"{PROPOSED['columns'].get(name, '')} {description}".strip()
 
 
 def flat(text: str) -> str:
@@ -218,16 +242,7 @@ def read_table(resource: dict[str, Any], sources: dict[str, Any]) -> Table:
         Column(
             name=f["name"],
             type=f["type"],
-            # The proposed text goes first, as a long description may be cut short.
-            description=" ".join(
-                filter(
-                    None,
-                    (
-                        PROPOSED["columns"].get(f["name"]),
-                        flat(f.get("description", "")),
-                    ),
-                )
-            ),
+            description=describe_field(f, resource["name"]),
             unit=f.get("unit"),
             values=tuple(str(v) for v in f.get("constraints", {}).get("enum", [])),
         )

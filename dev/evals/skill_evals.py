@@ -273,8 +273,11 @@ def run_queries(
     value.
     """
     results = []
-    for name, spec in extensions(case).get(field, {}).items():
+    specs = extensions(case).get(field, {})
+    for name, spec in specs.items():
         query = spec["query"]
+        if (other := spec.get("instead_of")) and other not in specs:
+            raise ValueError(f"case {case['id']}: {name} is instead of no {field}")
         with duckdb.connect() as connection:
             if evals_dir:
                 connection.execute(f"SET file_search_path = '{evals_dir}'")
@@ -298,6 +301,7 @@ def run_queries(
                 "tolerance": spec.get("tolerance", TOLERANCE),
                 "percent": spec.get("percent", False),
                 "near": spec.get("near"),
+                "instead_of": spec.get("instead_of"),
             }
         )
     return results
@@ -572,7 +576,7 @@ def case_checks() -> Scorer:
     """Fraction of the case's deterministic checks that pass.
 
     Each of a case's ``answers`` counts as one more check: the final answer must
-    state the value its query returned. Any of its ``traps`` whose value the
+    state the value its query returned, or one given ``instead_of`` it. Any of its ``traps`` whose value the
     answer states are listed in the score's metadata. They don't lower the
     score, because a good answer may quote a wrong figure to warn against it.
     """
@@ -581,9 +585,13 @@ def case_checks() -> Scorer:
         checks = list(state.metadata["checks"])
         results = [await check_passes(check, state) for check in checks]
         text = state.output.completion
-        for answer in state.metadata.get("answers", []):
+        answers = state.metadata.get("answers", [])
+        for answer in answers:
+            if answer.get("instead_of"):
+                continue
+            others = [a for a in answers if a.get("instead_of") == answer["name"]]
             checks.append({"type": "answer", **answer})
-            results.append(states(text, answer))
+            results.append(any(states(text, a) for a in [answer, *others]))
         trapped = [
             trap["name"]
             for trap in state.metadata.get("traps", [])

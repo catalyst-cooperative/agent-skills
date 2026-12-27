@@ -220,7 +220,10 @@ def build_server(source: str = NIGHTLY, **limits: Any) -> FastMCP:
         table: TableName,
         columns_about: Annotated[
             str | None,
-            Field(description="Only show columns matching these words"),
+            Field(
+                description="Only show columns matching these words, and those that "
+                "identify a row"
+            ),
         ] = None,
     ) -> str:
         """Explain a table before using it.
@@ -236,12 +239,15 @@ def build_server(source: str = NIGHTLY, **limits: Any) -> FastMCP:
         coverage = f"{rows:,} rows"
         if first and last:
             coverage += f", {entry.time_column} from {first} to {last}"
-        columns = list(entry.columns)
+        columns = matches = list(entry.columns)
         if columns_about:
             from_words = set(columns_about.replace(",", " ").split())
-            columns = [c for c in columns if c.name in from_words] or (
+            matches = [c for c in columns if c.name in from_words] or (
                 catalog.matching_columns(table, set(tokens(columns_about)))
             )
+            # Any analysis needs to know what a row is, and the period it covers.
+            keys = entry.key_columns
+            columns = [*keys, *(c for c in matches if c not in keys)]
         # Full descriptions of a very wide table would fill the context.
         limit = 1000 if len(columns) <= FULL_DESCRIPTIONS else 100
         key = ", ".join(entry.primary_key)
@@ -258,6 +264,8 @@ def build_server(source: str = NIGHTLY, **limits: Any) -> FastMCP:
             f"## Columns ({len(columns)} of {len(entry.columns)})\n\n"
             + bullets([describe_column(c, limit) for c in columns]),
         ]
+        if columns_about and not matches:
+            parts.append(f"No columns match {columns_about!r}.")
         if limit < 1000:
             parts.append("Long descriptions are cut short; use columns_about for more.")
         return "\n\n".join(part for part in parts if part)

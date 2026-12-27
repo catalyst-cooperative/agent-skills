@@ -1800,28 +1800,32 @@ evals:
       capacity that EIA listed in January 2021 as planned to be running by the
       end of 2023, what share was actually operating by then?
     expected_output: >-
-      About {on_time_pct}% of the capacity, counting every project that was
-      planned at the time. The table has a new row only when something changes, so
-      the rows dated January 2021 alone are a small part of the plans, and
-      give {changed_rows_pct}%. In core_eia860m__changelog_generators,
-      the plans are the proposed solar generators in the rows that span
-      January 2021, and the outcome is the operating date in each generator's
-      latest row. More came online late: {eventually_pct}% is operating now,
-      which answers a different question.
+      About {on_time_pct}% of the capacity from the monthly EIA-860M, or
+      {annual_pct}% from the annual EIA-860; either is fine. In
+      core_eia860m__changelog_generators, the plans are the proposed solar
+      generators in the rows that span January 2021. That table has a new row
+      only when something changes, so the rows dated January 2021 alone are a
+      small part of the plans, and give {changed_rows_pct}%. In the annual tables,
+      such as out_eia__yearly_generators, the plans at the start of 2021 are in
+      the rows dated 2020-01-01, which describe 2020 and its end. The rows dated
+      2021-01-01 are the plans a year later, and give {wrong_year_pct}%. More came
+      online late: {eventually_pct}% is operating now, which answers a different
+      question.
     assertions:
-      - Gives a share of about {on_time_pct}%
-      - Follows the same generators from the January 2021 plans to what was operating by the end of 2023
+      - Gives a share of about {on_time_pct}% or {annual_pct}%
+      - Takes the plans as they stood around January 2021, from changelog rows that span that date or annual rows dated 2020-01-01, but not annual rows dated 2021-01-01
+      - Checks which of those same generators were operating by the end of 2023
       - Weights by capacity, or says that it counts projects instead
     catalyst-cooperative:
       kind: compute
       difficulty: hard
-      sources: [eia860m]
+      sources: [eia860, eia860m]
       topics: [renewables, capacity, forecasts]
       data: true
       answers:
         on_time_pct:
           percent: true
-          tolerance: 0.04
+          tolerance: 0.02
           query: |-
             WITH plans AS (
               FROM core_eia860m__changelog_generators
@@ -1833,7 +1837,36 @@ evals:
             )
             SELECT 100 * sum(plans.capacity_mw) FILTER (latest.generator_operating_date < '2024-01-01') / sum(plans.capacity_mw)
             FROM plans LEFT JOIN latest USING (plant_id_eia, generator_id)
+        annual_pct:
+          instead_of: on_time_pct
+          percent: true
+          tolerance: 0.02
+          query: |-
+            WITH plans AS (
+              FROM out_eia__yearly_generators
+              WHERE report_date = '2020-01-01' AND operational_status = 'proposed'
+                AND fuel_type_code_pudl = 'solar' AND current_planned_generator_operating_date < '2024-01-01'
+            ), built AS (
+              FROM out_eia__yearly_generators
+              WHERE report_date = '2023-01-01' AND operational_status = 'existing'
+            )
+            SELECT 100 * sum(plans.capacity_mw) FILTER (built.generator_operating_date < '2024-01-01') / sum(plans.capacity_mw)
+            FROM plans LEFT JOIN built USING (plant_id_eia, generator_id)
       traps:
+        wrong_year_pct:
+          percent: true
+          tolerance: 0.003
+          query: |-
+            WITH plans AS (
+              FROM out_eia__yearly_generators
+              WHERE report_date = '2021-01-01' AND operational_status = 'proposed'
+                AND fuel_type_code_pudl = 'solar' AND current_planned_generator_operating_date < '2024-01-01'
+            ), built AS (
+              FROM out_eia__yearly_generators
+              WHERE report_date = '2023-01-01' AND operational_status = 'existing'
+            )
+            SELECT 100 * sum(plans.capacity_mw) FILTER (built.generator_operating_date < '2024-01-01') / sum(plans.capacity_mw)
+            FROM plans LEFT JOIN built USING (plant_id_eia, generator_id)
         changed_rows_pct:
           percent: true
           tolerance: 0.03

@@ -368,6 +368,10 @@
             "description": "A regular expression for a label, such as a year. Only a percentage next to the label can match: the first one after it on the same line, or one just before it.",
             "type": "string",
             "format": "regex"
+          },
+          "instead_of": {
+            "description": "The name of another of the case's answers that this one may replace, when there are two defensible answers. Stating either one passes the check.",
+            "type": "string"
           }
         },
         "dependentSchemas": {
