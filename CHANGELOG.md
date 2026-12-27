@@ -32,6 +32,7 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 - An `eval-triggers` task that checks only whether an agent picks the right skill for a prompt, in one turn and without a sandbox, so that skill descriptions can be tuned quickly. It includes prompts that resemble the skills' subjects but need neither.
 - A prototype MCP server in `dev/mcp` that lets an agent search, understand and query PUDL's tables without a terminal, as in a chat app.
     It can also find the IDs of utilities, plants and other entities, look up FERC accounts and schedules, read PUDL's documentation, and say how to download and cite a table. It is not distributed with the skills.
+- Eval cases on finding entities and their IDs, FERC accounts and schedules, how a source's data is collected and filled in, and how to get and cite a table.
 - An `mcp` eval arm runs the `pudl` cases with only the prototype MCP server's tools, to compare them with the skills.
 - [lychee](https://lychee.cli.rs/) checks every external link in the skill Markdown and scripts, on pull requests that change the skills and weekly.
 

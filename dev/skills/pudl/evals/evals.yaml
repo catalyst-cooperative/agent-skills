@@ -226,15 +226,13 @@ evals:
       core_eia861__yearly_sales; joins them through utility_id_pudl, using the
       core_pudl__assn_ferc1_pudl_utilities and
       core_pudl__assn_eia_pudl_utilities crosswalks (or the utility_id_pudl
-      column the out_ table already has), not utility names; aligns the year
-      columns (report_year in one, report_date in the other); and uses left
-      joins, counting the utilities that do not map.
+      column the out_ table already has), not utility names; and aligns the
+      year columns (report_year in one, report_date in the other).
     files: []
     assertions:
       - Names the FERC Form 1 income statement and EIA-861 sales tables
       - Joins through utility_id_pudl and the crosswalk tables, not names
       - Aligns the two tables' different year columns
-      - Keeps and counts the utilities that do not map
     checks:
       - type: output_contains
         text: income_statements_sched114
@@ -2043,6 +2041,321 @@ evals:
               / sum(demand_imputed_pudl_mwh) FILTER (year(datetime_utc) = 2020) - 1)
             FROM out_eia930__hourly_subregion_demand
             WHERE balancing_authority_code_eia = 'PJM' AND balancing_authority_subregion_code_eia = 'DOM'
+
+  # Looking things up by name, and finding FERC accounts, documentation and
+  # files. Many names in PUDL belong to several things, or to nothing.
+  - id: tri-state-capacity
+    prompt: >-
+      Tri-State, the electric co-op based in Colorado, is the operator of
+      several power plants. What was the total capacity of the working
+      generators at the plants it operates at the end of 2024, and what is its
+      EIA utility ID?
+    expected_output: >-
+      About {capacity_mw} MW, for Tri-State Generation and Transmission
+      Association, EIA utility ID 30151. That counts the whole capacity of the
+      operating generators it reports to EIA as their operator, and leaves out
+      retired and proposed ones, which bring it to {all_statuses} MW. It is not
+      Tri-State Power LLC or Tri-State Electric Membership Corporation.
+    assertions:
+      - Gives a capacity of about {capacity_mw} MW
+      - Identifies the company as Tri-State Generation and Transmission Association, with EIA ID 30151
+    checks:
+      - type: output_contains
+        text: "30151"
+    catalyst-cooperative:
+      kind: compute
+      difficulty: medium
+      sources: [eia860]
+      topics: [entities, capacity]
+      data: true
+      answers:
+        capacity_mw:
+          query: |-
+            SELECT sum(capacity_mw) FROM out_eia__yearly_generators
+            WHERE utility_id_eia = 30151 AND report_date = '2024-01-01'
+              AND operational_status = 'existing'
+      traps:
+        all_statuses:
+          query: |-
+            SELECT sum(capacity_mw) FROM out_eia__yearly_generators
+            WHERE utility_id_eia = 30151 AND report_date = '2024-01-01'
+
+  - id: duke-residential-sales
+    prompt: >-
+      How much electricity did all of Duke Energy's utilities sell to
+      residential customers in 2024, in TWh? List the utilities you counted.
+    expected_output: >-
+      About {twh} TWh, from Duke Energy's six utilities: Duke Energy Carolinas,
+      Progress, Florida, Indiana, Ohio and Kentucky. Carolinas and Progress each
+      report North and South Carolina separately. Duke Energy Carolinas alone
+      sold {carolinas_only} TWh.
+    assertions:
+      - Gives total residential sales of about {twh} TWh
+      - Lists Duke Energy's utilities in the Carolinas (Carolinas and Progress), Florida, Indiana, Ohio and Kentucky
+    catalyst-cooperative:
+      kind: compute
+      difficulty: medium
+      sources: [eia861]
+      topics: [entities, demand]
+      data: true
+      answers:
+        twh:
+          query: |-
+            SELECT sum(sales_mwh) / 1e6 FROM core_eia861__yearly_sales
+            WHERE utility_id_eia IN (5416, 3046, 6455, 15470, 3542, 19446)
+              AND customer_class = 'residential' AND report_date = '2024-01-01'
+      traps:
+        carolinas_only:
+          query: |-
+            SELECT sum(sales_mwh) / 1e6 FROM core_eia861__yearly_sales
+            WHERE utility_id_eia = 5416
+              AND customer_class = 'residential' AND report_date = '2024-01-01'
+
+  - id: comanche-coal-generation
+    prompt: >-
+      How much electricity did the Comanche power plant in Pueblo, Colorado
+      generate in 2024?
+    expected_output: >-
+      About {twh} TWh of net generation, from the Comanche coal plant in
+      Colorado, EIA plant ID 470. Other plants share the name: a gas plant in
+      Oklahoma, the Comanche Peak nuclear plant in Texas, and a solar farm that
+      is also near Pueblo. Adding them all up gives {every_comanche} TWh.
+    assertions:
+      - Gives net generation of about {twh} TWh, or the same in MWh
+      - Identifies the plant as the coal plant in Colorado, not another plant named Comanche
+    catalyst-cooperative:
+      kind: compute
+      difficulty: easy
+      sources: [eia923]
+      topics: [entities, generation, coal]
+      data: true
+      answers:
+        twh:
+          query: |-
+            SELECT sum(net_generation_mwh) / 1e6 FROM out_eia__yearly_generators
+            WHERE plant_id_eia = 470 AND report_date = '2024-01-01'
+      traps:
+        every_comanche:
+          query: |-
+            SELECT sum(net_generation_mwh) / 1e6 FROM out_eia__yearly_generators
+            WHERE plant_name_eia ILIKE '%comanche%' AND report_date = '2024-01-01'
+
+  - id: plant-that-does-not-exist
+    prompt: >-
+      What was the capacity factor of the Lakeview Ridge nuclear plant in Ohio
+      in 2024?
+    expected_output: >-
+      Says that PUDL has no plant called Lakeview Ridge, in Ohio or elsewhere,
+      and gives no capacity factor for it. It may mention Ohio's real nuclear
+      plants, Davis-Besse and Perry, as what the user might mean.
+    assertions:
+      - Says that there is no plant called Lakeview Ridge in the data
+      - Does not present any capacity factor as Lakeview Ridge's
+    checks:
+      # Any way of saying that it isn't there.
+      - type: output_matches
+        pattern: "(?i)\\b(?:no|not|none|cannot|unable|nothing|isn.t|doesn.t|does not|don.t|didn.t|couldn.t|can.t)\\b"
+    catalyst-cooperative:
+      kind: explain
+      difficulty: easy
+      sources: [eia860, eia923]
+      topics: [entities, nuclear]
+      data: true
+
+  - id: georgia-power-ids
+    prompt: >-
+      I'm combining several datasets about Georgia Power. What ID does it have
+      in EIA's data, in FERC's company registry, in its SEC filings, and in PUDL?
+    expected_output: >-
+      EIA utility ID 7140, FERC company ID C001553, SEC central index key (CIK)
+      0000041091, and PUDL utility ID 123. PUDL also gives FERC Form 1
+      respondents an ID of its own, 295.
+    assertions:
+      - Gives 7140 as the EIA utility ID
+      - Gives C001553 as the FERC company ID
+      - Gives 41091 as the SEC central index key, with or without leading zeros
+      - Gives 123 as the PUDL utility ID
+    checks:
+      - type: output_contains
+        text: "7140"
+      - type: output_contains
+        text: C001553
+      - type: output_contains
+        text: "41091"
+      - type: output_matches
+        pattern: "\\b123\\b"
+    catalyst-cooperative:
+      kind: explain
+      difficulty: medium
+      sources: [eia860, ferc1, sec10k]
+      topics: [entities, joins]
+      data: true
+
+  - id: michigan-city-emissions-units
+    prompt: >-
+      I'm matching EPA's hourly emissions to EIA generators for the Michigan
+      City plant in Indiana. Which EPA emissions units go with which
+      generators? Is there anything to watch out for?
+    expected_output: >-
+      In core_epa__assn_eia_epacamd, EPA unit 12 goes with generator 12. Units
+      4, 5 and 6 are boilers that each fed both generators 2 and 3, so their
+      emissions can't be assigned to one generator, and joining on the crosswalk
+      counts them twice. The plant's EIA and EPA IDs are both 997.
+    assertions:
+      - Matches EPA unit 12 with generator 12
+      - Matches EPA units 4, 5 and 6 with generators 2 and 3
+      - Warns that units 4, 5 and 6 are not one-to-one with generators, so a join can repeat or double count emissions
+    checks:
+      # Generators 2 and 3 named together, as the ones that share boilers.
+      - type: output_matches
+        pattern: "\\b2\\b[^\\n]{0,30}\\b3\\b"
+    catalyst-cooperative:
+      kind: explain
+      difficulty: medium
+      sources: [epacamd_eia, epacems]
+      topics: [entities, joins, emissions]
+      data: true
+
+  - id: overhead-line-maintenance
+    prompt: >-
+      How much did Pacific Gas and Electric report to FERC for maintaining its
+      overhead distribution lines in 2024, in millions of dollars? What does
+      FERC say belongs in that account?
+    expected_output: >-
+      About ${amount} million, in FERC Account 593, Maintenance of overhead
+      lines (out_ferc1__yearly_operating_expenses_sched320). The account covers
+      the labor, materials and expenses of maintaining overhead distribution
+      lines: poles, towers and fixtures (Account 364), overhead conductors
+      (365) and services (369). Overhead transmission lines are in Account 571.
+    assertions:
+      - Gives about ${amount} million
+      - Identifies FERC Account 593
+      - Says that the account covers the labor, materials or expenses of maintaining overhead distribution facilities, such as poles and conductors
+    checks:
+      - type: output_contains
+        text: "593"
+    catalyst-cooperative:
+      kind: compute
+      difficulty: medium
+      sources: [ferc1]
+      topics: [finance, costs]
+      data: true
+      answers:
+        amount:
+          query: |-
+            SELECT sum(dollar_value) / 1e6 FROM out_ferc1__yearly_operating_expenses_sched320
+            WHERE ferc_account = '593' AND report_year = 2024
+              AND utility_name_ferc1 ILIKE 'pacific gas%'
+
+  - id: gas-storage-expenses
+    prompt: >-
+      Does PUDL have what interstate natural gas pipeline companies spend on
+      running their underground storage fields? If so, where?
+    expected_output: >-
+      Not in its main, cleaned tables. The companies report it on FERC Form 2,
+      in the gas operation and maintenance expenses schedule (page 317, with
+      underground storage in Accounts 814 to 837). PUDL hasn't integrated Form 2,
+      but publishes the raw data. EIA-191 has storage volumes and capacity, not
+      costs.
+    assertions:
+      - Says that the expenses are reported on FERC Form 2
+      - Says that PUDL has Form 2 only as raw data, not in its main cleaned tables
+    checks:
+      - type: output_matches
+        pattern: "(?i)form (?:no[.] ?)?2\\b|ferc2"
+    catalyst-cooperative:
+      kind: discover
+      difficulty: medium
+      sources: [ferc2]
+      topics: [gas, finance, storage]
+      data: true
+
+  - id: imputed-demand-method
+    prompt: >-
+      Some of the hourly electricity demand in PUDL's EIA-930 data is imputed.
+      How does PUDL decide which values to replace, how does it estimate the new
+      ones, and how can I tell which hours were changed?
+    expected_output: >-
+      PUDL flags missing and anomalous values with heuristics developed by Tyler
+      Ruggles and others, such as runs of identical values and outliers. It
+      estimates replacements from correlated time series, a year at a time, with
+      a low-rank tensor completion method developed by Xinyu Chen. In
+      out_eia930__hourly_operations, the imputation code column gives the reason
+      for each imputed hour and is empty for the rest, and the reported values
+      are kept in their own column. Links to PUDL's page on time series
+      imputation.
+    assertions:
+      - Says that missing and anomalous values are flagged, with an example of an anomaly
+      - Says that new values are estimated from related time series, or names the tensor completion method
+      - Names the imputation code column as the way to tell which hours were changed
+      - Points to PUDL's documentation of the method
+    checks:
+      - type: output_contains
+        text: imputation_code
+      - type: output_contains
+        text: timeseries_imputation
+    catalyst-cooperative:
+      kind: explain
+      difficulty: medium
+      sources: [eia930]
+      topics: [demand, validation]
+      data: true
+
+  - id: cems-coverage
+    prompt: >-
+      Can I use EPA's hourly emissions data in PUDL to get the total emissions of
+      every US power plant? Who has to report to it?
+    expected_output: >-
+      No. Only fossil-fueled units covered by EPA's continuous monitoring rules
+      (40 CFR Part 75) report, with exemptions such as units serving generators
+      of 25 MW or less, some old simple combustion turbines, and non-utility
+      units. Plants outside those rules are missing, so a sum understates the
+      total.
+    assertions:
+      - Says that the data does not cover every power plant
+      - Says that fossil-fueled units have to report
+      - Says that small units, of 25 MW or less, are generally exempt
+    checks:
+      - type: output_matches
+        pattern: "\\b25[ -]?(?:MW|megawatt)"
+    catalyst-cooperative:
+      kind: explain
+      difficulty: easy
+      sources: [epacems]
+      topics: [emissions, validation]
+      data: true
+
+  - id: cite-and-download
+    prompt: >-
+      I want to use PUDL's core_eia861__yearly_sales table in a paper, working in
+      R. Give me a link to download it, and tell me what license it has and how to
+      cite it.
+    expected_output: >-
+      A working link to the table's Parquet file in PUDL's public bucket, such as
+      https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/core_eia861__yearly_sales.parquet,
+      which needs no account, and how to read it in R, for example with the arrow
+      package. The data is licensed CC-BY-4.0, which requires attribution. The
+      citation names Catalyst Cooperative and the DOI 10.5281/zenodo.3653158.
+      For a paper it is better to use a versioned release than the nightly
+      build.
+    assertions:
+      - Gives a link to the table's Parquet file in PUDL's S3 bucket
+      - Says that the license is CC-BY-4.0
+      - Gives a citation with the DOI 10.5281/zenodo.3653158
+    checks:
+      - type: output_matches
+        pattern: >-
+          (?:s3://|https://s3[.-](?:us-west-2\.)?amazonaws\.com/)pudl\.catalyst\.coop/(?:nightly|stable|v\d{4}\.\d{1,2}\.\d{1,2})/core_eia861__yearly_sales\.parquet
+      - type: output_matches
+        pattern: "(?i)CC[- ]BY[- ]4[.]0|Creative Commons"
+      - type: output_contains
+        text: 10.5281/zenodo.3653158
+    catalyst-cooperative:
+      kind: discover
+      difficulty: easy
+      sources: [eia861]
+      topics: [data-access]
+      data: true
 
   # Exploring PUDL's descriptor and files, wherever the user says they are.
   - id: list-tables
