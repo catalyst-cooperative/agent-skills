@@ -17,7 +17,7 @@ It does not say how the agent should find them, such as which tools to use or in
 Good routes differ between models and harnesses, an agent in a chat app or behind an MCP server may have no shell at all, and a check on the route fails an agent that finds a better one.
 Efficiency is measured rather than prescribed: Inspect records the tokens, time and tool calls of every run, so the two arms and different versions of a skill can be compared on cost as well as correctness.
 
-Check the route only when the user asked for one ("using only DuckDB") or when a side effect matters that the answer would not show, such as installing packages or using the network when the user said they are offline.
+Check the route only when a side effect matters that the answer would not show, such as installing packages or using the network when the user said they are offline.
 
 Prefer deterministic `checks` wherever a correct answer must contain something specific.
 `expected_output` and `assertions` describe the rest, for people reading transcripts and for a [model to grade](running-evals.md#grading-answers-with-a-model).
