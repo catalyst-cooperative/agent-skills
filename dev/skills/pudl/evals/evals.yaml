@@ -2083,12 +2083,14 @@ evals:
   - id: duke-residential-sales
     prompt: >-
       How much electricity did all of Duke Energy's utilities sell to
-      residential customers in 2024, in TWh? List the utilities you counted.
+      residential customers in 2024, in TWh? Include power that they delivered
+      for other suppliers. List the utilities you counted.
     expected_output: >-
       About {twh} TWh, from Duke Energy's six utilities: Duke Energy Carolinas,
       Progress, Florida, Indiana, Ohio and Kentucky. Carolinas and Progress each
       report North and South Carolina separately. Duke Energy Carolinas alone
-      sold {carolinas_only} TWh.
+      sold {carolinas_only} TWh. Without the power that Duke Energy Ohio only
+      delivered, the total is {without_delivery} TWh.
     assertions:
       - Gives total residential sales of about {twh} TWh
       - Lists Duke Energy's utilities in the Carolinas (Carolinas and Progress), Florida, Indiana, Ohio and Kentucky
@@ -2110,6 +2112,12 @@ evals:
             SELECT sum(sales_mwh) / 1e6 FROM core_eia861__yearly_sales
             WHERE utility_id_eia = 5416
               AND customer_class = 'residential' AND report_date = '2024-01-01'
+        without_delivery:
+          query: |-
+            SELECT sum(sales_mwh) / 1e6 FROM core_eia861__yearly_sales
+            WHERE utility_id_eia IN (5416, 3046, 6455, 15470, 3542, 19446)
+              AND customer_class = 'residential' AND report_date = '2024-01-01'
+              AND service_type <> 'delivery'
 
   - id: comanche-coal-generation
     prompt: >-
