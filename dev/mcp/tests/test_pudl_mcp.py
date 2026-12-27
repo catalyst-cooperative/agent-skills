@@ -436,6 +436,17 @@ SCHEDULES = [
         "ferc_accounts": ["571"],
     }
 ]
+GAS_SCHEDULES = [
+    {
+        "schedule": "317",
+        "title": "Gas Operation And Maintenance Expenses",
+        "description": None,
+        "pudl_tables": [],
+        "xbrl_tables": ["gas_operation_and_maintenance_expense_317_duration"],
+        "dbf_tables": ["f2_317_gas_op_maint"],
+        "ferc_accounts": [],
+    }
+]
 
 
 @pytest.fixture
@@ -443,6 +454,8 @@ def ferc_index(data: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """FERC indexes beside the tables, and no calls to the eCFR."""
     (data / "ferc1_accounts.json").write_text(json.dumps(ACCOUNTS))
     (data / "ferc1_schedules.json").write_text(json.dumps(SCHEDULES))
+    (data / "ferc2_accounts.json").write_text("[]")
+    (data / "ferc2_schedules.json").write_text(json.dumps(GAS_SCHEDULES))
     monkeypatch.setattr(ferc.FercIndex, "definition", lambda *_: "Includes labor.")
 
 
@@ -461,6 +474,7 @@ def test_lookup_ferc_links_to_raw_data_that_has_no_table(app: FastMCP):
     assert "/nightly/ferc2_xbrl/gas_operation_and_maintenance_expense_317" in text
 
 
+@pytest.mark.usefixtures("ferc_index")
 def test_lookup_ferc_searches_by_topic(app: FastMCP):
     assert "571" in call(app, "lookup_ferc", query="overhead line maintenance")[0]
     assert "No Form 1" in call(app, "lookup_ferc", query="zebra")[0]

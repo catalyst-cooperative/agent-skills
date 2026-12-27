@@ -228,6 +228,7 @@ Useful repo tasks:
 - `pixi run test-distribution` - check that only the intended files are distributed to users
 - `pixi run check-external-links` - check that the external links in the skill Markdown and scripts resolve, with lychee (needs network)
 - `pixi run -e evals test-evals` - test the eval task's case loader and scorers
+- `pixi run -e evals test-mcp` - test the prototype PUDL MCP server
 - `pixi run -e evals eval` - run the skill evals with Inspect AI (see `docs/running-evals.md`)
 - `pixi run -e evals prepare-pudl-data` - get PUDL's tables for the eval cases that use them
 - `pixi run -e evals eval-results` - show an eval's results, or with `--before`, compare it with an earlier one. Use it whenever you report eval results
