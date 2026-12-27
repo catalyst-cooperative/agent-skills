@@ -452,6 +452,8 @@ def test_lookup_ferc_links_to_raw_data_that_has_no_table(app: FastMCP):
 def test_lookup_ferc_searches_by_topic(app: FastMCP):
     assert "571" in call(app, "lookup_ferc", query="overhead line maintenance")[0]
     assert "No Form 1" in call(app, "lookup_ferc", query="zebra")[0]
+    partial, _ = call(app, "lookup_ferc", query="overhead costs of rural poles")
+    assert partial.startswith("Nothing in Form 1 matches most of") and "571" in partial
     schedule, _ = call(app, "lookup_ferc", query="schedule 320")
     assert "Operating Expenses" in schedule and "Accounts" not in schedule
 

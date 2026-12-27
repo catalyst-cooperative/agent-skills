@@ -449,11 +449,19 @@ def build_server(source: str = NIGHTLY, **limits: Any) -> FastMCP:
         try:
             accounts, n_accounts = ferc.search(query, form, "accounts", 10)
             schedules, _ = ferc.search(query, form, "schedules", 6)
+            if partial := not accounts and not schedules:
+                accounts, n_accounts = ferc.search(query, form, "accounts", 10, True)
+                schedules, _ = ferc.search(query, form, "schedules", 6, True)
         except OSError as error:
             raise ToolError(
                 f"PUDL's index of FERC Form {form} failed: {error}"
             ) from error
         parts = []
+        if partial and (accounts or schedules):
+            parts.append(
+                f"Nothing in Form {form} matches most of {query!r}. These share a word "
+                "with it, and may be about something else:"
+            )
         if accounts:
             lines = [
                 f"{a['account']}: {a['description']} ({a.get('section') or a['chart']}"

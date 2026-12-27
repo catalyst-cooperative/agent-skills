@@ -4,6 +4,7 @@ import json
 import re
 import sys
 import urllib.request
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,9 @@ from guides import SKILL
 FORMS = ("1", "2", "6", "60", "714")
 NIGHTLY_URL = f"https://s3.{REGION}.amazonaws.com/pudl.catalyst.coop/nightly"
 CACHE = Path.home() / ".cache" / "pudl-skill" / "descriptors"
+# A word in more accounts or schedules than this, such as "expenses", says too
+# little to be the only word that matches.
+COMMON = 10
 
 
 def read_index(name: str, source: str) -> list[dict[str, Any]]:
@@ -58,9 +62,13 @@ class FercIndex:
         return self._read[name]
 
     def search(
-        self, query: str, form: str, what: str, limit: int
+        self, query: str, form: str, what: str, limit: int, partial: bool = False
     ) -> tuple[list[dict[str, Any]], int]:
-        """The best matches for a number or topic, and how many there were."""
+        """The best matches for a number or topic, and how many there were.
+
+        A match has at least half of the query's words, or if ``partial``, any
+        word that few others have.
+        """
         key = what.removesuffix("s")
         records = self.records(form, what)
         numbers = re.findall(r"\d[\w.-]*", query)
@@ -72,16 +80,23 @@ class FercIndex:
                 return [], 0
             exact = [r for r in records if r[key].lower() in map(str.lower, numbers)]
             return exact[:limit], len(exact)
-        scored = []
+        found = []
         for record in records:
             about = record.get("description") or ""
             if record.get("reserved"):
                 continue
             title = set(tokens(record.get("title") or about))
             text = title | set(tokens(f"{about} {record.get('group') or ''}"))
-            hits = len(wanted & text)
-            if hits and hits >= len(wanted) / 2:
-                scored.append((hits + len(wanted & title) / 2, record))
+            found.append((wanted & text, wanted & title, record))
+        common = Counter(word for hits, _, _ in found for word in hits)
+        scored = []
+        for hits, in_title, record in found:
+            if partial:
+                rare = [1 / common[word] for word in hits if common[word] <= COMMON]
+                if rare:
+                    scored.append((sum(rare), record))
+            elif hits and len(hits) >= len(wanted) / 2:
+                scored.append((len(hits) + len(in_title) / 2, record))
         scored.sort(key=lambda pair: -pair[0])
         return [record for _, record in scored[:limit]], len(scored)
 
