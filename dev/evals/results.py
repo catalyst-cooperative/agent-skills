@@ -162,7 +162,7 @@ def read_eval(paths: Sequence[Path]) -> Eval:
             read = usage and usage.input_tokens + (usage.input_tokens_cache_read or 0)
             values = {
                 name: float(scores[name].value)  # type: ignore[arg-type]
-                for name in ("case_checks", "rubric")
+                for name in ("case_checks", "rubric", "figures_right")
                 if name in scores
             }
             rubric = scores.get("rubric")

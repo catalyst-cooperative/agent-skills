@@ -810,6 +810,34 @@ def test_rubric_is_the_fraction_of_assertions_met():
     assert result.metadata["criteria"] == ["Says A", "Says B", "Says C"]
 
 
+@pytest.mark.parametrize(
+    ("passes", "expected"), [((True, False), 1), ((False, True), 0), ((True, True), 1)]
+)
+def test_an_answer_with_a_wrong_figure_is_told_from_an_incomplete_one(
+    passes: tuple[bool, bool], expected: int
+):
+    criteria = ["Gives about 5 MW", "Says B"]
+    graded = state([], "9 MW", assertions=criteria, figures=criteria[:1])
+    judged = run_scorer(judge(verdicts(*passes)), graded, Target("ref"))
+    graded.scores = {"rubric": judged}
+    figures = run_scorer(skill_evals.figures_right(), graded, Target("ref"))
+    assert figures.value == expected
+
+
+def test_the_judge_is_told_how_close_figures_must_be():
+    answers = [
+        {"name": "mw", "value": 14924.3, "tolerance": 0.03},
+        {"name": "units", "value": 17, "tolerance": 0},
+    ]
+    assert "14,924 (3.0%). " in skill_evals.tolerances(answers)
+    assert "17" not in skill_evals.tolerances(answers)
+    prompt = skill_evals.judge_prompt(
+        state([], "1", answers=answers), "ref", ["Gives A"], "c0ffee"
+    )
+    assert "14,924 (3.0%)" in prompt
+    assert not skill_evals.tolerances([])
+
+
 def test_rubric_reads_json_wrapped_in_prose_or_a_fence():
     graded = state([], "An answer.", assertions=["Says A"])
     reply = f"Here is my grading:\n```json\n{verdicts(True)}\n```"
@@ -907,7 +935,7 @@ def test_judge_prompt_fences_each_field_with_the_nonce():
 def test_answers_are_judged_unless_turned_off():
     plain = skill_evals.skill_eval(skill="datapackage", judge=False)
     judged = skill_evals.skill_eval(skill="datapackage")
-    assert len(judged.scorer) == len(plain.scorer) + 1  # type: ignore[arg-type]
+    assert len(judged.scorer) == len(plain.scorer) + 2  # type: ignore[arg-type]
     assert judged.metadata["judge"] is True  # type: ignore[index]
 
 

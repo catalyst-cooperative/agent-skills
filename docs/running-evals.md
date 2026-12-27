@@ -228,6 +228,9 @@ It is the default because it costs very little, about a cent or two to grade eve
 It sees the question, the case's `expected_output`, the shell commands the agent ran, the final answer, and the assertions, and gives a verdict on each assertion.
 The commands help it tell a figure that was looked up from one that was guessed; it is told not to grade the route.
 The `rubric` score is the fraction of assertions met; a case with no assertions is judged on whether the answer matches its `expected_output`.
+The judge is also told how close each figure must be, from the `tolerance` of the case's `answers`.
+The `figures_right` score is 0 if the judge fails any assertion that gives one of those answers, and otherwise 1.
+It catches an answer that settles on a wrong figure but has the right one somewhere in it, which passes `case_checks`.
 Each field of the judge's prompt is wrapped in markers holding a random code, so that an answer cannot pass itself off as the judge's instructions.
 The judge runs at temperature 0.
 If its reply is empty or not the JSON it was asked for, it is asked again, up to three times in all.
@@ -359,8 +362,8 @@ The report has:
 Each run has one of four outcomes, and only the first is a pass:
 
 - 🟢 complete: it passed every automatic check, and met every point that the judge looks for.
-- 🟡 right, but incomplete: it passed every check, but missed a point.
-- 🔴 wrong: it failed a check.
+- 🟡 right, but incomplete: its figures are right and it passed every check, but it missed a point.
+- 🔴 wrong: it failed a check, or the judge says that a figure the case computes is wrong.
 - ⚫ no answer: an error or a limit ended it.
 
 A change is marked ✅ better or ❌ worse only if chance would give one as large less than 5% of the time.

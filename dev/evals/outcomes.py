@@ -28,9 +28,10 @@ def outcome(scores: Mapping[str, float], error: bool, limit: bool) -> str:
     """The color for a run, from its scores and whether something ended it early.
 
     A run without a rubric score counts as complete if it passes its checks,
-    because grading with a model can be turned off.
+    because grading with a model can be turned off. An answer is wrong if it fails
+    a check, or if the judge says that one of its computed figures is wrong.
     """
-    right = scores.get("case_checks", 0) >= 1
+    right = scores.get("case_checks", 0) >= 1 and scores.get("figures_right", 1) >= 1
     if right and scores.get("rubric", 1) >= 1 and not error:
         return COMPLETE
     if error or limit:

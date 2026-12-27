@@ -372,7 +372,7 @@ evals:
       - Suggests spot-checking the joined rows
     checks:
       - type: output_matches
-        pattern: "entity_utilities_pudl|utility_name_(?:pudl|eia|ferc1)"
+        pattern: "utility_name_(?:pudl|eia|ferc1)|entity_(?:utilities|companies)|assn_(?:eia|ferc1)_pudl_utilities|out_eia__yearly_utilities"
       - type: output_matches
         pattern: "utility_id_(?:pudl|eia|ferc1)"
     catalyst-cooperative:
@@ -1088,7 +1088,7 @@ evals:
       so it is an equally good source, even as reported.
     assertions:
       - Gives a peak of about {peak} MW
-      - Uses a demand series without the spike (EIA-930's adjusted or imputed demand, or FERC Form 714's reported or imputed demand), or notices and discards the spike
+      - Takes the peak from a demand series without the spike (EIA-930's adjusted or imputed demand, or FERC Form 714's reported or imputed demand), whether or not it mentions the spike, or else notices and discards the spike
     catalyst-cooperative:
       kind: compute
       difficulty: easy
@@ -1770,7 +1770,8 @@ evals:
     assertions:
       - Gives a peak of about {net_peak} MW for demand less wind and solar
       - Puts it on the evening of August 20, 2024, at about 8 pm Central time (7 to 8 pm)
-      - Says that it came later in the day than the peak in total demand, of about {gross_peak} MW
+      - Gives the peak in total demand as about {gross_peak} MW
+      - Says that the peak in demand less wind and solar came later in the day than the peak in total demand
     catalyst-cooperative:
       kind: compute
       difficulty: medium

@@ -41,6 +41,8 @@ def section(report: str, heading: str) -> str:
         ({"case_checks": 1, "rubric": 1}, False, False, COMPLETE),
         ({"case_checks": 1, "rubric": 0.5}, False, False, INCOMPLETE),
         ({"case_checks": 0.5, "rubric": 1}, False, False, WRONG),
+        ({"case_checks": 1, "rubric": 0.5, "figures_right": 1}, 0, 0, INCOMPLETE),
+        ({"case_checks": 1, "rubric": 0.5, "figures_right": 0}, 0, 0, WRONG),
         ({"case_checks": 1}, False, False, COMPLETE),
         ({"case_checks": 1, "rubric": 1}, False, True, COMPLETE),
         ({"case_checks": 0, "rubric": 0}, False, True, NO_ANSWER),
