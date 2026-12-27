@@ -7,10 +7,8 @@ skill stays the only copy of the text.
 import re
 from pathlib import Path
 
-REFERENCES = (
-    Path(__file__).resolve().parents[3]
-    / "plugins/catalyst-cooperative/skills/pudl/references"
-)
+SKILL = Path(__file__).resolve().parents[3] / "plugins/catalyst-cooperative/skills/pudl"
+REFERENCES = SKILL / "references"
 
 # Each guide's topic, the file it comes from, and the headings of its sections.
 # Leave out sections about things the server's tools don't do.
@@ -75,6 +73,33 @@ def for_tools(text: str) -> str:
     text = re.sub(r"\[([^\]]+)\]\((?!https?://)[^)]+\)", r"\1", text)
     text = re.sub(r"(?m)^---\n?", "", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+def passage(file: str, pattern: str) -> str:
+    """Part of one of the skill's files, given as the first group of a pattern."""
+    found = re.search(pattern, (SKILL / file).read_text(encoding="utf-8"))
+    if found is None:
+        raise ValueError(f"{file} no longer has {pattern}")
+    return found[1]
+
+
+def citation() -> str:
+    """How to cite PUDL."""
+    quoted = passage("SKILL.md", r"(?ms)\*\*Citation\*\*.*?\n\n((?:\s*>[^\n]*\n)+)")
+    return " ".join(re.sub(r"(?m)^\s*> ?", "", quoted).split())
+
+
+def locations() -> str:
+    """Where PUDL's files are, and which copy to use for what."""
+    text = (REFERENCES / "data-access.md").read_text(encoding="utf-8")
+    return for_tools(sections(text)["Core PUDL outputs"])
+
+
+def s3_setup() -> str:
+    """The DuckDB statement for reading PUDL's public files."""
+    return passage(
+        "references/data-access.md", r"(?s)```sql\n(CREATE OR REPLACE SECRET.*?\);)"
+    )
 
 
 def read_guide(topic: str) -> str:

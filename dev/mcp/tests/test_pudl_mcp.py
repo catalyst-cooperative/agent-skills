@@ -14,8 +14,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pudl_mcp"))
 
 import catalog
 import database
+import entities
+import ferc
 import guides
 import server
+
+import docs
 
 DESCRIPTION = """Annual time series of net metering by state.
 
@@ -46,11 +50,24 @@ Additional Details
 """
 
 DESCRIPTOR = {
+    "licenses": [{"name": "CC-BY-4.0", "title": "CC By 4.0", "path": "https://cc.org"}],
+    "sources": [
+        {
+            "name": "eia861",
+            "title": "EIA Form 861",
+            "path": "https://eia.gov/861",
+            "description": "Sales and more.",
+            "documentation": f"{docs.BASE}data_sources/eia861.html",
+            "license_raw": {"name": "pd", "title": "Public", "path": "https://pd.gov"},
+        }
+    ],
     "resources": [
         {
             "name": "core_eia861__yearly_net_metering",
             "path": "core_eia861__yearly_net_metering.parquet",
             "description": DESCRIPTION,
+            "sources": [{"title": "EIA Form 861"}],
+            "bytes": 2_500_000,
             "schema": {
                 "fields": [
                     {"name": "report_date", "type": "date"},
@@ -78,12 +95,28 @@ DESCRIPTOR = {
             "schema": {"fields": [{"name": "generator_id", "type": "string"}]},
         },
         {
+            "name": "core_eia923__entity_coalmine",
+            "path": "core_eia923__entity_coalmine.parquet",
+            "schema": {
+                "fields": [
+                    {"name": name, "type": "string"}
+                    for name in (
+                        "mine_id_pudl",
+                        "mine_name",
+                        "state",
+                        "mine_id_msha",
+                        "county_id_fips",
+                    )
+                ]
+            },
+        },
+        {
             "name": "out_plants",
             "path": "out_plants.parquet",
             "description": "Coal plants and batteries.",
             "schema": {"fields": [{"name": "plant_id", "type": "integer"}]},
         },
-    ]
+    ],
 }
 
 
@@ -99,6 +132,12 @@ def data(tmp_path_factory: pytest.TempPathFactory) -> Path:
             "t(tech_class, capacity_mw)"
         ),
         "core_eia860m__changelog_generators": "SELECT 'a' AS generator_id",
+        "core_eia923__entity_coalmine": (
+            "SELECT * FROM (VALUES (1, 'Black Thunder', 'WY', 4800977, '56005'), "
+            "(2, 'Black Butte & Leucite Hills', 'WY', 4801180, '56037'), "
+            "(3, 'Thunder Ridge', 'KY', 77, NULL)) "
+            "t(mine_id_pudl, mine_name, state, mine_id_msha, county_id_fips)"
+        ),
         "out_plants": "SELECT range AS plant_id FROM range(500)",
     }
     for name, sql in tables.items():
@@ -135,6 +174,10 @@ def test_every_tool_is_described_and_read_only(app: FastMCP):
         "describe_table",
         "column_values",
         "read_guide",
+        "find_entity",
+        "lookup_ferc",
+        "read_source_docs",
+        "get_data_access",
         "query",
     }
     for tool in found:
@@ -143,7 +186,7 @@ def test_every_tool_is_described_and_read_only(app: FastMCP):
 
 
 def test_descriptions_are_split_into_parts():
-    table = catalog.read_table(DESCRIPTOR["resources"][0])
+    table = catalog.read_table(DESCRIPTOR["resources"][0], {})
     assert table.summary == "Annual time series of net metering by state."
     assert (table.latest, table.source) == ("2024", "EIA Form 861 -- Annual Report")
     assert table.warnings == (
@@ -256,3 +299,154 @@ def test_a_slow_query_is_stopped(app: FastMCP):
     sql = "SELECT count(*) FROM range(10000000) a, range(10000000) b WHERE a <> b"
     text, failed = call(app, "query", sql=sql)
     assert failed and "stopped after 1 seconds" in text
+
+
+def test_find_entity_gives_every_id_for_a_name(app: FastMCP):
+    text, _ = call(app, "find_entity", name="black thunder")
+    assert "Black Thunder (WY): mine_id_pudl = 1; mine_id_msha = 4800977;" in text
+    assert "Thunder Ridge" not in text
+
+
+def test_find_entity_finds_a_name_from_an_id(app: FastMCP):
+    assert "Black Butte" in call(app, "find_entity", name="4801180")[0]
+
+
+def test_find_entity_says_when_a_match_is_only_partial(app: FastMCP):
+    text, _ = call(app, "find_entity", name="Blck Thunder")
+    assert text.startswith("Nothing matches 'Blck Thunder' in full.")
+    assert "Black Thunder" in text
+    assert "is called anything like" in call(app, "find_entity", name="Zorblatt")[0]
+
+
+def test_find_entity_can_be_limited_to_a_state(app: FastMCP):
+    text, _ = call(app, "find_entity", name="thunder", state="KY")
+    assert "Thunder Ridge" in text and "Black Thunder" not in text
+
+
+@pytest.mark.parametrize(
+    ("query", "name", "matches"),
+    [
+        ("PG&E", "Pacific Gas & Electric Co", True),
+        ("PG&E", "Portland General Electric", False),
+        ("TVA", "Tennessee Valley Authority", True),
+        ("Duke Energy", "Duke Energy Carolinas, LLC", True),
+        ("Duke Energy", "Duquesne Light Co", False),
+        ("tri state", "Tri-State G & T Assn, Inc", True),
+    ],
+)
+def test_names_match_as_people_write_them(query: str, name: str, matches: bool):
+    entity = entities.Entity("utility", (name,), {})
+    assert bool(entities.score(query, entity)) is matches
+
+
+def test_find_entity_uses_only_tables_and_columns_that_exist():
+    path = Path(__file__).parents[2] / "evals/data/pudl" / database.DESCRIPTOR
+    if not path.exists():
+        pytest.skip("needs PUDL's descriptor; see pixi run -e evals prepare-pudl-data")
+    known = catalog.Catalog.from_json(path.read_text())
+    directory = entities.Directory(database.Database(str(path.parent), known), known)
+    assert directory.kinds() == list(entities.KINDS)
+    for kind in entities.KINDS:
+        assert directory.load(kind, "georgia power")
+    for kind in entities.UNITS:
+        assert directory.units(kind, ["703"])[1]
+
+
+ACCOUNTS = [
+    {
+        "account": "571",
+        "description": "Maintenance of overhead lines",
+        "chart": "income",
+        "section": "Transmission",
+        "group": None,
+        "cfr_cite": "18 CFR Part 101",
+    },
+    {"account": "350", "description": None, "chart": "x", "reserved": True},
+]
+SCHEDULES = [
+    {
+        "schedule": "320",
+        "title": "Operating Expenses",
+        "description": None,
+        "pudl_tables": ["out_plants", "not_published"],
+        "ferc_accounts": ["571"],
+    }
+]
+
+
+@pytest.fixture
+def ferc_index(data: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """FERC indexes beside the tables, and no calls to the eCFR."""
+    (data / "ferc1_accounts.json").write_text(json.dumps(ACCOUNTS))
+    (data / "ferc1_schedules.json").write_text(json.dumps(SCHEDULES))
+    monkeypatch.setattr(ferc.FercIndex, "definition", lambda *_: "Includes labor.")
+
+
+@pytest.mark.usefixtures("ferc_index")
+def test_lookup_ferc_goes_from_an_account_to_its_tables(app: FastMCP):
+    text, _ = call(app, "lookup_ferc", query="account 571")
+    assert "571: Maintenance of overhead lines (Transmission)" in text
+    assert "Includes labor." in text
+    assert "Schedule 320, Operating Expenses" in text
+    assert "Tables: out_plants." in text
+
+
+@pytest.mark.usefixtures("ferc_index")
+def test_lookup_ferc_links_to_raw_data_that_has_no_table(app: FastMCP):
+    text, _ = call(app, "lookup_ferc", query="schedule 317", form="2")
+    assert "/nightly/ferc2_xbrl/gas_operation_and_maintenance_expense_317" in text
+
+
+def test_lookup_ferc_searches_by_topic(app: FastMCP):
+    assert "571" in call(app, "lookup_ferc", query="overhead line maintenance")[0]
+    assert "No Form 1" in call(app, "lookup_ferc", query="zebra")[0]
+    schedule, _ = call(app, "lookup_ferc", query="schedule 320")
+    assert "Operating Expenses" in schedule and "Accounts" not in schedule
+
+
+PAGE = """# EIA Form 861
+
+## Background
+
+### Who submits this data?
+
+All [utilities](eia860.html.md).
+
+## Notable Irregularities
+
+Some gaps.
+"""
+
+
+@pytest.fixture
+def page(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A documentation page, without the network."""
+
+    def read(self: docs.Docs, name: str) -> list[tuple[int, str, str]]:
+        return docs.split(PAGE)
+
+    monkeypatch.setattr(docs.Docs, "sections", read)
+
+
+@pytest.mark.usefixtures("page")
+def test_read_source_docs_gives_an_outline_then_a_section(app: FastMCP):
+    outline, _ = call(app, "read_source_docs", page="EIA-861")
+    assert "- Who submits this data?" in outline and "All utilities" not in outline
+    text, _ = call(app, "read_source_docs", page="eia861", section="background")
+    assert "All utilities." in text and "Some gaps." not in text
+    assert f"{docs.BASE}data_sources/eia861.html" in text
+
+
+def test_an_unknown_page_lists_the_others(app: FastMCP):
+    text, failed = call(app, "read_source_docs", page="nonsense")
+    assert failed and "eia861" in text and "entity_resolution" in text
+
+
+def test_get_data_access_gives_links_licenses_and_citation(app: FastMCP):
+    name = "core_eia861__yearly_net_metering"
+    text, _ = call(app, "get_data_access", table=name)
+    assert f"Download (2.5 MB): {ferc.NIGHTLY_URL}/{name}.parquet" in text
+    assert "CREATE OR REPLACE SECRET" in text
+    assert "EIA Form 861: Public (pd), https://pd.gov" in text
+    assert "CC By 4.0 (CC-BY-4.0)" in text
+    assert "doi.org/10.5281/zenodo.3653158" in text

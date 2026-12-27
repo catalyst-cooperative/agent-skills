@@ -135,6 +135,8 @@ class Table:
     grain: str = ""
     details: str = ""
     warnings: tuple[str, ...] = ()
+    size: int | None = None
+    sources: tuple[str, ...] = ()
 
     @property
     def use(self) -> str:
@@ -193,8 +195,10 @@ def split_description(text: str) -> dict[str, Any]:
     }
 
 
-def read_table(resource: dict[str, Any]) -> Table:
+def read_table(resource: dict[str, Any], sources: dict[str, Any]) -> Table:
     """A table, from its resource in the descriptor."""
+    # Some descriptors give a table's sources by title only.
+    names = {source["title"]: name for name, source in sources.items()}
     schema = resource["schema"]
     columns = tuple(
         Column(
@@ -217,6 +221,12 @@ def read_table(resource: dict[str, Any]) -> Table:
         primary_key=tuple(schema.get("primaryKey") or []),
         links=links,
         keywords=tuple(resource.get("keywords") or []),
+        size=resource.get("bytes"),
+        sources=tuple(
+            name
+            for s in resource.get("sources") or []
+            if (name := s.get("name") or names.get(s.get("title")))
+        ),
         **split_description(resource.get("description", "")),
     )
 
@@ -226,14 +236,19 @@ class Catalog:
     """Every table in a descriptor, with an index for searching them."""
 
     tables: dict[str, Table]
+    # The package's own details, and those of each source by its short name.
+    package: dict[str, Any] = field(default_factory=dict)
+    sources: dict[str, dict[str, Any]] = field(default_factory=dict)
     index: dict[str, Counter[str]] = field(default_factory=dict)
     rarity: dict[str, float] = field(default_factory=dict)
 
     @classmethod
     def from_json(cls, text: str) -> Catalog:
         """Read a descriptor and index its tables."""
-        tables = [read_table(r) for r in json.loads(text)["resources"]]
-        catalog = cls({table.name: table for table in tables})
+        package = json.loads(text)
+        sources = {s["name"]: s for s in package.get("sources") or [] if "name" in s}
+        tables = [read_table(r, sources) for r in package.pop("resources")]
+        catalog = cls({table.name: table for table in tables}, package, sources)
         catalog.index = {t.name: weigh(t) for t in tables}
         seen = Counter(word for words in catalog.index.values() for word in words)
         catalog.rarity = {
