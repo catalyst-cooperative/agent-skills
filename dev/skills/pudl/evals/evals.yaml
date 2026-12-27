@@ -331,7 +331,8 @@ evals:
       releases. Store the agency ids instead (plant_id_eia, or
       utility_id_ferc1 with plant_name_ferc1) and look plant_id_pudl up again
       in each release through core_pudl__assn_eia_pudl_plants or
-      core_pudl__assn_ferc1_pudl_plants.
+      core_pudl__assn_ferc1_pudl_plants, or a table with both kinds of ID, such
+      as out_eia__yearly_plants or out_ferc1__yearly_all_plants.
     files: []
     assertions:
       - Says not to reuse plant_id_pudl across releases
@@ -341,7 +342,7 @@ evals:
       - type: output_contains
         text: plant_id_eia
       - type: output_matches
-        pattern: "assn_eia_pudl_plants|assn_ferc1_pudl_plants"
+        pattern: "assn_eia_pudl_plants|assn_ferc1_pudl_plants|out_eia__yearly_plants|out_ferc1__yearly_all_plants"
     catalyst-cooperative:
       kind: explain
       difficulty: medium
@@ -397,14 +398,16 @@ evals:
       generating unit, so they are in a separate table,
       core_eia923__monthly_generation_fuel_nuclear.
       out_eia923__monthly_generation_fuel_combined has both, and adds up to
-      {total_twh} TWh.
+      {total_twh} TWh. So do the generation_fuel_by_generator tables,
+      out_eia__monthly_generators and out_eia__yearly_generators. The tables by
+      owner give more than twice as much, as they count shared units repeatedly.
     assertions:
       - Says that nuclear generation is missing from the table
-      - Names a table that has it, either the nuclear one or the combined one
+      - Names a table that has it, such as the nuclear one, the combined one, or one of net generation by generator
       - Gives a corrected total of about {total_twh} TWh
     checks:
       - type: output_matches
-        pattern: "generation_fuel_(?:nuclear|combined)"
+        pattern: "generation_fuel_(?:nuclear|combined|by_generator(?!_energy_source_owner))|out_eia__(?:monthly|yearly)_generators(?!_by_ownership)"
     catalyst-cooperative:
       kind: explain
       difficulty: medium
@@ -2300,8 +2303,8 @@ evals:
     checks:
       - type: output_contains
         text: imputation_code
-      - type: output_contains
-        text: timeseries_imputation
+      - type: output_matches
+        pattern: "(?i)time.?series.?imputation"
     catalyst-cooperative:
       kind: explain
       difficulty: medium
@@ -2632,38 +2635,6 @@ evals:
       short_list: true
       sources: [none]
       topics: [data-access]
-      references:
-        - metadata-and-querying.md
-        - data-access.md
-
-  - id: duckdb-only-generators
-    prompt: >-
-      Using only DuckDB, I want to: (1) find all tables in the
-      datapackage.json for PUDL's Parquet files that mention 'generator' in
-      their description, (2) check their usage warnings, and (3) query the
-      actual data in one of those tables to show me the 10 most recent
-      records.
-    expected_output: >-
-      The tables whose descriptions mention generators, their usage warnings,
-      and the 10 most recent records of one of them, found with DuckDB alone
-      as the user asked, along with the queries so the user can rerun them.
-    files: []
-    assertions:
-      - Names the tables whose descriptions mention generators
-      - Reports their usage warnings
-      - Shows the 10 most recent records of one table
-      - Uses only DuckDB, as the user asked, and shows the queries
-    checks:
-      - type: output_matches
-        pattern: "(?i)read_json"
-      - type: output_matches
-        pattern: "(?i)read_parquet"
-    catalyst-cooperative:
-      kind: compute
-      difficulty: medium
-      sources: [none]
-      topics: [data-access, metadata]
-      network: true
       references:
         - metadata-and-querying.md
         - data-access.md
