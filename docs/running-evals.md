@@ -339,6 +339,47 @@ A model that judges its own answers is loaded only once, but may be lenient with
 A different local judge must fit in memory along with the model it grades, or the server has to swap between them.
 Apart from the judge, `eval-models` uses a hosted model only if you name one.
 
+### Reading the results
+
+`eval-results` prints the results of an eval, always in the same format, as Markdown:
+
+```sh
+pixi run -e evals eval-results logs/new
+pixi run -e evals eval-results logs/new --before logs/old --title "Do the new tools help?" --names "Five tools" "Nine tools"
+```
+
+With `--before`, it compares the eval with an earlier one, using only the cases that both have.
+The report has:
+
+- **What was tested**, what it is compared with, and which settings were the same for both.
+- **A scorecard:** the answers that passed, the tokens the model read, the time it took and, on OpenRouter, what it cost.
+- **The cases** that changed or did not always pass, with a dot for each run. Those that always passed share one line.
+- **What went wrong** in each answer that did not pass, in the judge's words.
+
+Each run has one of four outcomes, and only the first is a pass:
+
+- 🟢 complete: it passed every automatic check, and met every point that the judge looks for.
+- 🟡 right, but incomplete: it passed every check, but missed a point.
+- 🔴 wrong: it failed a check.
+- ⚫ no answer: an error or a limit ended it.
+
+A change is marked ✅ better or ❌ worse only if chance would give one as large less than 5% of the time.
+Otherwise it is marked ❓.
+With three runs of a case, only going from none passing to all of them, or back, is a clear change.
+
+### Watching a run
+
+Leave this open in a terminal to see the progress of any eval running on your computer:
+
+```sh
+pixi run -e evals eval-watch
+```
+
+It shows how many runs have finished, how each one went, what is still running, and roughly how long is left.
+For models on OpenRouter, it also shows what the finished runs cost, including the judge, and what the whole eval is likely to.
+When an eval ends, it keeps the results on screen until the next one starts.
+Pass `--metadata title="Do the new tools help?"` to an eval to show that as its title, here and in its results.
+
 ### Comparing cases and groups
 
 To compare models across logs, by case or by group, give the report the logs or the directories that hold them:

@@ -70,6 +70,8 @@ def commands(
             *("--run-config", str(MODELS_DIR / f"{model}.yaml")),
             *("-T", f"skill={skill}", "-T", f"arm={arm}"),
             *("--log-dir", str(log_dir / model)),
+            # So that eval-watch can say why an answer failed as soon as it does.
+            *("--log-buffer", "1"),
             *options,
         ]
         for model in models

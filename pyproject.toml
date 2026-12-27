@@ -140,6 +140,7 @@ lychee = ">=0.24.2"
 inspect-ai = ">=0.3.298"
 openai = ">=3.74.1"
 duckdb = ">=2"
+rich = ">=15"
 
 [tool.pixi.feature.evals.tasks.test-evals]
 cmd = "pytest dev/evals/tests/ -v"
@@ -150,7 +151,8 @@ cmd = "python dev/evals/judge_agreement.py"
 description = "Compare the LLM judge with the deterministic checks in eval logs that have both scores"
 
 [tool.pixi.feature.evals.tasks.eval]
-cmd = "inspect eval dev/evals/skill_evals.py"
+# Write each run to the log at once, so that eval-watch can say why it failed.
+cmd = "inspect eval dev/evals/skill_evals.py --log-buffer 1"
 description = "Run the skill evals; pass Inspect options, e.g. -T skill=datapackage -T arm=without_skills"
 
 [tool.pixi.feature.evals.tasks.eval-triggers]
@@ -164,6 +166,14 @@ description = "Run the skill evals on several models in turn: every local memory
 [tool.pixi.feature.evals.tasks.prepare-pudl-data]
 cmd = "python dev/evals/prepare_pudl_data.py"
 description = "Get PUDL's tables for the eval cases marked data: true"
+
+[tool.pixi.feature.evals.tasks.eval-results]
+cmd = "python dev/evals/results.py"
+description = "Show an eval's results, and with --before, what changed since an earlier one"
+
+[tool.pixi.feature.evals.tasks.eval-watch]
+cmd = "python dev/evals/watch.py"
+description = "Show the progress of running evals in a terminal"
 
 [tool.pixi.feature.evals.tasks.eval-report]
 cmd = "python dev/evals/report.py"
