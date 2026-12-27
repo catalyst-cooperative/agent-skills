@@ -8,7 +8,7 @@ loaded and their speeds can be compared.
 
 Options after ``--`` go to every ``inspect eval``, for example::
 
-    pixi run -e evals eval-models local-8gb local-16gb -- -T network=true --epochs 5
+    pixi run -e evals eval-models local-16gb local-32gb -- -T network=true --epochs 5
 
 Answers are graded by the eval task's default judge, a cheap hosted model,
 unless ``--judge`` names another or ``-- -T judge=false`` turns grading off.

@@ -10,7 +10,7 @@ The prompts are those of the eval cases, without the notes that
 ``skill_evals.py`` adds on where PUDL's data is, and those in
 ``trigger-prompts.yaml``. For example::
 
-    pixi run -e evals eval-triggers --model openai-api/local/Qwen3.5-9B-oQ4e-mtp
+    pixi run -e evals eval-triggers --run-config dev/evals/models/local-16gb.yaml
 """
 
 import sys

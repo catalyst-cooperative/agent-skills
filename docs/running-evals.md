@@ -303,19 +303,22 @@ In a run of all 25 cases on a local Qwen4 model, judging its own answers, the ju
 ## Comparing models
 
 If every model passes every case, the evals can't show where performance breaks down.
-So we also run them on small open-weight models, chosen by how much memory the computer running them needs.
-Each memory tier has a run config in `dev/evals/models/`, from `local-8gb.yaml` to `local-128gb.yaml`, which names the model and its sampling settings.
+So we also run them on smaller open-weight models, chosen by how much memory they need.
+Each memory tier has a run config in `dev/evals/models/`, from `local-16gb.yaml` to `local-128gb.yaml`, which names the model and its sampling settings.
 The names describe the tier rather than the model, so commands stay the same when a better model replaces the one in a tier.
-Two tiers may hold the same model at different precisions, which shows what quantizing it costs.
+At present every tier runs Qwen4 35B, at different precisions, which shows what quantizing it costs.
+The tiers are for comparing models, not for choosing one to deploy, and the smallest needs a computer with more memory than its name says.
 A config without `local-` in its name, such as `openrouter-deepseek-flash.yaml`, is not a tier, and runs only when you name it.
+One of those, `qwen3.5-9b.yaml`, is a smaller and weaker model than any in the tiers, for seeing which cases and skills depend on a capable model.
 
 Run every tier, with and without each skill, or name the models you want:
 
 ```sh
 pixi run -e evals eval-models                                  # every local tier
-pixi run -e evals eval-models local-8gb local-16gb --skill pudl
+pixi run -e evals eval-models local-16gb local-32gb --skill pudl
+pixi run -e evals eval-models qwen3.5-9b                       # a weaker model
 pixi run -e evals eval-models --dry-run                        # print the commands only
-pixi run -e evals eval-models local-8gb -- -T network=true --epochs 5
+pixi run -e evals eval-models local-16gb -- -T network=true --epochs 5
 ```
 
 Models run one after another, smallest first.
@@ -366,8 +369,8 @@ If your server lists a model under another id, or you run another format of it s
 
 1. Edit the tier's file: the model id, everything under `metadata`, and the sampling settings its model card recommends for tool use.
     `weights_gb` is the memory the weights take when the model is loaded.
-    Aim for about 60% of the tier's memory or less.
-1. Run `pixi run -e evals test-evals`, which checks that the file is complete and that the weights leave room in the tier's memory for the model's context.
+    Aim for about 60% of the tier's memory or less, to leave room for the model's context.
+1. Run `pixi run -e evals test-evals`, which checks that the file is complete and that the weights are smaller than the tier's memory.
 1. Run one case with `pixi run -e evals eval-models <tier> --skill datapackage --arm with_skills -- -T cases=example-average-rainfall`, and check in the log that the model calls tools.
 
 A model in a tier should have a standard open license such as MIT or Apache 2.0, and call tools reliably.
@@ -413,7 +416,7 @@ Run the smallest set that answers your question:
 - After changing a skill's content, run only the `with_skills` arm. The baseline without the skill doesn't change with the skill, and takes at least as long, so reuse its logs until the cases, the model or the data change.
 - Run the short list, below, for several epochs. That says more than one epoch of every case, most of which a given model nearly always passes or nearly always fails.
 - If a change is about one subject, run the cases on that subject instead, chosen by `topics` or `sources`.
-- Use the 16 GB tier's model to look for better answers, as it has the most room to improve, and the 128 GB tier's to check tokens, time and limits.
+- Use the 16 GB tier's model while working on the skills, as it needs the least memory, and compare the scores and the tokens. Tokens measure how much work an answer takes on any computer; times don't.
 - Run everything only before a release, or to choose new cases for the short list.
 
 The short list is the 15 cases marked `short_list: true`, the ones that have told models and arms apart best for the time they take:
@@ -422,7 +425,7 @@ The short list is the 15 cases marked `short_list: true`, the ones that have tol
 pixi run -e evals eval-models local-16gb --arm with_skills -- -T short_list=true -T network=true -T data=remote --epochs 3
 ```
 
-One epoch of it with the skills takes the 16 GB tier's model about 45 minutes, and the 128 GB tier's about 11.
+One epoch of it with the skills takes the 16 GB or the 128 GB tier's model about 11 minutes on a fast laptop.
 [Hosted Qwen4](#qwen4-through-openrouter) takes 2 or 3, for about 6 cents.
 It covers each kind of question and most of the common data sources, and goes from cases that only the smallest model gets wrong to ones that the largest does.
 It leaves out holdouts, and says little about how a model does overall, as its cases are not typical ones.

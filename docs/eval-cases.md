@@ -136,8 +136,8 @@ The schema lists the values each field can have, which keeps two spellings of on
 
 `difficulty` is how often models get the names and numbers right, in runs with and without the skill, rather than how hard the case looks to a person:
 
-- `easy`: the 16 GB tier's model usually does.
-- `medium`: the 128 GB tier's model usually does, but the 16 GB tier's often doesn't.
+- `easy`: even a small model, of about 9 billion parameters, usually does.
+- `medium`: the 128 GB tier's model usually does, but a small one often doesn't.
 - `hard`: the 128 GB tier's model gets it wrong about a quarter of the time or more.
 
 For a new case, estimate it: expect `easy` if nothing misleading is in the way, and `hard` if a mistake gives a believable wrong answer with no sign of a problem.

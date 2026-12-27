@@ -1,0 +1,16 @@
+# Qwen3.5 9B, a weaker model to compare the tiers with. The tiers all run Qwen4
+# 35B, so they show what quantizing it costs, but not how a simpler model does.
+# This isn't a tier, so it runs only when you name it.
+#
+# We made this build, having found none without the vision encoder, which the
+# evals don't use.
+model: openai-api/local/Qwen3.5-9B-oQ8e-mtp-text
+metadata:
+  base_model: Qwen/Qwen3.5-9B
+  weights: catalyst-cooperative/Qwen3.5-9B-oQ8e-mtp-text
+  weights_gb: 9.8
+generate_config:
+  max_connections: 2
+  temperature: 1.0
+  top_p: 0.95
+  top_k: 20
