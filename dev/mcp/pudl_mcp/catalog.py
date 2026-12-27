@@ -139,10 +139,14 @@ class Table:
     sources: tuple[str, ...] = ()
 
     @property
+    def kind(self) -> str:
+        """The type of table, from its name, such as ``yearly`` or ``changelog``."""
+        return self.name.partition("__")[2].partition("_")[0]
+
+    @property
     def use(self) -> str:
-        """What this type of table is good for, from the type in its name."""
-        kind = self.name.partition("__")[2].partition("_")[0]
-        return PROPOSED["table_types"].get(kind, "")
+        """What this type of table is good for."""
+        return PROPOSED["table_types"].get(self.kind, "")
 
     @property
     def time_column(self) -> str | None:
@@ -155,7 +159,7 @@ class Table:
         return next((c for c in self.columns if c.name == name), None)
 
     def cautions(self) -> list[str]:
-        """What to know before using the rows: warnings, and any total rows."""
+        """What to know before using the rows: PUDL's warnings, and proposed ones."""
         totals = [
             PROPOSED["total_rows"].format(
                 column=c.name, values=" or ".join(map(repr, c.total_values))
@@ -163,7 +167,17 @@ class Table:
             for c in self.columns
             if c.total_values
         ]
-        return [*self.warnings, *totals]
+        found = [*self.warnings, *totals]
+        status = self.column("operational_status")
+        # In the table of gas storage, this column has other values.
+        if status and not status.values and self.column("capacity_mw"):
+            found.append(PROPOSED["generator_status"])
+        if self.kind == "changelog" and self.column("valid_until_date"):
+            found.append(PROPOSED["changelog_rows"])
+        annual = self.kind in ("yearly", "scd") and self.column("report_date")
+        if annual and "eia860" in self.sources:
+            found.append(PROPOSED["annual_rows"])
+        return found
 
 
 def flat(text: str) -> str:

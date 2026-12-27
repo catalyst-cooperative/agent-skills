@@ -3,7 +3,12 @@
     "changelog": "Use it for the history of reported values: each change and when it was reported, such as a delay, revision or cancellation, or plans that were delayed or revised."
   },
   "total_rows": "Rows where {column} is {values} already include amounts that are also in other rows. Use either the total rows or the detailed rows, never both, and check that the ones you use are there for every period and group you need.",
+  "generator_status": "Proposed and retired generators are included, along with their capacity. Unless you want them, keep only the rows where operational_status is 'existing', especially before adding up capacity.",
+  "changelog_rows": "There is a new row only when something changes, so the rows dated in one month are only the changes reported then. To see everything as it stood on a date, use the rows where report_date <= the date and valid_until_date > the date.",
+  "annual_rows": "Rows are dated January 1st, but describe the end of that year, or the latest month if the year isn't over. For example, a status, capacity or plan dated 2021-01-01 is as of the end of 2021, not the start. Amounts such as generation are for the whole year.",
   "columns": {
+    "planned_generator_retirement_date": "Only core_eia860m__changelog_generators records changes to this every month, so use it to see how plans have changed. In other tables it changes once a year.",
+    "current_planned_generator_operating_date": "Only core_eia860m__changelog_generators records changes to this every month, so use it to see how plans have changed. In other tables it changes once a year.",
     "generator_id": "Only unique within a plant, so always use it together with plant_id_eia.",
     "boiler_id": "Only unique within a plant, so always use it together with plant_id_eia.",
     "unit_id_eia": "Only unique within a plant, so always use it together with plant_id_eia.",

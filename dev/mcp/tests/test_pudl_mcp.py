@@ -197,6 +197,46 @@ def test_ids_that_repeat_between_plants_say_so_first():
     assert state.description == "US state."
 
 
+def cautions(name: str, *columns: dict[str, Any]) -> str:
+    """The warnings for a made-up table."""
+    fields = [{"type": "string", **column} for column in columns]
+    resource = {"name": name, "path": "a.parquet", "schema": {"fields": fields}}
+    return " ".join(catalog.read_table(resource, {}).cautions())
+
+
+def test_tables_with_generators_that_are_not_running_say_so():
+    status, capacity = {"name": "operational_status"}, {"name": "capacity_mw"}
+    assert "'existing'" in cautions("out_eia__yearly_generators", status, capacity)
+    # Gas storage has a column of the same name, with other values.
+    active = {**status, "constraints": {"enum": ["active", "inactive"]}}
+    assert not cautions("core_eia191__monthly_gas_storage", active, capacity)
+    assert not cautions("out_eia860__yearly_emissions_control_equipment", status)
+
+
+def test_a_changelog_says_how_to_see_everything_on_a_date():
+    until = {"name": "valid_until_date"}
+    found = cautions("core_eia860m__changelog_generators", until)
+    assert "report_date <= the date and valid_until_date > the date" in found
+    assert not cautions("core_sec10k__changelog_company_name", {"name": "company_name"})
+    assert not cautions("out_eia__yearly_generators", until)
+
+
+def test_annual_tables_say_that_they_describe_the_end_of_the_year():
+    def found(name: str, source: str) -> str:
+        resource = {
+            "name": name,
+            "path": "a.parquet",
+            "schema": {"fields": [{"name": "report_date", "type": "date"}]},
+            "sources": [{"name": source}],
+        }
+        return " ".join(catalog.read_table(resource, {}).cautions())
+
+    assert "end of that year" in found("out_eia__yearly_generators", "eia860")
+    assert "end of that year" in found("core_eia860__scd_generators", "eia860")
+    assert not found("out_eia__monthly_generators", "eia860")
+    assert not found("core_eia861__yearly_sales", "eia861")
+
+
 def test_descriptions_are_split_into_parts():
     table = catalog.read_table(DESCRIPTOR["resources"][0], {})
     assert table.summary == "Annual time series of net metering by state."
