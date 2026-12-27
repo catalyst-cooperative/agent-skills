@@ -339,12 +339,64 @@ def test_names_match_as_people_write_them(query: str, name: str, matches: bool):
     assert bool(entities.score(query, entity)) is matches
 
 
-def test_find_entity_uses_only_tables_and_columns_that_exist():
+def directory_of(*found: entities.Entity) -> entities.Directory:
+    """A directory that already holds these utilities, so it reads no tables."""
+    none: Any = None
+    return entities.Directory(none, none, {"utility": list(found)})
+
+
+def test_matches_that_still_report_come_first():
+    names = {"Duke Energy Lee": 0, "Duke Energy Progress - (NC)": 4, "Duke Energy": 0}
+    directory = directory_of(
+        *(entities.Entity("utility", (n,), {}, active=a) for n, a in names.items())
+    )
+    best, count = directory.find("Duke Energy", ["utility"], None, 2).matches["utility"]
+    assert [e.names[0] for e in best] == ["Duke Energy", "Duke Energy Progress - (NC)"]
+    assert count == 3
+
+
+def test_a_utility_is_found_in_the_states_it_sells_in():
+    note = "Cincinnati, retail sales in KY to 2025"
+    entity = entities.Entity("utility", ("Duke Energy Kentucky",), {}, "OH", note)
+    directory = directory_of(entity)
+    for state, found in {"OH": True, "ky": True, "IN": False}.items():
+        assert bool(directory.find("Duke", ["utility"], state, 5).matches) is found
+
+
+def test_numbers_that_only_pudl_uses_are_set_apart():
+    entity = entities.Entity(
+        "utility",
+        ("Georgia Power Co",),
+        {"utility_id_ferc1": ("295",), "company_id_ferc": ("C001553",)},
+    )
+    assert server.describe_entity(entity, frozenset(["utility_id_ferc1"])) == (
+        "Georgia Power Co: company_id_ferc = C001553. "
+        "PUDL's own numbers: utility_id_ferc1 = 295."
+    )
+
+
+@pytest.fixture(scope="module")
+def real() -> entities.Directory:
+    """A directory of the real PUDL data that the evals use."""
     path = Path(__file__).parents[2] / "evals/data/pudl" / database.DESCRIPTOR
     if not path.exists():
         pytest.skip("needs PUDL's descriptor; see pixi run -e evals prepare-pudl-data")
     known = catalog.Catalog.from_json(path.read_text())
-    directory = entities.Directory(database.Database(str(path.parent), known), known)
+    return entities.Directory(database.Database(str(path.parent), known), known)
+
+
+def test_a_utility_has_every_agencys_ids(real: entities.Directory):
+    [utility] = real.find("7140", ["utility"], "GA", 1).matches["utility"][0]
+    assert utility.ids["utility_id_eia"] == ("7140",)
+    assert utility.ids["company_id_ferc"] == ("C001553",)
+    assert utility.ids["central_index_key"] == ("0000041091",)
+    own = real.catalog.made_by_pudl()
+    assert {"utility_id_ferc1", "utility_id_pudl", "respondent_id_ferc714"} <= own
+    assert not own & {"utility_id_eia", "company_id_ferc", "respondent_id_ferc714_xbrl"}
+
+
+def test_find_entity_uses_only_tables_and_columns_that_exist(real: entities.Directory):
+    directory = real
     assert directory.kinds() == list(entities.KINDS)
     for kind in entities.KINDS:
         assert directory.load(kind, "georgia power")

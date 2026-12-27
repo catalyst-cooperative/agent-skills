@@ -287,6 +287,15 @@ class Catalog:
         """Names of tables like one that doesn't exist."""
         return [table.name for table, _ in self.search(name, 5)]
 
+    def made_by_pudl(self) -> frozenset[str]:
+        """The columns whose descriptions start by saying PUDL assigned the IDs."""
+        return frozenset(
+            column.name
+            for table in self.tables.values()
+            for column in table.columns
+            if re.match(r"[^.]*\b(PUDL-assigned|assigned PUDL)\b", column.description)
+        )
+
     def tables_in(self, sql: str) -> Iterator[Table]:
         """The tables a query names, each once."""
         for word in dict.fromkeys(re.findall(r"\w+", sql)):

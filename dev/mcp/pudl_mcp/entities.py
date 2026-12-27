@@ -3,7 +3,9 @@
 The names and IDs all come from PUDL's own tables. ``KINDS`` only says which
 tables link them, as one query for each kind of thing. Each query gives, in this
 order: every name it goes by (a list, the main one first), its IDs (a struct of
-lists), its state, and a few words to tell it from others with similar names.
+lists), its state, and a few words to tell it from others with similar names. A
+query can add a number that says how active the thing is, to put the most active
+first.
 """
 
 import difflib
@@ -43,32 +45,81 @@ KINDS: dict[str, Kind] = {
             "core_pudl__assn_ferc1_xbrl_pudl_utilities",
             "core_pudl__assn_ferc1_dbf_pudl_utilities",
             "core_eia860__scd_utilities",
+            "core_eia860__scd_generators",
+            "core_eia861__yearly_sales",
+            "core_ferc1__yearly_income_statements_sched114",
+            "core_ferc714__respondent_id",
+            "core_sec10k__assn_sec10k_filers_and_eia_utilities",
         ),
+        # One company can have several EIA IDs, of which only one reports sales,
+        # so say what each company reports, and put the most active EIA ID first.
         """
         WITH known AS (
             SELECT utility_id_pudl, utility_name_eia AS name, utility_id_eia,
-                NULL AS utility_id_ferc1, 1 AS rank
+                NULL AS utility_id_ferc1
             FROM core_pudl__assn_eia_pudl_utilities
             UNION ALL
-            SELECT utility_id_pudl, utility_name_ferc1, NULL, utility_id_ferc1, 2
+            SELECT utility_id_pudl, utility_name_ferc1, NULL, utility_id_ferc1
             FROM core_pudl__assn_ferc1_pudl_utilities
         ), latest AS (
             SELECT utility_id_eia, max_by(state, report_date) AS state,
                 max_by(city, report_date) AS city
             FROM core_eia860__scd_utilities GROUP BY 1
+        ), sales AS (
+            SELECT utility_id_eia, max(year(report_date)) AS sales,
+                string_agg(DISTINCT state, ' ' ORDER BY state) AS sales_states
+            FROM (
+                SELECT * FROM core_eia861__yearly_sales
+                QUALIFY report_date = max(report_date) OVER (
+                    PARTITION BY utility_id_eia)
+            ) GROUP BY 1
+        ), generators AS (
+            SELECT utility_id_eia, max(year(report_date)) AS generators
+            FROM core_eia860__scd_generators
+            WHERE operational_status = 'existing' GROUP BY 1
+        ), form1 AS (
+            SELECT utility_id_ferc1, max(report_year) AS form1
+            FROM core_ferc1__yearly_income_statements_sched114 GROUP BY 1
+        ), companies AS (
+            SELECT utility_id_pudl, list(name ORDER BY name) AS names, {
+                    utility_id_eia: list(utility_id_eia ORDER BY
+                        sales DESC NULLS LAST, generators DESC NULLS LAST,
+                        utility_id_eia),
+                    company_id_ferc: list(DISTINCT utility_id_ferc1_xbrl),
+                    utility_id_ferc1_xbrl: list(DISTINCT utility_id_ferc1_xbrl),
+                    utility_id_ferc1_dbf: list(DISTINCT utility_id_ferc1_dbf),
+                    central_index_key: list(DISTINCT central_index_key),
+                    utility_id_ferc1: list(DISTINCT utility_id_ferc1),
+                    respondent_id_ferc714: list(DISTINCT respondent_id_ferc714),
+                    utility_id_pudl: [utility_id_pudl]
+                } AS ids,
+                max_by(state, utility_id_eia) AS state,
+                max_by(city, utility_id_eia) AS city, max(sales) AS sales,
+                max_by(sales_states, sales) AS sales_states,
+                max(generators) AS generators, max(form1) AS form1
+            FROM known
+            LEFT JOIN latest USING (utility_id_eia)
+            LEFT JOIN sales USING (utility_id_eia)
+            LEFT JOIN generators USING (utility_id_eia)
+            LEFT JOIN form1 USING (utility_id_ferc1)
+            LEFT JOIN core_pudl__assn_ferc1_xbrl_pudl_utilities
+                USING (utility_id_ferc1)
+            LEFT JOIN core_pudl__assn_ferc1_dbf_pudl_utilities
+                USING (utility_id_ferc1)
+            LEFT JOIN core_sec10k__assn_sec10k_filers_and_eia_utilities
+                USING (utility_id_eia)
+            LEFT JOIN core_ferc714__respondent_id
+                ON respondent_id_ferc714_xbrl = utility_id_ferc1_xbrl
+            GROUP BY utility_id_pudl
         )
-        SELECT list(DISTINCT name ORDER BY name), {
-                utility_id_eia: list(DISTINCT utility_id_eia),
-                utility_id_ferc1: list(DISTINCT utility_id_ferc1),
-                utility_id_pudl: [utility_id_pudl],
-                utility_id_ferc1_xbrl: list(DISTINCT utility_id_ferc1_xbrl),
-                utility_id_ferc1_dbf: list(DISTINCT utility_id_ferc1_dbf)
-            }, max_by(state, utility_id_eia), max_by(city, utility_id_eia)
-        FROM known
-        LEFT JOIN latest USING (utility_id_eia)
-        LEFT JOIN core_pudl__assn_ferc1_xbrl_pudl_utilities USING (utility_id_ferc1)
-        LEFT JOIN core_pudl__assn_ferc1_dbf_pudl_utilities USING (utility_id_ferc1)
-        GROUP BY utility_id_pudl
+        SELECT names, ids, state, concat_ws(', ', city,
+                'retail sales in ' || sales_states || ' to ' || sales,
+                'generators to ' || generators,
+                'FERC Form 1 to ' || form1),
+            2 * coalesce(sales >= max(sales) OVER () - 1, false)::INT
+                + coalesce(generators >= max(generators) OVER () - 1, false)::INT
+                + coalesce(form1 >= max(form1) OVER () - 1, false)::INT
+        FROM companies
         """,
     ),
     "plant": Kind(
@@ -433,6 +484,15 @@ class Entity:
     ids: dict[str, tuple[str, ...]]
     state: str | None = None
     note: str | None = None
+    # How much it still reports. Only comparable within a kind.
+    active: int = 0
+
+    def is_in(self, state: str) -> bool:
+        """Whether it is based in a state, or its note says it does business there."""
+        return state in (
+            self.state or "",
+            *re.findall(r"\b[A-Z]{2}\b", self.note or ""),
+        )
 
 
 @dataclass
@@ -474,9 +534,9 @@ class Directory:
     def read(self, kind: str, sql: str) -> list[Entity]:
         """The entities that a query gives."""
         entities = []
-        for names, ids, state, note in self.database.run(sql, ALL_ROWS).rows:
+        for names, ids, state, note, *active in self.database.run(sql, ALL_ROWS).rows:
             kept = {
-                key: tuple(str(v) for v in values if v is not None)
+                key: tuple(dict.fromkeys(str(v) for v in values if v is not None))
                 for key, values in ids.items()
                 if values
             }
@@ -487,6 +547,7 @@ class Directory:
                     {key: values for key, values in kept.items() if values},
                     state,
                     note,
+                    *active,
                 )
             )
         return entities
@@ -520,7 +581,7 @@ class Directory:
             entity
             for entities in loaded
             for entity in entities
-            if not state or (entity.state or "").upper() == state.upper()
+            if not state or entity.is_in(state.upper())
         ]
         scores = {i: s for i, e in enumerate(pool) if (s := score(query, e))}
         found = Found()
@@ -529,8 +590,11 @@ class Directory:
             scores = nearest(query, pool)
 
         def order(i: int) -> tuple[Any, ...]:
-            # Of equal matches, those linked to more data are likelier to matter.
-            return -scores[i], -len(pool[i].ids), pool[i].names
+            # A name with every word of the query is no better for being shorter,
+            # so put those that still report, and are linked to more data, first.
+            entity, match = pool[i], scores[i]
+            rank = int(match) if found.exact else match
+            return -rank, -entity.active, -match, -len(entity.ids), entity.names
 
         for i in sorted(scores, key=order):
             entity = pool[i]

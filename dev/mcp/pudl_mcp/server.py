@@ -125,11 +125,19 @@ def describe_column(column: Column, limit: int) -> str:
     return line
 
 
-def describe_entity(entity: Entity) -> str:
-    """One line about an entity."""
+def describe_entity(entity: Entity, made_by_pudl: frozenset[str]) -> str:
+    """One line about an entity, with the IDs that only PUDL uses set apart."""
     name, *others = entity.names or ("(no name)",)
     about = ", ".join(part for part in (entity.state, entity.note) if part)
-    ids = "; ".join(f"{k} = {', '.join(v)}" for k, v in entity.ids.items())
+    official, own = [
+        "; ".join(
+            f"{key} = {', '.join(values)}"
+            for key, values in entity.ids.items()
+            if (key in made_by_pudl) is internal
+        )
+        for internal in (False, True)
+    ]
+    ids = ". ".join(filter(None, [official, own and f"PUDL's own numbers: {own}"]))
     also = f" Also called: {'; '.join(others[:6])}." if others else ""
     return f"{name}{f' ({about})' if about else ''}: {ids}.{also}"
 
@@ -146,6 +154,7 @@ def build_server(source: str = NIGHTLY, **limits: Any) -> FastMCP:
     directory = Directory(database, catalog)
     ferc = FercIndex(source)
     docs = Docs(catalog)
+    made_by_pudl = catalog.made_by_pudl()
     server = FastMCP("PUDL", instructions=INSTRUCTIONS)
 
     def find(name: str) -> Table:
@@ -315,7 +324,7 @@ def build_server(source: str = NIGHTLY, **limits: Any) -> FastMCP:
         state: Annotated[
             str | None, Field(description="Only in this state, such as GA")
         ] = None,
-        limit: Annotated[int, Field(ge=1, le=50)] = 8,
+        limit: Annotated[int, Field(ge=1, le=50)] = 10,
     ) -> str:
         """Find the IDs and codes for something by name, or the name for an ID.
 
@@ -326,8 +335,9 @@ def build_server(source: str = NIGHTLY, **limits: Any) -> FastMCP:
         cooling_system, give the plant's name or EIA ID and that kind.
 
         Similar names are often different companies, and one company can have
-        several IDs. Pick from the matches by state and kind, tell the user which
-        you picked, and then filter or join tables on IDs, not names.
+        several IDs. Pick from the matches by state, kind and what they report,
+        tell the user which you picked, and then filter or join tables on IDs, not
+        names. "PUDL's own numbers" only link PUDL's tables: no agency uses them.
         """
         try:
             if kind == "code":
@@ -350,17 +360,24 @@ def build_server(source: str = NIGHTLY, **limits: Any) -> FastMCP:
             )
         for key, (entities, count) in found.matches.items():
             more = (
-                f", first {len(entities)} of {count}" if count > len(entities) else ""
+                f" (first {len(entities)} of {count}; for the others, give a state, "
+                "a fuller name or a higher limit)"
+                if count > len(entities)
+                else ""
             )
             parts.append(
                 f"## {key}: {KINDS[key].label}{more}\n\n"
-                f"{bullets([describe_entity(e) for e in entities])}\n\n"
+                f"{bullets([describe(e) for e in entities])}\n\n"
                 f"From: {', '.join(KINDS[key].tables)}"
             )
         text = "\n\n".join(parts)
         if len(text) > MAX_OUTPUT:
             text = text[:MAX_OUTPUT] + "\n\n(Cut short; give a kind or state.)"
         return text
+
+    def describe(entity: Entity) -> str:
+        """One line about an entity."""
+        return describe_entity(entity, made_by_pudl)
 
     def list_codes(name: str, limit: int) -> str:
         """The codes that match, then the columns that allow this value."""
@@ -390,13 +407,13 @@ def build_server(source: str = NIGHTLY, **limits: Any) -> FastMCP:
         if not plants:
             return f"No plant with an EIA ID matches {name!r}."
         if count > 1 and len(plants) > 3 or not found.exact:
-            listed = bullets([describe_entity(plant) for plant in plants])
+            listed = bullets([describe(plant) for plant in plants])
             return f"Several plants could be {name!r}. Give one's EIA ID:\n\n{listed}"
         ids = [i for plant in plants for i in plant.ids["plant_id_eia"]]
         columns, rows = directory.units(kind, ids)
         if not rows:
             return f"{UNITS[kind][0]} lists no {kind} at {', '.join(ids)}."
-        listed = bullets([describe_entity(plant) for plant in plants])
+        listed = bullets([describe(plant) for plant in plants])
         table, _ = markdown_table(columns, rows)
         return (
             f"{listed}\n\n{table}\n\nFrom {UNITS[kind][0]}, most recent report of "
