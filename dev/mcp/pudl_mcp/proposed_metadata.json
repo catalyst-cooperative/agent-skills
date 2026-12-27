@@ -2,5 +2,16 @@
   "table_types": {
     "changelog": "Use it for the history of reported values: each change and when it was reported, such as a delay, revision or cancellation, or plans that were delayed or revised."
   },
-  "total_rows": "Rows where {column} is {values} already include amounts that are also in other rows. Use either the total rows or the detailed rows, never both, and check that the ones you use are there for every period and group you need."
+  "total_rows": "Rows where {column} is {values} already include amounts that are also in other rows. Use either the total rows or the detailed rows, never both, and check that the ones you use are there for every period and group you need.",
+  "columns": {
+    "generator_id": "Only unique within a plant, so always use it together with plant_id_eia.",
+    "boiler_id": "Only unique within a plant, so always use it together with plant_id_eia.",
+    "unit_id_eia": "Only unique within a plant, so always use it together with plant_id_eia.",
+    "unit_id_pudl": "Only unique within a plant, where units are numbered from 1, so always use it together with plant_id_eia.",
+    "cooling_id_eia": "Only unique within a plant, so always use it together with plant_id_eia.",
+    "stack_flue_id_eia": "Only unique within a plant, so always use it together with plant_id_eia.",
+    "stack_flue_id_pudl": "Only unique within a plant, so always use it together with plant_id_eia.",
+    "emissions_unit_id_epa": "Only unique within a plant, so always use it together with plant_id_epa.",
+    "generator_id_epa": "Only unique within a plant, so always use it together with plant_id_epa."
+  }
 }

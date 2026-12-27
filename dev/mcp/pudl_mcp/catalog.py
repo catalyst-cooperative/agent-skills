@@ -204,7 +204,16 @@ def read_table(resource: dict[str, Any], sources: dict[str, Any]) -> Table:
         Column(
             name=f["name"],
             type=f["type"],
-            description=flat(f.get("description", "")),
+            # The proposed text goes first, as a long description may be cut short.
+            description=" ".join(
+                filter(
+                    None,
+                    (
+                        PROPOSED["columns"].get(f["name"]),
+                        flat(f.get("description", "")),
+                    ),
+                )
+            ),
             unit=f.get("unit"),
             values=tuple(str(v) for v in f.get("constraints", {}).get("enum", [])),
         )

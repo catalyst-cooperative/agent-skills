@@ -185,6 +185,18 @@ def test_every_tool_is_described_and_read_only(app: FastMCP):
         assert tool.model_dump(by_alias=True)["annotations"]["readOnlyHint"] is True
 
 
+def test_ids_that_repeat_between_plants_say_so_first():
+    fields = [
+        {"name": "generator_id", "type": "string", "description": "Usually numeric."},
+        {"name": "state", "type": "string", "description": "US state."},
+    ]
+    resource = {"name": "a", "path": "a.parquet", "schema": {"fields": fields}}
+    generator, state = catalog.read_table(resource, {}).columns
+    assert generator.description.startswith("Only unique within a plant")
+    assert generator.description.endswith("plant_id_eia. Usually numeric.")
+    assert state.description == "US state."
+
+
 def test_descriptions_are_split_into_parts():
     table = catalog.read_table(DESCRIPTOR["resources"][0], {})
     assert table.summary == "Annual time series of net metering by state."
