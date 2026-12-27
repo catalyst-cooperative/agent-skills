@@ -22,8 +22,11 @@ It has nine read-only tools:
 ```sh
 pixi run -e mcp pudl-mcp                          # PUDL's nightly build, from S3
 pixi run -e mcp pudl-mcp --data <directory>       # a local copy of the Parquet files
+pixi run -e mcp pudl-mcp --release v2026.12.0     # one release's data, links and documentation
 pixi run -e mcp pudl-mcp --http                   # serve http://127.0.0.1:8765/mcp
 ```
+
+With `--today 2026-12-15`, SQL's current date is that day, which the evals use to keep "this year" from changing.
 
 Without `--http`, the server talks over standard input and output, so a client starts it.
 To add it to an app that keeps its servers in a JSON file, use the full path to this repository:

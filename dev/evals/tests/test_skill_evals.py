@@ -5,9 +5,11 @@ import hashlib
 import json
 import multiprocessing
 import re
+import shutil
 import sys
 from multiprocessing.sharedctypes import Synchronized
 from pathlib import Path
+from unittest.mock import patch
 
 import duckdb
 import pytest
@@ -27,6 +29,7 @@ from inspect_ai.tool import ToolCall, ToolDef, bash
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import judge_agreement
+import release
 import skill_evals
 
 
@@ -307,7 +310,8 @@ def test_task_skips_network_cases_by_default():
         "network": False,
         "data": "local",
         "judge": True,
-        "network_data": None,
+        "pudl_release": release.RELEASE,
+        "today": release.TODAY.isoformat(),
         "selected": {},
         "holdout": "skip",
         "short_list": False,
@@ -329,7 +333,6 @@ def test_network_flag_runs_network_cases_in_the_online_sandbox():
         assert sample.sandbox.config == str(skill_evals.SANDBOXES[kind])
     assert samples["reverse-foreign-keys"].metadata["sandbox"] == "online"  # type: ignore[index]
     assert samples["example-average-rainfall"].metadata["sandbox"] == "offline"  # type: ignore[index]
-    assert task.metadata["network_data"] == skill_evals.NETWORK_DATA  # type: ignore[index]
 
 
 def with_query(query: str, **spec) -> dict:
@@ -905,7 +908,7 @@ def test_a_readable_reply_is_not_asked_for_again():
 @pytest.fixture
 def pudl_tables(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Stand in for PUDL's tables, which tests can't count on having."""
-    (tmp_path / "pudl_parquet_datapackage.json").write_text("{}")
+    shutil.copy(release.FIXTURE, tmp_path)
     monkeypatch.setattr(skill_evals, "PUDL_DATA", tmp_path)
     monkeypatch.setattr(skill_evals, "run_queries", lambda *args: [])
 
@@ -918,6 +921,40 @@ def test_the_mcp_arm_has_no_sandbox_and_no_cases_about_the_users_files():
     assert all(sample.sandbox is None for sample in task.dataset)
     assert "hourly-tables-pandas" not in ids  # comes with a descriptor
     assert "coal-retirements" in ids  # marked network: true
+
+
+def test_the_agent_and_judge_are_told_the_fixed_date():
+    task = skill_evals.skill_eval(skill="datapackage")
+    with patch.object(skill_evals, "react", wraps=skill_evals.react) as agent:
+        skill_evals.skill_eval(skill="datapackage")
+    assert agent.call_args.kwargs["prompt"].instructions == release.DATE_NOTE
+    assert task.metadata["today"] in skill_evals.judge_prompt(  # type: ignore[index]
+        state([], "An answer."), "ref", ["Says A"], "c0ffee"
+    )
+
+
+def test_tables_from_another_build_are_refused(tmp_path: Path):
+    with pytest.raises(FileNotFoundError, match="prepare-pudl-data"):
+        release.check_release(tmp_path)
+    (tmp_path / release.DESCRIPTOR).write_text('{"git_sha": "another"}')
+    with pytest.raises(ValueError, match="--force"):
+        release.check_release(tmp_path)
+
+
+def test_cases_only_read_the_fixed_release():
+    for case in skill_evals.load_cases("pudl"):
+        ours = skill_evals.extensions(case)
+        specs = [ours.get(field, {}) for field in ("answers", "traps", "context")]
+        read = [spec["query"] for group in specs for spec in group.values()]
+        for text in [*read, *(case.get("files") or [])]:
+            assert "nightly" not in text and "stable/" not in text
+            assert set(re.findall(r"v20\d\d\.\d+\.\d+", text)) <= {release.RELEASE}
+
+
+@pytest.mark.parametrize("text", ["fell 8.8%", "-8.8%", "\N{MINUS SIGN}8.8%"])
+def test_a_fall_counts_however_it_is_written(text: str):
+    assert skill_evals.contains_answer(text, 8.887, 0.01, percent=True)
+    assert not skill_evals.contains_answer(text, 9.8, 0.01, percent=True)
 
 
 def test_the_mcp_arm_is_only_for_pudl():

@@ -118,16 +118,28 @@ A case must match every group argument given, and any one of the values in each.
 ## PUDL's data
 
 Most of the `pudl` cases answer questions from PUDL's tables, which the sandbox mounts read-only from `dev/evals/data/pudl`.
-Put them there once:
+They come from one fixed release of PUDL, and the agent and the judge are told that it is a fixed day soon after that release.
+That keeps "this year" and the right answers the same however long ago the release was, and makes runs comparable.
+Both are set in `dev/evals/release.py`, and each log records them.
+
+Put the tables there once:
 
 ```sh
-pixi run -e evals prepare-pudl-data --from-dir $PUDL_OUTPUT/parquet   # from PUDL outputs you have
-pixi run -e evals prepare-pudl-data --release v2026.12.0              # or a download, about 12 GB
+pixi run -e evals prepare-pudl-data                          # a download, about 12 GB
+pixi run -e evals prepare-pudl-data --from-dir <directory>   # or from a copy of the release you have
 ```
 
-The first makes copies that take no more disk space where the file system supports it.
-Run it again with `--force` to move to newer data; the correct answers are computed from the same files, so they follow.
-Compare results only between runs that used the same data.
+The second makes copies that take no more disk space where the file system supports it.
+An eval won't start with tables from any other build.
+
+To move to a newer release:
+
+1. Change the release and the day in `dev/evals/release.py`.
+1. Add the release's descriptor to the [fixtures](eval-cases.md#fixtures), and update the release's name in the cases.
+1. Run `prepare-pudl-data --force`. The correct answers are computed from the tables, so they follow.
+1. Review the cases that name a year, or that ask about the latest data.
+
+Compare results only between runs that used the same release.
 
 ## Network cases
 
@@ -141,18 +153,18 @@ pixi run -e evals eval -T skill=pudl -T network=true -T data=remote
 ```
 
 With `data=remote`, the cases that use PUDL's data are network cases too.
-The correct answers are still computed from the tables in `dev/evals/data/pudl`, so those should be recent.
+The correct answers are still computed from the tables in `dev/evals/data/pudl`, and the agent is pointed to the same release.
 
-Every `pudl` case that runs online ends with the same link to PUDL's [data access page](https://docs.catalyst.coop/pudl/en/nightly/data_access.html), since a user who asks about PUDL can usually point to something of ours.
+Every `pudl` case that runs online ends with the same link to PUDL's [data access page](https://docs.catalyst.coop/pudl/en/v2026.12.0/data_access.html) for the release, since a user who asks about PUDL can usually point to something of ours.
 Finding the right table and reading it are still up to the agent.
 
 Each network case runs in its own sandbox from `dev/evals/sandbox/compose-online.yaml`, the same image as the offline sandbox but with unrestricted network access; the other cases still run offline.
 An allowlist of the hosts the skills use may replace unrestricted access later.
 
 The `datapackage` network cases read real data packages, each pinned to a commit so that it doesn't change.
-The `pudl` ones read PUDL's nightly build outputs, which is what the skills tell agents to use.
-Nightly data changes, so a case's answer can change too.
-A case whose correct answer depends on the data gives a [query](eval-cases.md#computed-answers) that computes it from the data when the eval starts, rather than storing a number that would go stale.
+The `pudl` ones ask for the fixed release, though the skill and PUDL's own pages mostly link to the nightly build.
+Other websites show what they say now, so a case shouldn't depend on one that changes.
+A case whose correct answer depends on the data gives a [query](eval-cases.md#computed-answers) that computes it from the data when the eval starts, rather than storing a number.
 
 Limits are short, so that a slow approach fails quickly instead of holding up a run: each shell command may take 60 seconds, and each sample 10 minutes of working time.
 Each sample may also use 2 million tokens, which bounds what a sample costs on a paid model.

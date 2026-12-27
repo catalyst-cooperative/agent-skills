@@ -6,6 +6,7 @@ import sys
 import urllib.request
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -49,6 +50,7 @@ class FercIndex:
     """The accounts and schedules of each form, read when first needed."""
 
     source: str
+    today: date | None = None
     _read: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     _regulations: dict[str, str] = field(default_factory=dict)
 
@@ -109,15 +111,15 @@ class FercIndex:
         import fetch_ferc_account as ecfr
 
         try:
-            date = ecfr.latest_ecfr_date()
+            day = str(self.today or ecfr.latest_ecfr_date())
             part = ecfr.PARTS[form]
             if form == "60":
                 sections = ecfr.form60_sections(account, self.records("60", "accounts"))
                 return "\n\n".join(
-                    ecfr.to_text(ecfr.fetch_xml(date, part, s)) for s in sections
+                    ecfr.to_text(ecfr.fetch_xml(day, part, s)) for s in sections
                 )
             if form not in self._regulations:
-                self._regulations[form] = ecfr.fetch_xml(date, part)
+                self._regulations[form] = ecfr.fetch_xml(day, part)
             return ecfr.account_text(self._regulations[form], account)
         except OSError, SystemExit:
             return None

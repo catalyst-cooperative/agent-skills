@@ -6,6 +6,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -112,6 +113,8 @@ class Column:
     description: str
     unit: str | None = None
     values: tuple[str, ...] = ()
+    # The table that explains the column's codes, if it has them.
+    codes: str | None = None
 
     @property
     def total_values(self) -> list[str]:
@@ -131,6 +134,7 @@ class Table:
     links: tuple[str, ...] = ()
     keywords: tuple[str, ...] = ()
     latest: str = ""
+    processing: str = ""
     source: str = ""
     grain: str = ""
     details: str = ""
@@ -166,6 +170,12 @@ class Table:
         """The column with this name, if there is one."""
         return next((c for c in self.columns if c.name == name), None)
 
+    def explain(self, warning: str) -> str:
+        """A warning, or proposed text that says more about this table's case."""
+        if "redacted" in warning and self.column("fuel_cost_per_mmbtu"):
+            return PROPOSED["redacted_prices"][self.name.partition("_")[0]]
+        return warning
+
     def cautions(self) -> list[str]:
         """What to know before using the rows: PUDL's warnings, and proposed ones."""
         totals = [
@@ -175,7 +185,18 @@ class Table:
             for c in self.columns
             if c.total_values
         ]
-        found = [*self.warnings, *totals]
+        found = [*map(self.explain, self.warnings), *totals]
+        for plant in ("plant_id_eia", "plant_id_epa"):
+            ids = [
+                c.name
+                for c in self.columns
+                if PROPOSED["component_ids"].get(c.name) == plant
+            ]
+            if ids and self.column(plant):
+                columns = " or ".join(ids)
+                found.append(
+                    PROPOSED["component_rows"].format(columns=columns, plant=plant)
+                )
         status = self.column("operational_status")
         # In the table of gas storage, this column has other values.
         if status and not status.values and self.column("capacity_mw"):
@@ -186,6 +207,33 @@ class Table:
             columns = ", ".join(monthly)
             found.append(PROPOSED["mixed_periods"].format(columns=columns))
         return found
+
+
+def unfinished_year(table: Table, last: str | None, today: date) -> list[str]:
+    """What to know about the latest year, if the table's data stops partway.
+
+    ``last`` is the table's last date. Annual tables have only one per year, so it
+    says nothing about how much of the year they cover.
+    """
+    found = re.match(r"(\d{4})-(\d\d)(?:-(\d\d))?", last or "")
+    period = PROPOSED["periods"].get(table.name) or PROPOSED["periods"].get(table.kind)
+    if not found or period not in ("monthly", "hourly"):
+        return []
+    year, month, day = found.groups()
+    # Some monthly tables already have rows, with no values, for the whole year.
+    ahead = period == "monthly" and f"{year}-{month}" >= f"{today:%Y-%m}"
+    # The last hours of a year in UTC fall on the next January 1st.
+    if not ahead and month == "12" and (period == "monthly" or day == "31"):
+        return []
+    if period == "hourly" and (month, day) == ("01", "01"):
+        return []
+    # A month's date is its first day, which would seem to leave the month out.
+    through = f"{year}-{month}" if period == "monthly" else found.group()
+    text = PROPOSED["empty_months" if ahead else "partial_year"]
+    notes = [text.format(year=year, last=through)]
+    if "eia923__" in table.name and table.column("data_maturity"):
+        notes.append(PROPOSED["annual_filers"])
+    return notes
 
 
 def table_kind(name: str) -> str:
@@ -200,8 +248,11 @@ def describe_field(field: dict[str, Any], table: str) -> str:
         periods = PROPOSED["periods"]
         period = periods.get(table) or periods.get(table_kind(table))
         return PROPOSED["report_date"].get(period, description)
+    proposed = PROPOSED["columns"].get(name, "")
+    if not proposed and (plant := PROPOSED["component_ids"].get(name)):
+        proposed = PROPOSED["component_id"].format(plant=plant)
     # The proposed text goes first, as a long description may be cut short.
-    return f"{PROPOSED['columns'].get(name, '')} {description}".strip()
+    return f"{proposed} {description}".strip()
 
 
 def flat(text: str) -> str:
@@ -218,12 +269,14 @@ def split_description(text: str) -> dict[str, Any]:
     parts = {
         label: flat(body)
         for label, body in re.findall(
-            r"(?ms)^(Most-recent data|Source|Primary key):\n(.*?)(?=^\S|\Z)", main
+            r"(?ms)^(Most-recent data|Processing|Source|Primary key):\n(.*?)(?=^\S|\Z)",
+            main,
         )
     }
     return {
         "summary": flat(main.strip().split("\n\n")[0]),
         "latest": parts.get("Most-recent data", ""),
+        "processing": parts.get("Processing", ""),
         "source": parts.get("Source", ""),
         "grain": parts.get("Primary key", ""),
         "details": flat(details.lstrip("^\n")),
@@ -238,6 +291,11 @@ def read_table(resource: dict[str, Any], sources: dict[str, Any]) -> Table:
     # Some descriptors give a table's sources by title only.
     names = {source["title"]: name for name, source in sources.items()}
     schema = resource["schema"]
+    codes = {
+        key["fields"][0]: key["reference"]["resource"]
+        for key in schema.get("foreignKeys") or []
+        if len(key["fields"]) == 1 and "__codes_" in key["reference"]["resource"]
+    }
     columns = tuple(
         Column(
             name=f["name"],
@@ -245,6 +303,7 @@ def read_table(resource: dict[str, Any], sources: dict[str, Any]) -> Table:
             description=describe_field(f, resource["name"]),
             unit=f.get("unit"),
             values=tuple(str(v) for v in f.get("constraints", {}).get("enum", [])),
+            codes=codes.get(f["name"]),
         )
         for f in schema["fields"]
     )

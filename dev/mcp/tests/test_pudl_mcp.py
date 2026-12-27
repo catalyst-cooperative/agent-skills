@@ -3,6 +3,7 @@
 import asyncio
 import json
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,10 @@ DESCRIPTION = """Annual time series of net metering by state.
 
 Most-recent data:
   2024
+
+Processing:
+  Data has been cleaned
+  but not normalized.
 
 Source:
   EIA Form 861 -- Annual Report
@@ -119,6 +124,8 @@ DESCRIPTOR = {
     ],
 }
 
+TODAY = date(2026, 12, 15)
+
 
 @pytest.fixture(scope="module")
 def data(tmp_path_factory: pytest.TempPathFactory) -> Path:
@@ -204,6 +211,48 @@ def cautions(name: str, *columns: dict[str, Any]) -> str:
     return " ".join(catalog.read_table(resource, {}).cautions())
 
 
+def test_a_column_of_codes_names_the_table_that_explains_them():
+    link = {
+        "fields": ["data_maturity"],
+        "reference": {"resource": "core_pudl__codes_data_maturities"},
+    }
+    fields = [{"name": n, "type": "string"} for n in ("data_maturity", "state")]
+    schema = {"fields": fields, "foreignKeys": [link]}
+    resource = {"name": "a", "path": "a.parquet", "schema": schema}
+    coded, plain = catalog.read_table(resource, {}).columns
+    assert "core_pudl__codes_data_maturities" in server.describe_column(coded, 100)
+    assert "Join" not in server.describe_column(plain, 100)
+
+
+def test_tables_say_which_ids_need_the_plants_id_too():
+    plant, unit = {"name": "plant_id_eia"}, {"name": "generator_id"}
+    found = cautions("out_eia__yearly_generators", plant, unit, {"name": "boiler_id"})
+    assert "generator_id or boiler_id is only unique within a plant" in found
+    assert "join on plant_id_eia as well" in found
+    assert not cautions("out_eia__yearly_plants", plant)
+    # There is nothing to join on without the plant's own ID.
+    assert not cautions("a__b", unit)
+
+
+@pytest.mark.parametrize(
+    ("table", "column", "expected"),
+    [
+        ("core_eia923__fuel_receipts_costs", "fuel_cost_per_mmbtu", "representative"),
+        ("out_eia923__yearly_fuel_receipts_costs", "fuel_cost_per_mmbtu", "filled in"),
+        ("core_eia861__yearly_operational_data_misc", "sales_mwh", "been redacted"),
+    ],
+)
+def test_redacted_prices_are_explained(table: str, column: str, expected: str):
+    resource = {
+        "name": table,
+        "path": "a.parquet",
+        "description": "Fuel.\n\nUsage Warnings\n^^^\n\n* Some values have been redacted.",
+        "schema": {"fields": [{"name": column, "type": "number"}]},
+    }
+    (found,) = catalog.read_table(resource, {}).cautions()
+    assert expected in found
+
+
 def test_tables_with_generators_that_are_not_running_say_so():
     status, capacity = {"name": "operational_status"}, {"name": "capacity_mw"}
     assert "'existing'" in cautions("out_eia__yearly_generators", status, capacity)
@@ -256,6 +305,53 @@ def test_key_columns_have_one_date_at_most(key: list[str], expected: list[str]):
     assert [column.name for column in columns] == expected
 
 
+@pytest.mark.parametrize(
+    ("table", "last", "through"),
+    [
+        ("out_eia923__monthly_generation", "2026-08-01", "2026-08,"),
+        ("out_eia923__monthly_generation", "2025-12-01", None),
+        ("core_epacems__hourly_emissions", "2026-10-01 08:00:00", "2026-10-01,"),
+        ("core_epacems__hourly_emissions", "2025-12-31 23:00:00", None),
+        # The last hours of 2025 in the western US, in UTC.
+        ("core_epacems__hourly_emissions", "2026-01-01 07:00:00", None),
+        # An annual table's dates don't say how much of the year they cover.
+        ("out_eia__yearly_generators", "2026-01-01", None),
+        ("out_eia923__monthly_generation", None, None),
+    ],
+)
+def test_a_year_that_is_not_over_is_pointed_out(
+    table: str, last: str | None, through: str | None
+):
+    resource = {"name": table, "path": "a.parquet", "schema": {"fields": []}}
+    found = catalog.unfinished_year(catalog.read_table(resource, {}), last, TODAY)
+    assert bool(found) is bool(through)
+    assert not through or f"only runs through {through}" in found[0]
+
+
+def test_eia_923_says_that_annual_filers_are_missing():
+    resource = {
+        "name": "out_eia923__monthly_generation",
+        "path": "a.parquet",
+        "schema": {"fields": [{"name": "data_maturity", "type": "string"}]},
+    }
+    _, filers = catalog.unfinished_year(
+        catalog.read_table(resource, {}), "2026-08-01", TODAY
+    )
+    assert "once a year" in filers
+
+
+def test_rows_for_months_to_come_are_empty():
+    resource = {
+        "name": "out_eia923__monthly_generation",
+        "path": "a.parquet",
+        "schema": {"fields": []},
+    }
+    table = catalog.read_table(resource, {})
+    (note,) = catalog.unfinished_year(table, "2026-12-01", TODAY)
+    assert "those are empty" in note
+    assert not catalog.unfinished_year(table, "2025-12-01", TODAY)
+
+
 def test_a_table_of_mixed_periods_lists_its_monthly_columns():
     found = cautions("out_eia__monthly_generators", {"name": "report_date"})
     assert "Only these columns are monthly: capacity_factor, " in found
@@ -266,6 +362,7 @@ def test_descriptions_are_split_into_parts():
     table = catalog.read_table(DESCRIPTOR["resources"][0], {})
     assert table.summary == "Annual time series of net metering by state."
     assert (table.latest, table.source) == ("2024", "EIA Form 861 -- Annual Report")
+    assert table.processing == "Data has been cleaned but not normalized."
     assert table.warnings == (
         "Some years use a different definition.",
         "See the docs (https://example.com/docs).",
@@ -490,6 +587,14 @@ def test_find_entity_uses_only_tables_and_columns_that_exist(real: entities.Dire
         assert directory.units(kind, ["703"])[1]
 
 
+def test_the_ids_of_plants_parts_are_columns_beside_their_plants(
+    real: entities.Directory,
+):
+    tables = [{c.name for c in t.columns} for t in real.catalog.tables.values()]
+    for component, plant in catalog.PROPOSED["component_ids"].items():
+        assert any({component, plant} <= columns for columns in tables), component
+
+
 def test_the_columns_listed_as_monthly_are_the_ones_that_are(
     real: entities.Directory,
 ):
@@ -611,6 +716,17 @@ def test_read_source_docs_gives_an_outline_then_a_section(app: FastMCP):
 def test_an_unknown_page_lists_the_others(app: FastMCP):
     text, failed = call(app, "read_source_docs", page="nonsense")
     assert failed and "eia861" in text and "entity_resolution" in text
+
+
+def test_a_fixed_release_and_date_replace_the_current_ones(data: Path):
+    fixed = server.build_server(str(data), "v2026.12.0", date(2026, 12, 15))
+    name = "core_eia861__yearly_net_metering"
+    text, _ = call(fixed, "get_data_access", table=name)
+    assert f"pudl.catalyst.coop/v2026.12.0/{name}.parquet" in text
+    assert "pudl.catalyst.coop/nightly" not in text
+    sql = "SELECT current_date, today(), now()::DATE, current_timestamp::DATE"
+    text, _ = call(fixed, "query", sql=sql)
+    assert "| 2026-12-15 | 2026-12-15 | 2026-12-15 | 2026-12-15 |" in text
 
 
 def test_get_data_access_gives_links_licenses_and_citation(app: FastMCP):

@@ -16,6 +16,7 @@ class Docs:
     """The pages that PUDL's metadata and the ``pudl`` skill link to."""
 
     catalog: Catalog
+    release: str = "nightly"
     _text: dict[str, str] = field(default_factory=dict)
 
     def pages(self) -> dict[str, str]:
@@ -34,7 +35,7 @@ class Docs:
 
     def sections(self, page: str) -> list[tuple[int, str, str]]:
         """The level, heading and text of each section of a page."""
-        url = self.pages()[page]
+        url = self.pages()[page].replace("/nightly/", f"/{self.release}/")
         if page not in self._text:
             # The site turns away Python's default client name.
             request = urllib.request.Request(

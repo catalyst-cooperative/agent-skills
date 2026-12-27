@@ -4,6 +4,7 @@ import threading
 import time
 import urllib.request
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,9 @@ from catalog import Catalog, Table
 
 NIGHTLY = "s3://pudl.catalyst.coop/nightly"
 REGION = "us-west-2"
+# SQL's names for the current date and time, which ``today`` replaces.
+DATES = ("current_date", "today")
+TIMES = ("now", "current_timestamp", "get_current_timestamp", "current_localtimestamp")
 DESCRIPTOR = "pudl_parquet_datapackage.json"
 
 
@@ -51,10 +55,12 @@ class Database:
         timeout: float = 45,
         memory: str = "4GB",
         threads: int = 4,
+        today: date | None = None,
     ) -> None:
         """Open a database on the tables in ``source``, then lock it down."""
         remote = source.startswith("s3://")
         self.source = source.rstrip("/") if remote else str(Path(source).resolve())
+        self._coverage: dict[str, tuple[int, str | None, str | None]] = {}
         self.catalog = catalog
         self.timeout = timeout
         self._ready: set[str] = set()
@@ -78,6 +84,9 @@ class Database:
                 f"SET GLOBAL ca_cert_file = {literal(certifi.where())}",
                 f"SET allowed_paths = [{literal(certifi.where())}]",
             ]
+        if today:
+            setup += [f"CREATE MACRO {f}() AS DATE '{today}'" for f in DATES]
+            setup += [f"CREATE MACRO {f}() AS TIMESTAMPTZ '{today}'" for f in TIMES]
         # The order matters: the last two make all the settings final.
         setup += [
             f"SET allowed_directories = [{literal(self.source + '/')}]",
@@ -108,6 +117,8 @@ class Database:
         They come from the statistics in the Parquet file's footer. Scanning a
         billion rows for them on S3 would take minutes.
         """
+        if table.name in self._coverage:
+            return self._coverage[table.name]
         path = literal(f"{self.source}/{table.path}")
         column = literal(table.time_column or "")
         sql = (
@@ -116,7 +127,8 @@ class Database:
             f"FROM parquet_metadata({path}) WHERE path_in_schema = {column}"
         )
         rows, first, last = self.run(sql, 1).rows[0]
-        return int(rows), first, last
+        self._coverage[table.name] = int(rows), first, last
+        return self._coverage[table.name]
 
     def run(self, sql: str, max_rows: int) -> Rows:
         """Run one ``SELECT`` and return up to ``max_rows`` rows.

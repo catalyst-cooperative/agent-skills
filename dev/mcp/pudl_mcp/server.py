@@ -18,7 +18,7 @@ import re
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
-from catalog import Catalog, Column, Table, flat, tokens
+from catalog import Catalog, Column, Table, flat, tokens, unfinished_year
 from database import (
     DESCRIPTOR,
     NIGHTLY,
@@ -30,8 +30,10 @@ from database import (
 from entities import KINDS, UNITS, Directory, Entity
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
+from fastmcp.server.middleware import Middleware
 from ferc import NIGHTLY_URL, FercIndex, raw_files
 from guides import GUIDES, citation, locations, read_guide, s3_setup
+from mcp.types import TextContent
 from pydantic import Field
 
 from docs import Docs
@@ -49,6 +51,11 @@ a question, find tables with search_pudl, read about them with describe_table, c
 the values in their categories with column_values, then use query. Before joining \
 tables, or if a table or a value is confusing, see read_guide. If a question names a \
 company, plant or place, get its IDs with find_entity first. {ANSWERING}"""
+
+# The start of a link to PUDL's nightly build or its documentation.
+NIGHTLY_LINK = re.compile(
+    r"(pudl\.catalyst\.coop/|docs\.catalyst\.coop/pudl/en/)nightly"
+)
 
 # Limits on how much one tool call can put in the model's context.
 MAX_ROWS = 200
@@ -122,6 +129,8 @@ def describe_column(column: Column, limit: int) -> str:
         listed = ", ".join(column.values[:LISTED_VALUES])
         more = len(column.values) - LISTED_VALUES
         line += f" Values: {listed}" + (f" and {more} more" if more > 0 else "")
+    if column.codes:
+        line += f" Join to {column.codes} for what each code means."
     return line
 
 
@@ -147,15 +156,42 @@ def license_line(entry: dict[str, Any]) -> str:
     return f"{entry['title']} ({entry['name']}), {entry['path']}"
 
 
-def build_server(source: str = NIGHTLY, **limits: Any) -> FastMCP:
-    """The server, for the tables in a local directory or under an S3 prefix."""
+class PinnedLinks(Middleware):
+    """Make every link to PUDL's nightly build one to a release instead."""
+
+    def __init__(self, release: str) -> None:
+        """Link to this release."""
+        self.release = release
+
+    async def on_call_tool(self, context: Any, call_next: Any) -> Any:
+        """Change the links in a tool's result."""
+        result = await call_next(context)
+        for block in result.content:
+            if isinstance(block, TextContent):
+                block.text = NIGHTLY_LINK.sub(rf"\g<1>{self.release}", block.text)
+        return result
+
+
+def build_server(
+    source: str = NIGHTLY,
+    release: str = "nightly",
+    today: date | None = None,
+    **limits: Any,
+) -> FastMCP:
+    """The server, for the tables in a local directory or under an S3 prefix.
+
+    ``release`` is which version of PUDL to link to and read documentation from.
+    ``today`` replaces the current date in SQL, to repeat work as of that day.
+    """
     catalog = Catalog.from_json(read_descriptor(source))
-    database = Database(source, catalog, **limits)
+    database = Database(source, catalog, today=today, **limits)
     directory = Directory(database, catalog)
-    ferc = FercIndex(source)
-    docs = Docs(catalog)
+    ferc = FercIndex(source, today)
+    docs = Docs(catalog, release)
     made_by_pudl = catalog.made_by_pudl()
     server = FastMCP("PUDL", instructions=INSTRUCTIONS)
+    if release != "nightly":
+        server.add_middleware(PinnedLinks(release))
 
     def find(name: str) -> Table:
         table = catalog.tables.get(name)
@@ -239,6 +275,10 @@ def build_server(source: str = NIGHTLY, **limits: Any) -> FastMCP:
         coverage = f"{rows:,} rows"
         if first and last:
             coverage += f", {entry.time_column} from {first} to {last}"
+        cautions = [
+            *unfinished_year(entry, last, today or date.today()),
+            *entry.cautions(),
+        ]
         columns = matches = list(entry.columns)
         if columns_about:
             from_words = set(columns_about.replace(",", " ").split())
@@ -255,9 +295,10 @@ def build_server(source: str = NIGHTLY, **limits: Any) -> FastMCP:
             f"# {table}\n\n{entry.summary} {entry.use}".strip(),
             f"Size: {coverage}",
             f"Source: {entry.source}" if entry.source else "",
+            f"Processing: {entry.processing}" if entry.processing else "",
             f"One row per: {key}" if key else f"Rows: {entry.grain}",
             f"Details: {entry.details}" if entry.details else "",
-            f"## Warnings\n\n{bullets(entry.cautions())}" if entry.cautions() else "",
+            f"## Warnings\n\n{bullets(cautions)}" if cautions else "",
             f"## Links to other tables\n\n{bullets(list(entry.links))}"
             if entry.links and not columns_about
             else "",
@@ -613,7 +654,15 @@ def build_server(source: str = NIGHTLY, **limits: Any) -> FastMCP:
             f"{shown} rows{note}, {result.seconds:.1f} s",
         ]
         for used in catalog.tables_in(sql):
-            if cautions := used.cautions():
+            try:
+                last = database.coverage(used)[2]
+            except QueryError:
+                # The answer matters more than a warning about it.
+                last = None
+            if cautions := [
+                *unfinished_year(used, last, today or date.today()),
+                *used.cautions(),
+            ]:
                 parts.append(f"Warnings for {used.name}:\n{bullets(cautions)}")
         return "\n\n".join(parts)
 
@@ -627,16 +676,27 @@ def main() -> None:
     )
     parser.add_argument(
         "--data",
-        default=os.environ.get("PUDL_MCP_DATA", NIGHTLY),
+        default=os.environ.get("PUDL_MCP_DATA"),
         help="directory or S3 prefix holding PUDL's Parquet files and their "
-        "descriptor (default: $PUDL_MCP_DATA, or else the nightly build)",
+        "descriptor (default: $PUDL_MCP_DATA, or else the release, on S3)",
+    )
+    parser.add_argument(
+        "--release",
+        default="nightly",
+        help="PUDL release to link to and read documentation from (default: nightly)",
+    )
+    parser.add_argument(
+        "--today",
+        type=date.fromisoformat,
+        help="date to use as the current one in SQL, to repeat work as of that day",
     )
     parser.add_argument(
         "--http", action="store_true", help="serve http://127.0.0.1:<port>/mcp"
     )
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    server = build_server(args.data)
+    source = args.data or NIGHTLY_LINK.sub(rf"\g<1>{args.release}", NIGHTLY)
+    server = build_server(source, args.release, args.today)
     if args.http:
         server.run(transport="http", host="127.0.0.1", port=args.port)
     else:
