@@ -318,30 +318,6 @@
       ]
     },
     {
-      "id": "ine-ipc-indice-precios",
-      "title": "Indice de Precios al Consumidor (INE)",
-      "description": "Inflation indicators package with mixed tabular file formats including CSV and XLSX.",
-      "datapackage_url": "https://raw.githubusercontent.com/mauforonda/indicadores_inflacion/2794a1c0cfdbbda8ba2b24b5e1459b0b65417107/datapackage.json",
-      "source_repository": "mauforonda/indicadores_inflacion",
-      "spec_version": "ambiguous",
-      "version_inference": "No $schema and no profile",
-      "resources_count": 10,
-      "data_formats": [
-        "csv",
-        "xlsx"
-      ],
-      "has_non_tabular_resources": false,
-      "approx_dataset_size_bytes": null,
-      "approx_dataset_size_note": "No bytes declared in descriptor.",
-      "frictionless_validation_status": "invalid",
-      "validation_note": "Fails frictionless validate in this environment.",
-      "language_hint": "es",
-      "likely_validation_failure_reasons": [
-        "descriptor_missing_explicit_profile_or_schema",
-        "resource_urls_or_schema_constraints_may_not_match_current_validator"
-      ]
-    },
-    {
       "id": "edgar-global-emissions",
       "title": "EDGAR Global Emissions Dataset",
       "description": "Sector and country greenhouse gas emissions package used in climate analysis.",
