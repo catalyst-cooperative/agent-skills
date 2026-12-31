@@ -1,0 +1,86 @@
+name: Eval case
+description: Suggest a question the skills should answer well, and what a good answer says.
+title: "Eval case: "
+labels: [evals]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! Eval cases are how we check that the skills help agents
+        answer real questions correctly. You don't need to know anything about
+        how the evals work: describe the question and a good answer, and a
+        maintainer will turn it into a test case.
+
+  - type: dropdown
+    id: skill
+    attributes:
+      label: Skill
+      description: Which skill should help with this question?
+      options:
+        - pudl
+        - datapackage
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: prompt
+    attributes:
+      label: The question
+      description: >-
+        What you would type to an AI assistant, in your own words. Include any
+        details a real user would, such as the years, places, or tables you
+        care about.
+      placeholder: >-
+        Which PUDL table should I use to find the retirement dates of coal
+        generators, and is there anything I should watch out for?
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_output
+    attributes:
+      label: What a good answer says or does
+      description: >-
+        The facts, tables, columns, or caveats a good answer must include, and
+        anything it should do along the way (such as using a particular
+        table). Be as specific as you can.
+    validations:
+      required: true
+
+  - type: textarea
+    id: mistakes
+    attributes:
+      label: Common mistakes
+      description: >-
+        Wrong answers you would expect from someone (or an AI) who doesn't
+        know the data well, such as the wrong table or a misunderstood column.
+
+  - type: dropdown
+    id: should_trigger
+    attributes:
+      label: Should the skill be used?
+      description: >-
+        Choose "No" for a question that sounds related but that the skill
+        should not answer, so we can check it is not used when it shouldn't be.
+      options:
+        - "Yes"
+        - "No"
+    validations:
+      required: true
+
+  - type: textarea
+    id: files
+    attributes:
+      label: Files or data
+      description: >-
+        Any files, PUDL release, or data the question depends on. Leave blank
+        if the question is about the published PUDL data.
+
+  - type: textarea
+    id: sources
+    attributes:
+      label: How you know
+      description: >-
+        Where the right answer comes from: documentation, a form's
+        instructions, your own analysis, or experience.

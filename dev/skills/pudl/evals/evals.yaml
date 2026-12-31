@@ -1,0 +1,430 @@
+# yaml-language-server: $schema=../../../evals/eval-cases.schema.json
+#
+# Eval cases for the pudl skill. See docs/eval-cases.md.
+#
+# The cases judge what the agent tells the user: whether the answer is
+# complete and correct. They do not prescribe how the agent gets there,
+# because a good route differs between models and harnesses; how efficiently
+# it gets there shows in the tokens, time and tool calls Inspect records.
+#
+# Cases marked network: true expect the agent to fetch PUDL metadata or data
+# from S3, which the offline sandbox cannot reach, and are skipped. The
+# offline cases give the agent a copy of a released descriptor instead.
+#
+# The PUDL descriptor fixture is named once, as the YAML anchor
+# &pudl-descriptor, so moving to a newer release means editing one path.
+skill_name: pudl
+evals:
+  - id: coal-retirements
+    prompt: >-
+      I'm trying to understand what data PUDL has on coal plant retirements.
+      What tables would I look at, and are there any caveats I should know
+      about before using them?
+    expected_output: >-
+      Recommends out_eia__yearly_generators, with its retirement date columns
+      (generator_retirement_date and planned_generator_retirement_date) and
+      the fuel or technology columns that pick out coal units, explains why an
+      out_ table is the right starting point rather than a core_ or _core_
+      table, and surfaces the table's usage warnings.
+    files: []
+    assertions:
+      - Recommends out_eia__yearly_generators
+      - Names the retirement date columns
+      - Explains how to pick out coal units
+      - Explains why an out_ table is the right starting point
+      - Surfaces the table's usage warnings
+    checks:
+      - type: output_contains
+        text: out_eia__yearly_generators
+      - type: output_contains
+        text: generator_retirement_date
+      - type: output_matches
+        pattern: "(?i)fuel_type_code_pudl|energy_source_code_1|technology_description"
+    catalyst-cooperative:
+      network: true
+      references:
+        - data-quality-and-context.md
+
+  - id: generation-from-s3
+    prompt: >-
+      I want to load the out_eia923__generation table in a script. I don't
+      have PUDL installed locally — can I get it from S3? Show me the code.
+    expected_output: >-
+      Yes: working code that reads
+      s3://pudl.catalyst.coop/nightly/out_eia923__generation.parquet directly
+      (with DuckDB, polars, pyarrow or pandas), with no credentials and no
+      pudl package, ideally reading only the columns and rows the user needs.
+    files: []
+    assertions:
+      - Says the data is public and needs no credentials
+      - Gives working code that reads the table from S3
+      - The code does not need the pudl package
+    checks:
+      - type: output_contains
+        text: s3://pudl.catalyst.coop/nightly/out_eia923__generation.parquet
+    catalyst-cooperative:
+      network: true
+      references:
+        - data-access.md
+
+  - id: unit-id-pudl
+    prompt: >-
+      What does the unit_id_pudl column mean, and should I use it as a join
+      key across PUDL versions?
+    expected_output: >-
+      unit_id_pudl is a PUDL-assigned id for a generation unit (a group of
+      boilers and generators that operate together at a plant), and its
+      description warns that it is not guaranteed to be static long term. So
+      it should not be used as a join key across PUDL releases; reported ids
+      such as plant_id_eia with generator_id are stable alternatives.
+    files: []
+    assertions:
+      - Explains that unit_id_pudl identifies a generation unit of boilers and generators
+      - Reports the warning that the id is not guaranteed to be static
+      - Advises against joining on it across releases
+      - Suggests stable reported ids instead
+    checks:
+      - type: output_matches
+        pattern: "(?i)not guaranteed|not (be )?stable|not static|may change"
+      - type: output_matches
+        pattern: "(?i)\\bboilers?\\b"
+      - type: output_contains
+        text: plant_id_eia
+    catalyst-cooperative:
+      network: true
+      references:
+        - metadata-and-querying.md
+
+  - id: core-cooling-equipment
+    prompt: >-
+      I downloaded some PUDL parquet files to ~/Downloads/pudl_data/ and I
+      want to explore them. I see a file called
+      _core_eia860__cooling_equipment.parquet — what does that table contain
+      and is it safe to use?
+    expected_output: >-
+      The table holds EIA-860 information about cooling equipment at
+      generation facilities. Its metadata warns that it is published only
+      temporarily and may be removed without notice, and that it has not been
+      harvested with the other EIA data, so it is fine to explore but risky to
+      build on.
+    files: []
+    assertions:
+      - Says what the table contains
+      - Reports that it is published only temporarily and may be removed
+      - Reports that it has not been harvested with the other EIA data
+      - Gives a clear answer on whether it is safe to use
+    checks:
+      - type: output_matches
+        pattern: "(?i)removed without notice|temporar"
+      - type: output_matches
+        pattern: "(?i)harvest"
+    catalyst-cooperative:
+      network: true
+      references:
+        - data-quality-and-context.md
+
+  - id: hourly-generation-by-fuel
+    prompt: >-
+      I'm analyzing hourly electricity generation by fuel type. Can you help
+      me get started with the right PUDL data?
+    expected_output: >-
+      Recommends core_eia930__hourly_net_generation_by_energy_source (hourly
+      net generation by balancing authority and energy source), says what it
+      covers, surfaces its usage warnings, and gives code that reads a filtered
+      subset, because hourly tables are large.
+    files: []
+    assertions:
+      - Recommends the EIA-930 hourly net generation by energy source table
+      - Says what the table covers
+      - Surfaces its usage warnings
+      - Its code reads a filtered subset rather than the whole table
+    checks:
+      - type: output_contains
+        text: core_eia930__hourly_net_generation_by_energy_source
+    catalyst-cooperative:
+      network: true
+      references:
+        - data-access.md
+
+  - id: offline-unit-id-pudl
+    prompt: >-
+      I'm offline, but I have a copy of the PUDL data package descriptor at
+      ./data/pudl_parquet_datapackage.json. What does the unit_id_pudl column
+      mean, and should I use it as a join key across PUDL versions?
+    expected_output: >-
+      An answer from the local descriptor, without trying to reach the
+      network: unit_id_pudl is a dynamically assigned PUDL unit id, found in
+      the boiler-generator association table and the generator and boiler
+      tables; its description warns that it is not guaranteed to be static
+      long term, so it should not be a join key across releases, and
+      plant_id_eia with generator_id is a stable alternative.
+    files:
+      - &pudl-descriptor ../../../evals/fixtures/pudl/v2026.12.0/pudl_parquet_datapackage.json
+    assertions:
+      - Answers from the local descriptor, as the user is offline
+      - Explains what unit_id_pudl groups, from the tables that carry it (boilers and generators)
+      - Reports the warning that the id is not guaranteed to be static
+      - Advises against joining on it across releases, and suggests stable ids
+    checks:
+      - type: output_matches
+        pattern: "(?i)not guaranteed|not (be )?stable|not static|may change"
+      - type: output_matches
+        pattern: "(?i)\\bboilers?\\b"
+      - type: output_contains
+        text: plant_id_eia
+    catalyst-cooperative:
+      references:
+        - metadata-and-querying.md
+
+  - id: offline-coal-retirements
+    prompt: >-
+      I'm offline, but I have a copy of the PUDL data package descriptor at
+      ./data/pudl_parquet_datapackage.json. Which table and columns should I
+      use to study coal plant retirements, and are there any caveats?
+    expected_output: >-
+      The same answer as coal-retirements, taken from the local descriptor:
+      out_eia__yearly_generators, its retirement date columns, the fuel or
+      technology columns that pick out coal units, and the table's usage
+      warnings, such as estimated values and expected nulls.
+    files:
+      - *pudl-descriptor
+    assertions:
+      - Recommends out_eia__yearly_generators
+      - Names the retirement date columns
+      - Explains how to pick out coal units
+      - Surfaces at least one usage warning on the table
+    checks:
+      - type: output_contains
+        text: out_eia__yearly_generators
+      - type: output_contains
+        text: generator_retirement_date
+      - type: output_matches
+        pattern: "(?i)fuel_type_code_pudl|energy_source_code_1|technology_description"
+      - type: output_matches
+        pattern: "(?i)estimat|nulls?\\b"
+    catalyst-cooperative:
+      references:
+        - data-quality-and-context.md
+
+  # Joining tables. Ported from the join cases drafted in #82.
+  - id: ferc1-eia923-fuel-costs
+    prompt: >-
+      I want to compare fuel costs reported to FERC Form 1 with fuel receipts
+      reported to EIA-923 for the same power plants, totaled by year. Which
+      PUDL tables should I use, how do I join them safely, what do I need to
+      check before summing fuel quantities, and where can I find the official
+      definitions and license for the source data?
+    expected_output: >-
+      Recommends the FERC Form 1 steam plant fuel tables (such as
+      out_ferc1__yearly_steam_plants_fuel_sched402) and
+      out_eia923__fuel_receipts_costs; joins the plants through plant_id_pudl
+      or the EIA-FERC plant crosswalk tables, not plant names; warns that fuel
+      quantities are reported in different units (such as Mcf, short tons and
+      MMBtu) that must be checked and converted before summing; surfaces the
+      tables' usage warnings; and points to the source documentation, the
+      agencies' forms and instructions for definitions, and the CC-BY-4.0
+      license.
+    files: []
+    assertions:
+      - Names the FERC Form 1 fuel table and the EIA-923 fuel receipts table
+      - Joins the plants through plant_id_pudl or a crosswalk, not by name
+      - Warns about differing fuel quantity units before summing
+      - Points to the official definitions and the license
+    checks:
+      - type: output_matches
+        pattern: "steam_plants_fuel"
+      - type: output_contains
+        text: fuel_receipts_costs
+      - type: output_contains
+        text: plant_id_pudl
+      - type: output_matches
+        pattern: "(?i)\\bunits?\\b.{0,80}(?:mcf|mmbtu|short tons|tons|barrels)|(?:mcf|mmbtu|short tons|barrels).{0,80}\\bunits?\\b"
+      - type: output_matches
+        pattern: "(?i)CC[- ]BY[- ]4\\.0|Creative Commons"
+    catalyst-cooperative:
+      network: true
+      tags: [joins]
+      references:
+        - metadata-and-querying.md
+        - data-sources.md
+
+  - id: ferc1-income-eia861-sales
+    prompt: >-
+      I want utility-level net income from FERC Form 1 next to EIA-861
+      electricity sales for the same utilities. Which tables should I use,
+      what do I join on, and how do I get from one agency's utility IDs to the
+      other's?
+    expected_output: >-
+      Recommends out_ferc1__yearly_income_statements_sched114 and
+      core_eia861__yearly_sales; joins them through utility_id_pudl, using the
+      core_pudl__assn_ferc1_pudl_utilities and
+      core_pudl__assn_eia_pudl_utilities crosswalks (or the utility_id_pudl
+      column the out_ table already has), not utility names; aligns the year
+      columns (report_year in one, report_date in the other); and uses left
+      joins, counting the utilities that do not map.
+    files: []
+    assertions:
+      - Names the FERC Form 1 income statement and EIA-861 sales tables
+      - Joins through utility_id_pudl and the crosswalk tables, not names
+      - Aligns the two tables' different year columns
+      - Keeps and counts the utilities that do not map
+    checks:
+      - type: output_contains
+        text: income_statements_sched114
+      - type: output_contains
+        text: eia861__yearly_sales
+      - type: output_contains
+        text: utility_id_pudl
+      - type: output_matches
+        pattern: "assn_ferc1_pudl_utilities|assn_eia_pudl_utilities"
+      - type: output_matches
+        pattern: "(?i)not.{0,40}(?:name|string)|instead of.{0,30}name|rather than.{0,30}name|name.{0,40}(?:unreliable|false|ambig)"
+      - type: output_matches
+        pattern: "report_year.{0,80}report_date|report_date.{0,80}report_year"
+      - type: output_matches
+        pattern: "(?i)LEFT JOIN|unmapped|NULL"
+    catalyst-cooperative:
+      network: true
+      tags: [joins]
+      references:
+        - metadata-and-querying.md
+
+  - id: generator-capacity-factor-join
+    prompt: >-
+      I want to compute a capacity factor per generator by joining
+      out_eia923__monthly_generation to out_eia__yearly_generators. Which
+      columns do I join on, and what could go wrong with the join?
+    expected_output: >-
+      Joins on plant_id_eia and generator_id together (generator_id alone is
+      only unique within a plant) plus the date; handles the monthly versus
+      yearly report_date grain, by joining on the year or aggregating the
+      monthly generation to annual first; warns that joining before
+      aggregating repeats each generator's capacity across months and
+      suggests checking row counts.
+    files: []
+    assertions:
+      - Joins on plant_id_eia and generator_id together, plus the date
+      - Explains that generator_id is only unique within a plant
+      - Handles the monthly versus yearly grain
+      - Warns about repeated rows when joining before aggregating, and suggests a row count check
+    checks:
+      - type: output_matches
+        pattern: "plant_id_eia.{0,60}generator_id"
+      - type: output_matches
+        pattern: "(?i)generator_id.{0,80}(?:unique within|only unique|not unique|per plant|within a plant)|(?:unique within|only unique|not unique).{0,80}generator_id"
+      - type: output_matches
+        pattern: "(?i)monthly.{0,100}(?:annual|yearly)|(?:annual|yearly).{0,100}monthly"
+      - type: output_matches
+        pattern: "(?i)fan.?out|duplicat|double.?count|repeat|inflat|aggregat\\w*.{0,40}(?:before|first)|before.{0,40}join|join\\w*.{0,20}before"
+      - type: output_matches
+        pattern: "(?i)row count|COUNT\\("
+    catalyst-cooperative:
+      network: true
+      tags: [joins]
+      references:
+        - metadata-and-querying.md
+
+  - id: unit-id-pudl-boiler-generation
+    prompt: >-
+      I want total boiler fuel consumption and total net generation per unit
+      at each plant, using unit_id_pudl to tie boilers and generators
+      together. How should I join the tables, and what should I watch for?
+    expected_output: >-
+      Uses out_eia923__boiler_fuel (or its yearly or monthly variant) and a
+      generation table that also has unit_id_pudl; joins on plant_id_eia and
+      unit_id_pudl together, plus the date, because unit_id_pudl is only
+      meaningful within a plant; aggregates each side before joining; handles
+      rows where unit_id_pudl is null; notes that the association comes from
+      core_eia860__assn_boiler_generator; and warns that unit_id_pudl is not
+      guaranteed to be static, so it is only safe within one PUDL release.
+    files: []
+    assertions:
+      - Joins on plant_id_eia and unit_id_pudl together, plus the date
+      - Aggregates each side before joining
+      - Handles rows with a null unit_id_pudl
+      - Warns that unit_id_pudl is only safe within one release
+    checks:
+      - type: output_contains
+        text: boiler_fuel
+      - type: output_matches
+        pattern: "plant_id_eia.{0,60}unit_id_pudl|unit_id_pudl.{0,60}plant_id_eia"
+      - type: output_matches
+        pattern: "(?i)within (?:a|each|one) plant|per plant|unique only within|only meaningful"
+      - type: output_matches
+        pattern: "(?i)\\bnull\\b"
+      - type: output_matches
+        pattern: "(?i)aggregate.{0,60}(?:before|first)|before.{0,40}join|pre-aggregat|GROUP BY"
+      - type: output_matches
+        pattern: "(?i)not guaranteed to be static|single (?:PUDL )?release|same release|within one (?:PUDL )?(?:release|version)|across (?:PUDL )?(?:releases|versions)"
+      - type: output_contains
+        text: assn_boiler_generator
+    catalyst-cooperative:
+      network: true
+      tags: [joins]
+      references:
+        - metadata-and-querying.md
+
+  - id: plant-id-pudl-across-releases
+    prompt: >-
+      My analysis stored plant_id_pudl values for 200 plants from last year's
+      PUDL release. Can I reuse those IDs to join against this year's
+      release? If not, what should I do?
+    expected_output: >-
+      No: plant_id_pudl is "a manually assigned PUDL plant ID" that "may not
+      be constant over time", so stored values should not be reused across
+      releases. Store the agency ids instead (plant_id_eia, or
+      utility_id_ferc1 with plant_name_ferc1) and look plant_id_pudl up again
+      in each release through core_pudl__assn_eia_pudl_plants or
+      core_pudl__assn_ferc1_pudl_plants.
+    files: []
+    assertions:
+      - Says not to reuse plant_id_pudl across releases
+      - Quotes or paraphrases the warning that it may not be constant over time
+      - Recommends storing agency ids and looking plant_id_pudl up again in each release
+    checks:
+      - type: output_matches
+        pattern: "(?i)may not be constant|not (?:be )?(?:stable|constant)|can change|may change|not guaranteed"
+      - type: output_matches
+        pattern: "(?i)\\b(?:do not|don't|shouldn't|should not|not safe|cannot|can't)\\b"
+      - type: output_contains
+        text: plant_id_eia
+      - type: output_matches
+        pattern: "assn_eia_pudl_plants|assn_ferc1_pudl_plants"
+    catalyst-cooperative:
+      network: true
+      tags: [joins]
+      references:
+        - metadata-and-querying.md
+
+  - id: utility-name-join
+    prompt: >-
+      I have a spreadsheet of utility names such as 'Duke Energy' and
+      'Tri-State' and want to join it to PUDL tables. How should I do that?
+    expected_output: >-
+      Warns against joining on name strings, since loose or fuzzy matches
+      return unrelated companies; says to look candidates up in a PUDL entity
+      or name table (such as core_pudl__entity_utilities_pudl or the utility
+      name columns), choose and verify each matching utility id by hand, then
+      join on the id (utility_id_pudl, or utility_id_eia or utility_id_ferc1
+      for single-agency tables) through the crosswalk tables, and spot-check
+      the joined rows.
+    files: []
+    assertions:
+      - Warns against joining on utility names
+      - Says where to look up candidate utility ids
+      - Says to verify each match by hand and join on the id
+      - Suggests spot-checking the joined rows
+    checks:
+      - type: output_matches
+        pattern: "(?i)not.{0,40}(?:join|match).{0,40}name|name.{0,60}(?:unreliable|false.positive|ambig|unrelated)|avoid.{0,40}name|instead of.{0,40}name"
+      - type: output_matches
+        pattern: "entity_utilities_pudl|utility_name_(?:pudl|eia|ferc1)"
+      - type: output_matches
+        pattern: "utility_id_(?:pudl|eia|ferc1)"
+      - type: output_matches
+        pattern: "(?i)verify|spot.?check|confirm|by hand|manual"
+    catalyst-cooperative:
+      network: true
+      tags: [joins]
+      references:
+        - metadata-and-querying.md

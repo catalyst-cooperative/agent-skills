@@ -15,7 +15,7 @@ It works with any model Inspect supports, including local and open-weight ones, 
 
 You need [Docker](https://docs.docker.com/get-docker/) running.
 The first run builds the sandbox image from `dev/evals/sandbox/`, which takes a few minutes.
-The image holds only the `sandbox` pixi environment, the command-line tools we expect a skill user to have (jq, the DuckDB CLI, and Python with DuckDB, pyarrow and pandas), installed as `pixi.lock` pins them.
+The image holds only the `sandbox` pixi environment, the command-line tools we expect a skill user to have (jq, the DuckDB and Polars CLIs, and Python with DuckDB, pyarrow, pandas and polars), installed as `pixi.lock` pins them.
 To change those tools, edit `[tool.pixi.feature.sandbox.dependencies]` in `pyproject.toml` and run `pixi lock`; the next run rebuilds the image.
 
 Choose a model in a `.env` file at the root of the repository.
@@ -49,7 +49,7 @@ Hosted models cost money: check the price, and try a single case before running 
 ```sh
 pixi run -e evals eval                                # datapackage, with the skill
 pixi run -e evals eval -T arm=without_skills          # the same cases, without it
-pixi run -e evals eval -T skill=datapackage -T cases=10
+pixi run -e evals eval -T skill=datapackage -T cases=example-usage-warnings
 pixi run -e evals eval --model openai-api/local/<other-model-id>
 ```
 
@@ -58,7 +58,8 @@ The task takes three arguments, each passed with `-T`:
 
 - `skill`: the skill to evaluate (default `datapackage`).
 - `arm`: `with_skills` (default) or `without_skills`.
-- `cases`: comma-separated case ids. By default, only the cases that run offline today.
+- `cases`: comma-separated case ids. By default, every case that does not need network access.
+    Cases marked `network: true` are skipped, and asking for one by id is an error, because the sandbox has no network.
 
 ## Reading the results
 
@@ -71,19 +72,27 @@ pixi run -e evals inspect view
 
 The log viewer shows each sample's transcript (every message, tool call, and tool output), its scores and their explanations, and the tokens and time it used.
 
-The scorers are placeholders until the real scoring is designed with the skill content work:
+Two scores measure the quality of a run, and two are diagnostics that help explain it:
 
-| Score                 | Meaning                                                            |
-| --------------------- | ------------------------------------------------------------------ |
-| `skill_invoked`       | 1 if the agent invoked the skill                                   |
-| `expected_references` | Fraction of the case's expected reference files the agent read     |
-| `answer_checks`       | Fraction of the case's `checks` patterns found in the final answer |
-| `tool_call_count`     | How many tool calls the agent made                                 |
+| Score             | Kind       | Meaning                                                                                       |
+| ----------------- | ---------- | --------------------------------------------------------------------------------------------- |
+| `case_checks`     | Quality    | Fraction of the case's `checks` that passed                                                   |
+| `skill_invoked`   | Quality    | 1 if the agent used the expected skill, or, for a case that should not trigger, used no skill |
+| `tool_call_count` | Diagnostic | How many tool calls the agent made                                                            |
+| `references_read` | Diagnostic | How many of the skill's reference files the agent read                                        |
+
+`references_read` is not a goal: a correct answer that needed no reference file is as good as one that read several.
+Its explanation lists the files read and which of the references the case exercises were among them, which shows whether a reference file earns its place.
+It finds reads in shell commands, so it sees nothing in harnesses that deliver skill files another way.
+Inspect also records the tokens and time of every sample, the other measures of cost.
+
+Every score is computed from the transcript, the final answer, or the sandbox: no model grades the answers yet.
+A case's `expected_output` and `assertions` are there for people reviewing the transcripts, and for model grading later.
 
 ## Expect results to vary between runs
 
 The same model, case and arm can behave very differently from one run to the next.
-In early runs of `datapackage` case 10 on a local Qwen4 model, the agent made anywhere from 1 to 9 tool calls and used from about 3,000 to 36,000 tokens, while giving correct answers every time.
+In early runs of the `datapackage` case `example-usage-warnings` on a local Qwen4 model, the agent made anywhere from 1 to 9 tool calls and used from about 3,000 to 36,000 tokens, while giving correct answers every time.
 A single run shows what an agent can do, not what it usually does.
 
 - Run each case several times with `--epochs`, for example `pixi run -e evals eval --epochs 5`.
@@ -95,25 +104,9 @@ A single run shows what an agent can do, not what it usually does.
 
 ## Adding a case
 
-Cases live in `dev/skills/<skill>/evals/evals.json`.
-A case runs offline when it lists its fixture files:
-
-```json
-{
-  "id": 10,
-  "prompt": "The dataset in ./data/ is described by ./data/datapackage.json. Are there any usage warnings or caveats I should know about before analyzing it?",
-  "files": ["../assets/examples/v2/parquet/"],
-  "checks": ["2010", "(?i)calibrat"],
-  "references": ["metadata-querying.md"]
-}
-```
-
-- `files` are relative to the `evals/` directory. They appear in the sandbox under `data/`; a directory contributes everything in it.
-- `checks` are regular expressions the final answer should match.
-- `references` are the skill's reference files the agent should read.
-
-Add the case's id to `DEFAULT_CASES` in `dev/evals/skill_evals.py` to run it by default.
-The case format will be redesigned so domain experts can contribute cases without editing JSON.
+Cases live in `dev/skills/<skill>/evals/evals.yaml`.
+[Writing Eval Cases](eval-cases.md) describes the format.
+A pre-commit hook validates each file against `dev/evals/eval-cases.schema.json`, and the eval task validates them again when it loads them.
 
 ## Testing the eval code
 

@@ -108,12 +108,15 @@ dev/skills/<name>/
 ├── assets/examples/ # Generated example datasets and fixtures
 ├── scripts/         # Dev-only utility scripts (Python or shell)
 ├── tests/           # pytest suite verifying reference code examples
-└── evals/           # Evaluation cases for measuring skill quality — dev-only, never shipped with the installed skill
+└── evals/evals.yaml # Eval cases for measuring skill quality — dev-only, never shipped with the installed skill
 
 dev/evals/
-├── skill_evals.py   # Inspect AI task that runs the cases, with and without the skills
-├── sandbox/         # Offline Docker sandbox the eval agent works in, built from the `sandbox` pixi environment
-└── tests/           # Tests for the case loader and scorers (no model needed)
+├── skill_evals.py           # Inspect AI task that runs the cases, with and without the skills
+├── eval-cases.schema.json   # JSON Schema for evals.yaml (see docs/eval-cases.md)
+├── fetch_pudl_descriptor.py # Adds a released PUDL descriptor to fixtures/
+├── fixtures/                # Released PUDL descriptors, byte for byte, with fixtures.yaml recording their source and SHA-256
+├── sandbox/                 # Offline Docker sandbox the eval agent works in, built from the `sandbox` pixi environment
+└── tests/                   # Tests for the case loader and scorers (no model needed)
 ```
 
 - Reference documents in `references/` are the authoritative source for patterns.
@@ -229,6 +232,9 @@ The evals have their own pixi environment, `evals`, which adds Inspect AI to the
 The `sandbox` environment holds only the tools the eval agent gets in its Docker sandbox; it does not include the default environment.
 pyrefly uses it, so it can check the eval code.
 Develop evals against a local model; never run evals with a paid hosted model unless the user explicitly asks.
+Never edit the files in `dev/evals/fixtures/pudl/`: they must match the published release byte for byte.
+Eval cases judge the answer, not the route the agent took; see `docs/eval-cases.md` before writing one.
+Domain experts submit eval cases as issues with the eval case form; convert one by hand into the skill's `evals.yaml` in a pull request that closes the issue, recording the issue number under `catalyst-cooperative.issue`.
 
 This repository targets modern Python only; do not add `from __future__ import annotations`.
 
