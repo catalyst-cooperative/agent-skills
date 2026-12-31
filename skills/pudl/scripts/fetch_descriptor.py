@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Download and cache PUDL datapackage descriptors from the nightly S3 build.
+"""Download and cache PUDL datapackage descriptors and FERC metadata from the nightly build.
 
-Descriptors are updated nightly and are never bundled with the skill — they would
-become stale immediately. This script downloads copies into a per-user cache directory
+Descriptors, and the compiled FERC schedule and account indexes published beside them
+(``ferc1_schedules.json``, ``ferc1_accounts.json``, ...), are updated nightly and are
+never bundled with the skill — they would become stale immediately. The indexes are
+compiled and published by the PUDL repository, with a JSON Schema for each kind
+(``ferc_schedules.schema.json``, ``ferc_accounts.schema.json``) that defines their fields.
+This script downloads copies into a per-user cache directory
 outside the skill, so it works the same whether the skill is installed read-only,
 shared between projects, or developed in a checkout. The directory is
 $PUDL_SKILL_CACHE if set, else $XDG_CACHE_HOME/pudl-skill/descriptors, else
@@ -13,15 +17,22 @@ safe to re-run freely (e.g. once per agent turn) without re-downloading every ti
 Pass --force to bypass the cache and refetch regardless of age.
 
 Usage:
-    python scripts/fetch_descriptor.py                  # all descriptors, cache-aware
+    python scripts/fetch_descriptor.py                  # everything, cache-aware
     python scripts/fetch_descriptor.py pudl_parquet_datapackage.json  # one file
     python scripts/fetch_descriptor.py --force           # bypass the cache
     python scripts/fetch_descriptor.py --print-dir       # print the cache directory
 
-Only the descriptor filenames listed in _DESCRIPTOR_URLS are accepted; each maps to a
-fixed HTTPS URL on the public PUDL S3 bucket, and files are written only inside the
-cache directory. Downloads are size-capped and must parse as a JSON object before they
-replace the cached copy. The script reads and writes nothing else.
+Only the filenames listed in _DESCRIPTOR_URLS and _METADATA_URLS are accepted; each maps
+to a fixed HTTPS URL on the public PUDL S3 bucket, and files are written only inside the
+cache directory. Downloads are size-capped and must parse as a JSON object, which for a
+FERC index must hold its list of records and for a schema must define that list, before
+they replace the cached copy.
+
+For development against unpublished metadata, set $PUDL_SKILL_LOCAL_DIR to a directory
+that holds the FERC metadata files (for example a PUDL build's output directory). A
+metadata file found there is copied into the cache instead of being downloaded. That
+directory is only ever read, and descriptors are never taken from it.
+The script reads and writes nothing else.
 """
 
 import argparse
@@ -58,6 +69,24 @@ _DESCRIPTOR_URLS: dict[str, str] = {
 
 DESCRIPTORS: list[str] = list(_DESCRIPTOR_URLS)
 
+# The compiled FERC schedule and account indexes sit at the root of the build outputs.
+# Forms 1, 2, 6 and 60 have both; Form 714 has no chart of accounts.
+_METADATA_URLS: dict[str, str] = {
+    f"ferc{form}_{kind}.json": f"{_NIGHTLY}/ferc{form}_{kind}.json"
+    for form in ("1", "2", "6", "60", "714")
+    for kind in ("schedules", "accounts")
+    if (form, kind) != ("714", "accounts")
+}
+# One JSON Schema per kind of index, shared by every form's file.
+_METADATA_URLS |= {
+    f"ferc_{kind}.schema.json": f"{_NIGHTLY}/ferc_{kind}.schema.json"
+    for kind in ("schedules", "accounts")
+}
+METADATA: list[str] = list(_METADATA_URLS)
+
+_URLS = {**_DESCRIPTOR_URLS, **_METADATA_URLS}
+ALL_FILES: list[str] = list(_URLS)
+
 
 def default_cache_dir() -> Path:
     """Return the per-user descriptor cache directory (not inside the skill)."""
@@ -69,6 +98,13 @@ def default_cache_dir() -> Path:
 
 
 CACHE_DIR = default_cache_dir()
+
+
+def local_metadata_dir() -> Path | None:
+    """Return the development directory to copy FERC metadata from, if one is set."""
+    override = os.environ.get("PUDL_SKILL_LOCAL_DIR")
+    return Path(override).expanduser() if override else None
+
 
 # S3 latency is occasionally spiky (observed multi-second time-to-first-byte, and
 # rare full stalls). These descriptors are at most a few MB; a real transfer that's
@@ -88,18 +124,53 @@ CACHE_TTL_SECONDS = 24 * 60 * 60
 MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024
 
 
+def check_content(filename: str, data: bytes) -> None:
+    """Raise an error unless ``data`` is a JSON object that suits ``filename``.
+
+    A FERC index must have its list of records under ``schedules`` or ``accounts``, and
+    a schema must define that property.
+    """
+    content = json.loads(data)
+    if not isinstance(content, dict):
+        raise TypeError(f"{filename} is not a JSON object")
+    if filename in _METADATA_URLS:
+        records = filename.split(".")[0].split("_")[1]
+        if filename.endswith(".schema.json"):
+            properties = content.get("properties")
+            if not isinstance(properties, dict) or records not in properties:
+                raise ValueError(f"{filename} does not define {records}")
+        elif not isinstance(content.get(records), list):
+            raise ValueError(f"{filename} has no list of {records}")
+
+
 def fetch_one(filename: str, force: bool = False) -> tuple[str, int, str, bool]:
-    """Fetch one descriptor, retrying transient failures.
+    """Fetch one descriptor or FERC metadata file, retrying transient failures.
 
     Returns (filename, bytes, sha256, was_cached). If a cached copy exists and is
     younger than CACHE_TTL_SECONDS, it's reused with no network call unless
-    force=True.
+    force=True. A metadata file present in $PUDL_SKILL_LOCAL_DIR is copied from there
+    instead, every time, so edits to the local copy show up immediately.
     """
-    if filename not in _DESCRIPTOR_URLS:
+    if filename not in _URLS:
         raise ValueError(
-            f"Unknown descriptor {filename!r}; choose from: {', '.join(DESCRIPTORS)}"
+            f"Unknown file {filename!r}; choose from: {', '.join(ALL_FILES)}"
         )
     out = CACHE_DIR / filename
+    local_dir = local_metadata_dir()
+    if local_dir is not None and filename in _METADATA_URLS:
+        source = local_dir / filename
+        if source.exists():
+            data = source.read_bytes()
+            if len(data) > MAX_DOWNLOAD_BYTES:
+                raise RuntimeError(f"{source} exceeds {MAX_DOWNLOAD_BYTES:,} bytes")
+            try:
+                check_content(filename, data)
+            except (TypeError, ValueError) as err:
+                raise RuntimeError(f"{source}: {err}") from err
+            tmp = out.with_name(out.name + ".tmp")
+            tmp.write_bytes(data)
+            os.replace(tmp, out)
+            return filename, len(data), hashlib.sha256(data).hexdigest()[:12], False
     if not force and out.exists():
         age_seconds = time.time() - out.stat().st_mtime
         if age_seconds < CACHE_TTL_SECONDS:
@@ -107,7 +178,7 @@ def fetch_one(filename: str, force: bool = False) -> tuple[str, int, str, bool]:
             digest = hashlib.sha256(data).hexdigest()[:12]
             return filename, len(data), digest, True
 
-    url = _DESCRIPTOR_URLS[filename]
+    url = _URLS[filename]
 
     last_error: Exception | None = None
     for attempt in range(1, MAX_ATTEMPTS + 1):
@@ -116,8 +187,7 @@ def fetch_one(filename: str, force: bool = False) -> tuple[str, int, str, bool]:
                 data = resp.read(MAX_DOWNLOAD_BYTES + 1)
             if len(data) > MAX_DOWNLOAD_BYTES:
                 raise ValueError(f"{url} exceeds {MAX_DOWNLOAD_BYTES:,} bytes")
-            if not isinstance(json.loads(data), dict):
-                raise TypeError(f"{url} is not a JSON object")
+            check_content(filename, data)
             tmp = out.with_name(out.name + ".tmp")
             tmp.write_bytes(data)
             os.replace(tmp, out)
@@ -145,8 +215,8 @@ def main() -> None:
         "files",
         nargs="*",
         metavar="FILENAME",
-        help="Descriptor filename(s) to fetch, from: "
-        + ", ".join(DESCRIPTORS)
+        help="Filename(s) to fetch, from: "
+        + ", ".join(ALL_FILES)
         + ". Defaults to all.",
     )
     parser.add_argument(
@@ -162,13 +232,13 @@ def main() -> None:
     args = parser.parse_args()
     # Checked here rather than with choices=, which before Python 3.12 also rejects
     # the empty list that means "all files".
-    unknown = [name for name in args.files if name not in DESCRIPTORS]
+    unknown = [name for name in args.files if name not in ALL_FILES]
     if unknown:
-        parser.error(f"unknown descriptor: {', '.join(unknown)}")
+        parser.error(f"unknown file: {', '.join(unknown)}")
     if args.print_dir:
         print(CACHE_DIR)
         return
-    targets = args.files or DESCRIPTORS
+    targets = args.files or ALL_FILES
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
     # Fetch concurrently: these are independent files on the same host, so a slow

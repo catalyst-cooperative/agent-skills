@@ -38,8 +38,9 @@ for other installation methods.
 - **Judging data quality and stability.** PUDL tables come in tiers (`out_*`, `core_*`,
     `_core_*`, and raw) with different stability guarantees; the skill knows which to
     recommend and when to warn you off a preliminary table.
-- **FERC Form 1 and Form 2 lookups.** Resolving a schedule number ("Schedule 301"), a
-    FERC account number, or a topic to the PUDL tables that cover it.
+- **FERC schedule and account lookups.** Resolving a schedule number ("Schedule 301"),
+    a FERC account number, or a topic to the PUDL and raw tables that cover it, for Forms
+    1, 2, 6, 60 and 714, and reading the regulation text of one account.
 - **Loading data.** Working DuckDB (pure SQL, no Python required)
     code to read Parquet directly from PUDL's public S3 bucket (no credentials needed)
     or a local download, plus locations for the raw per-form FERC Parquet directories

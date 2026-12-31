@@ -207,7 +207,7 @@ def test_unknown_or_traversing_filenames_are_rejected(
 
     monkeypatch.setattr(fetch_descriptor.urllib.request, "urlopen", _no_network)
     for bad in ("../../evil.json", "/etc/passwd", "nope.json"):
-        with pytest.raises(ValueError, match="Unknown descriptor"):
+        with pytest.raises(ValueError, match="Unknown file"):
             fetch_descriptor.fetch_one(bad)
     assert not (tmp_path / "cache").exists()
 
@@ -219,7 +219,7 @@ def test_cli_rejects_unknown_filenames(monkeypatch: pytest.MonkeyPatch) -> None:
     assert exc.value.code == 2
 
 
-def test_cli_without_filenames_fetches_every_descriptor(
+def test_cli_without_filenames_fetches_every_file(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """The documented no-argument call. Fails on Python < 3.12 if choices= is used."""
@@ -233,7 +233,7 @@ def test_cli_without_filenames_fetches_every_descriptor(
     monkeypatch.setattr(fetch_descriptor, "fetch_one", _record)
     monkeypatch.setattr("sys.argv", ["fetch_descriptor.py"])
     fetch_descriptor.main()
-    assert sorted(fetched) == sorted(fetch_descriptor.DESCRIPTORS)
+    assert sorted(fetched) == sorted(fetch_descriptor.ALL_FILES)
 
 
 @pytest.mark.parametrize("payload", [b"<html>not json</html>", b"[1, 2, 3]"])
@@ -276,3 +276,106 @@ def test_print_dir_prints_the_cache_dir_and_fetches_nothing(
     fetch_descriptor.main()
     assert capsys.readouterr().out.strip() == str(tmp_path)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_ferc_metadata_files_live_at_the_root_of_the_nightly_build() -> None:
+    """Static routing check: nine FERC indexes, none for Form 714 accounts, and two schemas."""
+    schemas = {n for n in fetch_descriptor.METADATA if n.endswith(".schema.json")}
+    assert schemas == {"ferc_schedules.schema.json", "ferc_accounts.schema.json"}
+    assert len(fetch_descriptor.METADATA) == 9 + len(schemas)
+    assert "ferc714_accounts.json" not in fetch_descriptor.METADATA
+    for name in fetch_descriptor.METADATA:
+        assert fetch_descriptor._URLS[name] == f"{fetch_descriptor._NIGHTLY}/{name}"
+    assert set(fetch_descriptor.ALL_FILES) == set(fetch_descriptor.DESCRIPTORS) | set(
+        fetch_descriptor.METADATA
+    )
+
+
+def test_local_dir_supplies_metadata_without_network_or_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """$PUDL_SKILL_LOCAL_DIR copies a metadata file into the cache and is only read."""
+    local, cache = tmp_path / "local", tmp_path / "cache"
+    local.mkdir()
+    cache.mkdir()
+    source = local / "ferc1_schedules.json"
+    source.write_text('{"metadata": {}, "schedules": [{"schedule": "204"}]}')
+    monkeypatch.setenv("PUDL_SKILL_LOCAL_DIR", str(local))
+    monkeypatch.setattr(fetch_descriptor, "CACHE_DIR", cache)
+
+    def _no_network(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("network call despite a local copy")
+
+    monkeypatch.setattr(fetch_descriptor.urllib.request, "urlopen", _no_network)
+    filename, size, _digest, was_cached = fetch_descriptor.fetch_one(
+        "ferc1_schedules.json"
+    )
+
+    assert (filename, was_cached) == ("ferc1_schedules.json", False)
+    assert size == source.stat().st_size
+    assert (cache / filename).read_bytes() == source.read_bytes()
+    assert sorted(p.name for p in local.iterdir()) == ["ferc1_schedules.json"]
+
+
+def test_local_dir_is_never_a_source_of_descriptors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A descriptor with the same name in the local dir is ignored; S3 is used."""
+    local, cache = tmp_path / "local", tmp_path / "cache"
+    local.mkdir()
+    cache.mkdir()
+    (local / SMALLEST_DESCRIPTOR).write_text('{"resources": []}')
+    monkeypatch.setenv("PUDL_SKILL_LOCAL_DIR", str(local))
+    monkeypatch.setattr(fetch_descriptor, "CACHE_DIR", cache)
+    calls: list[str] = []
+
+    def _fake_urlopen(url: str, timeout: float | None = None) -> _FakeResponse:
+        calls.append(url)
+        return _FakeResponse(b'{"resources": ["from s3"]}')
+
+    monkeypatch.setattr(fetch_descriptor.urllib.request, "urlopen", _fake_urlopen)
+    fetch_descriptor.fetch_one(SMALLEST_DESCRIPTOR)
+
+    assert len(calls) == 1
+    assert "from s3" in (cache / SMALLEST_DESCRIPTOR).read_text()
+
+
+@pytest.mark.parametrize("from_local_dir", [True, False])
+@pytest.mark.parametrize(
+    ("name", "payload", "error"),
+    [
+        ("ferc1_schedules.json", b'{"not": "an index"}', "no list of schedules"),
+        ("ferc1_schedules.json", b'[{"schedule": "204"}]', "not a JSON object"),
+        ("ferc_schedules.schema.json", b'{"schedules": []}', "not define schedules"),
+        (
+            "ferc_accounts.schema.json",
+            b'{"properties": {"schedules": {}}}',
+            "not define accounts",
+        ),
+    ],
+)
+def test_metadata_must_hold_its_records(
+    name: str,
+    payload: bytes,
+    error: str,
+    from_local_dir: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """JSON that is not the named index or schema is rejected from either source."""
+    local, cache = tmp_path / "local", tmp_path / "cache"
+    local.mkdir()
+    cache.mkdir()
+    if from_local_dir:
+        (local / name).write_bytes(payload)
+    monkeypatch.setenv("PUDL_SKILL_LOCAL_DIR", str(local))
+    monkeypatch.setattr(fetch_descriptor, "CACHE_DIR", cache)
+    monkeypatch.setattr(fetch_descriptor, "RETRY_BACKOFF_SECONDS", 0)
+    monkeypatch.setattr(
+        fetch_descriptor.urllib.request,
+        "urlopen",
+        lambda url, timeout=None: _FakeResponse(payload),
+    )
+    with pytest.raises(RuntimeError, match=error):
+        fetch_descriptor.fetch_one(name)
+    assert list(cache.iterdir()) == []
