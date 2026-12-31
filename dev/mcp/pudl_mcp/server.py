@@ -31,7 +31,7 @@ from entities import KINDS, UNITS, Directory, Entity
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import Middleware
-from ferc import NIGHTLY_URL, FercIndex, raw_files
+from ferc import NIGHTLY_URL, FercIndex, raw_files, schedule_name
 from guides import GUIDES, citation, locations, read_guide, s3_setup
 from mcp.types import TextContent
 from pydantic import Field
@@ -526,17 +526,20 @@ def build_server(
                     f"## What account {account} is for ({accounts[0]['cfr_cite']})\n\n"
                     f"{shorten(text, MAX_DEFINITION)}"
                 )
-            known = {schedule["schedule"] for schedule in schedules}
-            schedules += [
-                s for s in ferc.citing(form, account) if s["schedule"] not in known
-            ][:6]
+            schedules += [s for s in ferc.citing(form, account) if s not in schedules][
+                :6
+            ]
         if schedules:
             lines = []
             for s in schedules:
-                tables = [t for t in s["pudl_tables"] if t in catalog.tables]
+                tables = [
+                    t
+                    for t in s["pudl_tables"] + s["derived_pudl_tables"]
+                    if t in catalog.tables
+                ]
                 where = ", ".join(tables) or raw_ferc_files(form, s)
                 lines.append(
-                    f"Schedule {s['schedule']}, {s['title']}: "
+                    f"{schedule_name(s)}: "
                     f"{shorten(s['description'] or '', 400)} Tables: {where}."
                 )
             parts.append(f"## Schedules\n\n{bullets(lines)}")

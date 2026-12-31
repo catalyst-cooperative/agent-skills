@@ -626,15 +626,34 @@ ACCOUNTS = [
 SCHEDULES = [
     {
         "schedule": "320",
+        "page": "320",
         "title": "Operating Expenses",
         "description": None,
+        "final_report_year": None,
         "pudl_tables": ["out_plants", "not_published"],
+        "derived_pudl_tables": [],
         "ferc_accounts": ["571"],
     }
+]
+SERVICE_SCHEDULES = [
+    {
+        "schedule": "XVII",
+        "page": page,
+        "title": title,
+        "description": None,
+        "final_report_year": year,
+        "pudl_tables": [],
+        "derived_pudl_tables": ["out_plants"],
+        "ferc_accounts": [],
+    }
+    for page, title, year in [("305", "Departments", 2007), ("307", "Billing", None)]
 ]
 GAS_SCHEDULES = [
     {
         "schedule": "317",
+        "page": "317",
+        "final_report_year": None,
+        "derived_pudl_tables": [],
         "title": "Gas Operation And Maintenance Expenses",
         "description": None,
         "pudl_tables": [],
@@ -648,10 +667,14 @@ GAS_SCHEDULES = [
 @pytest.fixture
 def ferc_index(data: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """FERC indexes beside the tables, and no calls to the eCFR."""
-    (data / "ferc1_accounts.json").write_text(json.dumps(ACCOUNTS))
-    (data / "ferc1_schedules.json").write_text(json.dumps(SCHEDULES))
-    (data / "ferc2_accounts.json").write_text("[]")
-    (data / "ferc2_schedules.json").write_text(json.dumps(GAS_SCHEDULES))
+    for form, accounts, schedules in [
+        ("1", ACCOUNTS, SCHEDULES),
+        ("2", [], GAS_SCHEDULES),
+        ("60", [], SERVICE_SCHEDULES),
+    ]:
+        for what, records in [("accounts", accounts), ("schedules", schedules)]:
+            index = {"metadata": {"form": form}, what: records}
+            (data / f"ferc{form}_{what}.json").write_text(json.dumps(index))
     monkeypatch.setattr(ferc.FercIndex, "definition", lambda *_: "Includes labor.")
 
 
@@ -668,6 +691,16 @@ def test_lookup_ferc_goes_from_an_account_to_its_tables(app: FastMCP):
 def test_lookup_ferc_links_to_raw_data_that_has_no_table(app: FastMCP):
     text, _ = call(app, "lookup_ferc", query="schedule 317", form="2")
     assert "/nightly/ferc2_xbrl/gas_operation_and_maintenance_expense_317" in text
+
+
+@pytest.mark.usefixtures("ferc_index")
+def test_lookup_ferc_finds_a_schedule_by_its_name_or_page(app: FastMCP):
+    named, _ = call(app, "lookup_ferc", query="Schedule XVII", form="60")
+    assert "Schedule XVII (page 305), Departments (dropped after 2007)" in named
+    assert "Schedule XVII (page 307), Billing:" in named
+    assert "Tables: out_plants." in named
+    page, _ = call(app, "lookup_ferc", query="page 307", form="60")
+    assert "Billing" in page and "Departments" not in page
 
 
 @pytest.mark.usefixtures("ferc_index")

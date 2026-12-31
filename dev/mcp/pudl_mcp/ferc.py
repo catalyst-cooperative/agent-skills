@@ -22,7 +22,7 @@ CACHE = Path.home() / ".cache" / "pudl-skill" / "descriptors"
 COMMON = 10
 
 
-def read_index(name: str, source: str) -> list[dict[str, Any]]:
+def read_index(name: str, source: str) -> dict[str, Any]:
     """An index from beside the tables, else PUDL's nightly build, else the cache."""
     beside = Path(source) / name
     if not source.startswith("s3://") and beside.exists():
@@ -34,6 +34,23 @@ def read_index(name: str, source: str) -> list[dict[str, Any]]:
         if (CACHE / name).exists():
             return json.loads((CACHE / name).read_text(encoding="utf-8"))
         raise
+
+
+def schedule_name(schedule: dict[str, Any]) -> str:
+    """What to call a schedule, whose page FERC may have reused."""
+    name, page = schedule["schedule"], schedule["page"]
+    parts = []
+    if name:
+        # Form 714's names have the word already: "Part II - Schedule 1".
+        parts.append(name if "Schedule" in name else f"Schedule {name}")
+        if page and page != name:
+            parts[0] += f" (page {page})"
+    elif page:
+        parts.append(f"Page {page}")
+    label = ", ".join([*parts, schedule["title"]])
+    if last_year := schedule["final_report_year"]:
+        label += f" (dropped after {last_year})"
+    return label
 
 
 def raw_files(form: str, schedule: dict[str, Any]) -> list[str]:
@@ -60,7 +77,7 @@ class FercIndex:
             return []
         name = f"ferc{form}_{what}.json"
         if name not in self._read:
-            self._read[name] = read_index(name, self.source)
+            self._read[name] = read_index(name, self.source)[what]
         return self._read[name]
 
     def search(
@@ -73,14 +90,20 @@ class FercIndex:
         """
         key = what.removesuffix("s")
         records = self.records(form, what)
-        numbers = re.findall(r"\d[\w.-]*", query)
+        # Form 60 names its schedules with roman numerals.
+        numbers = re.findall(r"\d[\w.-]*|\b[IVXL]+\b", query)
         other = "schedule" if key == "account" else "account"
         noise = {"account", "schedule", "page", "ferc", "form", f"ferc{form}", form}
         wanted = set(tokens(query)) - noise
         if numbers and not wanted - set(tokens(" ".join(numbers))):
             if other in query.lower():
                 return [], 0
-            exact = [r for r in records if r[key].lower() in map(str.lower, numbers)]
+            sought = {number.lower() for number in numbers}
+            exact = [
+                r
+                for r in records
+                if sought & {(r.get(name) or "").lower() for name in (key, "page")}
+            ]
             return exact[:limit], len(exact)
         found = []
         for record in records:
@@ -125,7 +148,8 @@ class FercIndex:
             return None
 
     def citing(self, form: str, account: str) -> list[dict[str, Any]]:
-        """The schedules that use an account."""
-        return [
+        """The schedules that use an account, with any that FERC has dropped last."""
+        schedules = [
             s for s in self.records(form, "schedules") if account in s["ferc_accounts"]
         ]
+        return sorted(schedules, key=lambda s: s["final_report_year"] is not None)
