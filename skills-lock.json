@@ -1,35 +1,40 @@
 {
-  "version": 1,
   "skills": {
     "attach-db": {
-      "source": "duckdb/duckdb-skills",
-      "sourceType": "github",
+      "commit": "44dfbbb414e54187964a2212eae28495f6ae21d9",
+      "computedHash": "e165d1c6bff3a8368f9e122c08ec847deb6b98e74288e4206e67e2e830b15088",
       "skillPath": "skills/attach-db/SKILL.md",
-      "computedHash": "db6a105a312536b75a58616dfd38b46909253c88fcb1ffd58bfc506ffa3065d6"
+      "source": "duckdb/duckdb-skills",
+      "sourceType": "github"
     },
     "duckdb-docs": {
-      "source": "duckdb/duckdb-skills",
-      "sourceType": "github",
+      "commit": "44dfbbb414e54187964a2212eae28495f6ae21d9",
+      "computedHash": "d907581e423d89fc2acdc02079901cae357193cf1599fb42415da7c30df2e4cc",
       "skillPath": "skills/duckdb-docs/SKILL.md",
-      "computedHash": "6aa9b9d013487eace5398a0e035cf5ee3efd220b34349a46e7c335cf079f7e66"
+      "source": "duckdb/duckdb-skills",
+      "sourceType": "github"
     },
     "install-duckdb": {
-      "source": "duckdb/duckdb-skills",
-      "sourceType": "github",
+      "commit": "44dfbbb414e54187964a2212eae28495f6ae21d9",
+      "computedHash": "636451b311bd144a7f92a5bd666d37bdbb37a24cf6bebf7ed3a20773d430ea9e",
       "skillPath": "skills/install-duckdb/SKILL.md",
-      "computedHash": "ce264b48e369a23adbda39804fc65c7e9fdffe182f6dfbc9f4e2fdf88b027b9e"
+      "source": "duckdb/duckdb-skills",
+      "sourceType": "github"
     },
     "query": {
-      "source": "duckdb/duckdb-skills",
-      "sourceType": "github",
+      "commit": "44dfbbb414e54187964a2212eae28495f6ae21d9",
+      "computedHash": "8c4722442f5eba39b7a034e95be5a405910ce08adb12ade3834f49c92542d236",
       "skillPath": "skills/query/SKILL.md",
-      "computedHash": "4ef826c2a588b8629aef536a797ea67f31f8f5a04f88acadbc5ba84f6778887d"
+      "source": "duckdb/duckdb-skills",
+      "sourceType": "github"
     },
     "read-file": {
-      "source": "duckdb/duckdb-skills",
-      "sourceType": "github",
+      "commit": "44dfbbb414e54187964a2212eae28495f6ae21d9",
+      "computedHash": "bc3e30a25bdebae84ae7afdb6b7f97f1ece7479347a0c146f11661812b61e6e1",
       "skillPath": "skills/read-file/SKILL.md",
-      "computedHash": "16607eb0d4dc7e2ff8d92e2bdba6bedb67aedb1189f66249a46ed672ca1782c4"
+      "source": "duckdb/duckdb-skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

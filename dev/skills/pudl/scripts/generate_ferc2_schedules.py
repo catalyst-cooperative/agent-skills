@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate ferc2_schedules.json from the blank FERC Form 2 HTML and XBRL table names."""
 
+import argparse
 import json
 import re
 
@@ -673,6 +674,9 @@ CUSTOM_DESCRIPTIONS = {
 
 
 def main() -> None:
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args()
     with open(HTML_PATH, "r") as f:
         soup = BeautifulSoup(f.read(), "html.parser")
 

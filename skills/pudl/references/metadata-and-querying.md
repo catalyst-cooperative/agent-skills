@@ -51,10 +51,11 @@ jq -r '.resources[] | select(.name == "core_eia860__scd_generators") | .descript
 
 ---
 
-## Per-resource provenance: `sources`
+## Source provenance: package-level `sources`, referenced by resources
 
-Each resource carries a `sources` array (a standard Frictionless field, but PUDL
-populates it with dataset-specific provenance beyond the spec's minimal `name`/`title`):
+Each resource's `sources` array holds a short `name` (such as `eia860`) and a `title` for each source dataset it draws on.
+The full provenance record for each source lives once, in the package-level `sources` array, and is found by matching on `name`, the same field the package-level records use.
+Descriptors published before the `name` field was added carry only the `title`, so the recipes below use `(.name // .title)` as the key and match it against either field of the package record:
 
 ```jsonc
 {
@@ -67,36 +68,35 @@ populates it with dataset-specific provenance beyond the spec's minimal `name`/`
 }
 ```
 
-- `concept_doi` — the Zenodo **concept DOI** for the raw source dataset's archive
-    lineage (not a specific version). See
-    [Data Quality and Context](./data-quality-and-context.md#raw-input-archives-zenodo)
-    for how this relates to the concrete-DOI S3 archive path.
+- `concept_doi` — the Zenodo **concept DOI** for the raw source dataset's archive lineage (not a specific version).
+    See [Data Quality and Context](./data-quality-and-context.md#raw-input-archives-zenodo) for how this relates to the concrete-DOI S3 archive path.
 
-- `license_raw` vs `license_pudl` — the license the *original* agency published the data
-    under, versus the license PUDL republishes it under (almost always CC-BY-4.0). Cite
-    `license_pudl` when telling a user how they may use PUDL's output; mention
-    `license_raw` only if they ask about the original source's terms.
+- `license_raw` vs `license_pudl` — the license the *original* agency published the data under, versus the license PUDL republishes it under (almost always CC-BY-4.0).
+    Cite `license_pudl` when telling a user how they may use PUDL's output; mention `license_raw` only if they ask about the original source's terms.
+    Each resource also has its own `licenses` array, and the package has one too.
 
-- `documentation` — a direct link to that source's PUDL docs page. Prefer this over
-    constructing a docs URL from the short code. **Append `.md` only when *you* are
-    fetching the page** resulting in a path ending in `.html.md` (PUDL publishes an
-    LLM-optimized markdown mirror of every docs page). Examples:
+- `documentation` — a direct link to that source's PUDL docs page.
+    Prefer this over constructing a docs URL from the short code.
+    **Use the `.html.md` path only when *you* are fetching the page** (PUDL publishes an LLM-optimized markdown mirror of every docs page at that path, and nowhere else).
+    Examples:
 
     ```text
-    field value:        https://docs.catalyst.coop/pudl/en/nightly/data_sources/ferc1.html
-    fetch this (mirror): https://docs.catalyst.coop/pudl/en/nightly/data_sources/ferc1.html.md   ✓
-    not this:            https://docs.catalyst.coop/pudl/en/nightly/data_sources/ferc1.md        ✗ 404s
+    field value:         https://docs.catalyst.coop/pudl/en/nightly/data_sources/ferc1.html
+    fetch this (mirror): https://docs.catalyst.coop/pudl/en/nightly/data_sources/ferc1.html.md
     ```
 
-    If you share this link with the user, give them the plain `.html` URL from
-    the field — the `.html.md` version is for your own reading, not theirs.
+    If you share this link with the user, give them the plain `.html` URL from the field — the `.html.md` version is for your own reading, not theirs.
 
 ```bash
-# Get provenance for every source dataset behind the current descriptor
-jq -r '.resources[0].sources[] | "\(.name): \(.documentation)"' "$PKG"
+# Source keys behind one table (the name, or the title in older descriptors)
+jq -r '.resources[] | select(.name == "out_eia923__generation") | .sources[] | .name // .title' "$PKG"
 
-# Find the license PUDL republishes a specific source under
-jq '.resources[] | select(.name == "core_eia860__cooling_equipment") | .sources[0].license_pudl' "$PKG"
+# Full provenance (name, documentation, license_pudl) for the sources behind one table
+jq --arg t "out_eia923__generation" '
+    . as $pkg
+    | [.resources[] | select(.name == $t) | .sources[] | .name // .title] as $keys
+    | [$pkg.sources[] | select(.name as $n | .title as $x | $keys | any(. == $n or . == $x))
+       | {name, documentation, license_pudl: .license_pudl.name}]' "$PKG"
 ```
 
 ---
@@ -193,8 +193,9 @@ agencies** — FERC assigns its own utility IDs, EIA assigns its own, and they d
 match.
 
 ```bash
-# Check a table's declared primary key and foreign keys before joining
-jq '.resources[] | select(.name == "out_ferc1__yearly_income_statements_sched114") | {primaryKey: .schema.primaryKey, foreignKeys: .schema.foreignKeys}' "$PKG"
+# Check a table's declared primary key and foreign keys before joining.
+# A table with none has these properties absent (or `[]` in older releases): treat both as "none declared".
+jq '.resources[] | select(.name == "out_ferc1__yearly_income_statements_sched114") | {primaryKey: (.schema.primaryKey // []), foreignKeys: (.schema.foreignKeys // [])}' "$PKG"
 ```
 
 PUDL resolves the multi-agency-ID problem with a **crosswalk hub**:
@@ -232,6 +233,35 @@ Generation and Transmission Association." Going through the ID crosswalk
 (`utility_id_ferc1` → `utility_id_pudl` → `utility_id_eia`) instead of name
 matching returns the correct entity and would have caught the mismatch immediately,
 since the crosswalked EIA ID and the name-matched EIA ID are different numbers.
+
+### Raw FERC Form 1 IDs to PUDL IDs and names
+
+The raw per-form FERC tables identify a respondent by the agency's own ID: `entity_id` in raw XBRL tables (2021 onward) and `respondent_id` in raw DBF tables (through 2020).
+PUDL assigns one `utility_id_ferc1` to a utility across both eras, and `utility_id_pudl` to link it to the other agencies.
+Three crosswalk tables connect them; every Form 1 table in the main PUDL descriptor already carries the integrated IDs and `utility_name_ferc1`.
+
+| Table                                       | Links                                                             |
+| ------------------------------------------- | ----------------------------------------------------------------- |
+| `core_pudl__assn_ferc1_xbrl_pudl_utilities` | `utility_id_ferc1_xbrl` (raw `entity_id`) → `utility_id_ferc1`    |
+| `core_pudl__assn_ferc1_dbf_pudl_utilities`  | `utility_id_ferc1_dbf` (raw `respondent_id`) → `utility_id_ferc1` |
+| `core_pudl__assn_ferc1_pudl_utilities`      | `utility_id_ferc1` → `utility_id_pudl`, with `utility_name_ferc1` |
+| `core_pudl__entity_utilities_pudl`          | `utility_id_pudl` → `utility_name_pudl`                           |
+
+```sql
+-- Raw XBRL: entity_id to the PUDL IDs and names
+SELECT x.entity_id, a.utility_id_ferc1, a.utility_id_pudl, a.utility_name_ferc1, e.utility_name_pudl
+FROM (SELECT DISTINCT entity_id FROM read_parquet('s3://pudl.catalyst.coop/nightly/ferc1_xbrl/miscellaneous_general_expenses_335_duration.parquet')) AS x
+LEFT JOIN read_parquet('s3://pudl.catalyst.coop/nightly/core_pudl__assn_ferc1_xbrl_pudl_utilities.parquet') AS xa
+    ON x.entity_id = xa.utility_id_ferc1_xbrl
+LEFT JOIN read_parquet('s3://pudl.catalyst.coop/nightly/core_pudl__assn_ferc1_pudl_utilities.parquet') AS a
+    USING (utility_id_ferc1)
+LEFT JOIN read_parquet('s3://pudl.catalyst.coop/nightly/core_pudl__entity_utilities_pudl.parquet') AS e
+    USING (utility_id_pudl);
+```
+
+For a raw DBF table, join `respondent_id` to `core_pudl__assn_ferc1_dbf_pudl_utilities.utility_id_ferc1_dbf` in the same way.
+Use `LEFT JOIN` and count the rows with a NULL `utility_id_ferc1` or `utility_id_pudl` before dropping them: a respondent may not be mapped, and a `utility_id_ferc1` may have no `utility_id_pudl`.
+Display `utility_name_ferc1` for a FERC-only analysis and `utility_name_pudl` when mixing with other sources.
 
 ## Other field-level extensions
 

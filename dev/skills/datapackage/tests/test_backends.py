@@ -12,7 +12,6 @@ import sqlite3
 
 import duckdb
 import pandas as pd
-import polars as pl
 import pytest
 
 from .conftest import (
@@ -47,7 +46,7 @@ def resource_by_name(descriptor: dict, name: str) -> dict:
 def test_duckdb_sql_df_stations(version: str) -> None:
     """duckdb.sql(...).df() returns a pandas DataFrame for a Parquet file."""
     path = str(EXAMPLES / version / "parquet" / "stations.parquet")
-    df = duckdb.sql(f"SELECT * FROM read_parquet('{path}') LIMIT 100").df()
+    df = duckdb.sql(f"SELECT * FROM read_parquet('{path}') LIMIT 100").df()  # pyrefly: ignore [missing-attribute]
     assert isinstance(df, pd.DataFrame), (
         f"{version}/parquet/stations: expected pandas DataFrame from .df(), "
         f"got {type(df)}"
@@ -189,6 +188,7 @@ def test_duckdb_join_driven_by_foreign_keys(version: str) -> None:
     readings_path = str(EXAMPLES / version / "csv" / readings["path"])
     stations_path = str(EXAMPLES / version / "csv" / stations["path"])
 
+    # pyrefly: ignore [missing-attribute]
     df = duckdb.sql(f"""
         SELECT r.{local_field}, r.date, r.temp_max_c, s.station_name, s.elevation_m
         FROM read_csv('{readings_path}') AS r
@@ -203,6 +203,7 @@ def test_duckdb_join_driven_by_foreign_keys(version: str) -> None:
 
     # Every reading should find its station -- if the foreignKeys fields were wrong,
     # this join would silently drop rows instead of erroring.
+    # pyrefly: ignore [missing-attribute]
     joined_count = duckdb.sql(f"""
         SELECT count(*)
         FROM read_csv('{readings_path}') AS r
@@ -215,77 +216,23 @@ def test_duckdb_join_driven_by_foreign_keys(version: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# polars — preferred for large Python workflows
-# Reference: "Polars" section
+# DuckDB results handed to pandas
+# Reference: "Quick reference" (large datasets in Python)
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("version", ["v1", "v2"])
-def test_polars_read_parquet_stations(version: str) -> None:
-    """Polars lazy parquet pattern (scan -> select/filter -> collect) works for stations."""
+def test_duckdb_result_to_pandas_stations(version: str) -> None:
+    """DuckDB's .df() hands a column- and row-selected Parquet read to pandas."""
     path = str(EXAMPLES / version / "parquet" / "stations.parquet")
-    df_polars = (
-        pl.scan_parquet(path)
-        .select(["station_id", "commissioned_date", "latitude"])
-        .filter(pl.col("latitude") > -90)
-        .collect()
-    )
-    assert isinstance(df_polars, pl.DataFrame)
-    assert df_polars.height > 0
-    assert {"station_id", "commissioned_date", "latitude"}.issubset(df_polars.columns)
-
-
-@pytest.mark.parametrize("version", ["v1", "v2"])
-def test_polars_read_parquet_readings(version: str) -> None:
-    """Polars lazy parquet pattern works for daily-readings."""
-    path = str(EXAMPLES / version / "parquet" / "daily-readings.parquet")
-    df_polars = (
-        pl.scan_parquet(path)
-        .select(["station_id", "date", "temp_max_c"])
-        .filter(pl.col("temp_max_c") > -273.15)
-        .collect()
-    )
-    assert isinstance(df_polars, pl.DataFrame)
-    assert df_polars.height > 0
-    assert {"station_id", "date", "temp_max_c"}.issubset(df_polars.columns)
-
-
-@pytest.mark.parametrize("version", ["v1", "v2"])
-def test_polars_to_pandas_stations(version: str) -> None:
-    """polars.to_pandas() produces a pandas DataFrame with the correct shape and columns.
-
-    Documents the recommended conversion pattern from the "Polars" section:
-    read with polars (which handles date32 natively), then convert to pandas
-    only when a pandas-idiomatic workflow is required downstream.
-    """
-    path = str(EXAMPLES / version / "parquet" / "stations.parquet")
-    df_polars = (
-        pl.scan_parquet(path)
-        .select(["station_id", "commissioned_date", "latitude"])
-        .filter(pl.col("latitude") > -90)
-        .collect()
-    )
-    assert isinstance(df_polars, pl.DataFrame)
-    df_pandas = df_polars.to_pandas()
-    assert isinstance(df_pandas, pd.DataFrame), (
-        f"{version}/parquet/stations: expected pandas DataFrame after .to_pandas(), "
-        f"got {type(df_pandas)}"
-    )
-    assert not df_pandas.empty
-    assert {"station_id", "commissioned_date", "latitude"}.issubset(df_pandas.columns)
-
-
-@pytest.mark.parametrize("version", ["v1", "v2"])
-def test_polars_scan_csv_to_pandas(version: str) -> None:
-    """Polars lazy CSV scan pattern can be collected and converted to pandas."""
-    path = str(EXAMPLES / version / "csv" / "stations.csv")
-    df_polars = pl.scan_csv(path).select(["station_id", "latitude"]).collect()
-    assert isinstance(df_polars, pl.DataFrame)
-    df_pandas = df_polars.to_pandas()
-
-    assert isinstance(df_pandas, pd.DataFrame)
-    assert not df_pandas.empty
-    assert {"station_id", "latitude"}.issubset(df_pandas.columns)
+    # pyrefly: ignore [missing-attribute]
+    df = duckdb.sql(
+        f"SELECT station_id, commissioned_date, latitude "
+        f"FROM read_parquet('{path}') WHERE latitude > -90"
+    ).df()
+    assert isinstance(df, pd.DataFrame)
+    assert not df.empty
+    assert {"station_id", "commissioned_date", "latitude"}.issubset(df.columns)
 
 
 # ---------------------------------------------------------------------------

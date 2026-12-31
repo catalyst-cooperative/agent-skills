@@ -34,13 +34,17 @@ access without downloading. SQLite files **must be local** (see below).
 ## DuckDB (preferred)
 
 DuckDB is the preferred tool for data querying. It is a standalone CLI tool — no Python
-environment required. If DuckDB is not installed, use `/install-duckdb` to
-install it before proceeding. It handles Parquet, CSV, and DuckDB files with a unified
+environment required. Use DuckDB 2.0 or newer, which reads remote Parquet much faster
+than earlier versions; check with `duckdb --version`, and ask the user before upgrading.
+If the CLI is not installed, follow
+[Getting the tools](../SKILL.md#getting-the-tools-without-changing-the-users-environment)
+rather than installing it into the user's environment. It handles Parquet, CSV, and DuckDB files with a unified
 SQL interface, reads remote files over HTTPS or S3 without downloading them, and can
 combine descriptor metadata queries with data queries in a single session.
 
-Use `/query` to run SQL or natural language queries through it, and
-`/attach-db` to register database files.
+If the optional `/query` and `/attach-db` skills are installed, use `/query` to run SQL
+or natural language queries and `/attach-db` to register database files; otherwise run
+the SQL below with the DuckDB CLI directly.
 
 You are not limited to `read_parquet` — DuckDB can query any supported format
 directly:
@@ -60,6 +64,20 @@ SELECT * FROM read_parquet('/data/part-*.parquet') LIMIT 100;
 -- Attached DuckDB or SQLite database (via attach-db)
 SELECT * FROM my_db.my_table LIMIT 100;
 ```
+
+**Public S3 buckets.** For a public bucket, force anonymous requests. Otherwise any AWS
+credentials in the user's environment, even expired ones, are used to sign the request,
+and a should-just-work read fails with `403 Forbidden` / `InvalidAccessKeyId`:
+
+```sql
+CREATE OR REPLACE SECRET public_s3 (
+    TYPE s3, PROVIDER config, KEY_ID '', SECRET '', REGION 'us-west-2', URL_STYLE 'path'
+);
+```
+
+Set `REGION` to the bucket's region. Path-style addressing also avoids TLS certificate
+mismatches on bucket names that contain dots. Dataset-specific skills may give the exact
+statement for their bucket.
 
 ```sql
 SELECT * FROM read_csv('/path/to/my_table.csv') LIMIT 100;
@@ -110,9 +128,9 @@ find the right one.
 
 Always start with a small `LIMIT` — **10 to 100 rows** is enough to understand
 structure, spot nulls, and get a feel for the data. Only increase the limit once you
-know what you're working with. The `/query` skill warns before executing
-queries that would return more than 1M rows, but that is a safety ceiling, not a
-target. To interrupt a running query, press `Ctrl+C` in the terminal.
+know what you're working with. The `/query` skill (if installed) warns before
+executing queries that would return more than 1M rows, but that is a safety ceiling,
+not a target. To interrupt a running query, press `Ctrl+C` in the terminal.
 
 ### Combining descriptor metadata with data queries
 
@@ -192,34 +210,6 @@ the query, rather than assuming a name match is safe.
 
 ---
 
-## Polars (preferred for large Python workflows)
-
-Polars is preferred over pandas for large datasets — it is faster, more
-memory-efficient, and supports lazy evaluation. If the user ultimately needs a pandas
-DataFrame, convert at the end:
-
-```python
-import polars as pl
-
-# Parquet — lazy (pushes filters and column selection into the reader)
-lf = pl.scan_parquet("/path/to/data/my_table.parquet")
-df_polars = (
-    lf.select(["id", "date", "value"]).filter(pl.col("date") >= "2020-01-01").collect()
-)
-
-# Convert to pandas only if needed downstream
-df_pandas = df_polars.to_pandas()
-```
-
-```python
-# CSV — lazy
-lf = pl.scan_csv("/path/to/data/my_table.csv")
-df_polars = lf.select(["id", "date", "value"]).collect()
-df_pandas = df_polars.to_pandas()  # only if needed
-```
-
----
-
 ## pandas
 
 Use pandas when the user specifically needs a pandas-idiomatic workflow.
@@ -227,9 +217,9 @@ Use pandas when the user specifically needs a pandas-idiomatic workflow.
 ```python
 import pandas as pd
 
-# Parquet (local or remote — requires s3fs for S3, fsspec for HTTPS)
+# Parquet (local files; remote URLs need fsspec plus s3fs for S3 — if those aren't
+# already installed, read remotely with DuckDB instead of installing them)
 df = pd.read_parquet("/path/to/data/my_table.parquet")
-df = pd.read_parquet("s3://my-bucket/path/my_table.parquet")
 
 # Column projection (much faster for wide tables)
 df = pd.read_parquet("/path/to/data/my_table.parquet", columns=["id", "date", "value"])
@@ -254,10 +244,10 @@ DuckDB formats if the dataset offers them.
 curl -O https://example.com/data/my_database.sqlite
 ```
 
-Via DuckDB (preferred — use `/attach-db`):
+Via DuckDB (preferred — use `/attach-db` if installed):
 
 ```sql
--- attach-db handles this; shown here for reference
+-- the attach-db skill does this; shown here for reference
 ATTACH '/path/to/my_database.sqlite' AS db (TYPE sqlite, READ_ONLY);
 SELECT * FROM db.my_table LIMIT 100;
 ```
@@ -283,6 +273,6 @@ con.close()
 - **Attach a .duckdb or .sqlite file for session queries** — `/attach-db`
 - **Remote Parquet/CSV (HTTPS/S3), no download** — `/query`
 - **Metadata + data in one session** — `/query` with `read_json` + data query
-- **Large dataset in Python** — polars (convert to pandas at the end if needed)
+- **Large dataset in Python** — DuckDB, then `.df()` to hand the result to pandas
 - **SQLite** — download first, then DuckDB `ATTACH` or `sqlite3`
 - **Typed, reproducible loading** — Parquet > DuckDB > CSV > SQLite

@@ -5,6 +5,7 @@ directory so they verify generation behavior independently from the skill
 workflow tests that operate on the checked-in example assets.
 """
 
+import csv
 import json
 import sqlite3
 import subprocess
@@ -12,7 +13,6 @@ import sys
 from pathlib import Path
 
 import duckdb
-import polars as pl
 import pyarrow.parquet as pq
 import pytest
 
@@ -54,8 +54,9 @@ def assert_file_matches_extension(file_path: Path) -> None:
         return
 
     if suffix == ".csv":
-        df = pl.read_csv(file_path, n_rows=1)
-        assert len(df.columns) > 0
+        with file_path.open(encoding="utf-8", newline="") as handle:
+            header = next(csv.reader(handle))
+        assert len(header) > 0
         return
 
     if suffix == ".parquet":
@@ -154,11 +155,13 @@ def test_duckdb_parquet_date_columns(generated_examples: Path, version: str) -> 
 
 
 @pytest.mark.parametrize("version", ["v1", "v2"])
-def test_polars_precipitation_has_nulls(generated_examples: Path, version: str) -> None:
+def test_precipitation_has_nulls(generated_examples: Path, version: str) -> None:
     """precipitation_mm should contain null values for non-reporting stations."""
     path = generated_examples / version / "parquet" / "daily-readings.parquet"
-    df = pl.read_parquet(path, columns=["precipitation_mm"])
-    null_count = df["precipitation_mm"].null_count()
+    # pyrefly: ignore [missing-attribute]
+    null_count = duckdb.sql(
+        f"SELECT count(*) - count(precipitation_mm) FROM read_parquet('{path}')"
+    ).fetchall()[0][0]
     assert null_count > 0, (
         f"{version}/parquet: expected some null precipitation_mm values, got 0 nulls."
     )

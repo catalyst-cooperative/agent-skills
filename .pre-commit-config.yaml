@@ -91,8 +91,9 @@ repos:
         entry: |-
           bash -c '
           today=$(date +%Y-%m-%d)
+          q=$(printf "\047")
           for f in "$@"; do
-            sed -i.bak -E "s/^([[:space:]]*-[[:space:]]*last-updated:).*/\1 ${today}/" "$f"
+            sed -i.bak -E "s/^([[:space:]]+last-updated:).*/\1 ${q}${today}${q}/" "$f"
             rm -f "$f.bak"
           done
           ' --

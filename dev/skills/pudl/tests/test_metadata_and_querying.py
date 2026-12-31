@@ -81,26 +81,64 @@ def test_full_description_has_usage_warnings_section() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_provenance_for_every_source_dataset() -> None:
-    """Every resource's sources[] carries a name + documentation link."""
-    rows = jq(r'.resources[0].sources[] | "\(.name): \(.documentation)"')
-    if not isinstance(rows, list):
-        rows = [rows]
-    assert rows
-    for row in rows:
-        name, _, doc = row.partition(": ")
-        assert name
-        assert doc.startswith("http") or doc == "null", (
-            f"Unexpected documentation value: {doc!r}"
-        )
+def test_resource_sources_are_names_matching_package_sources() -> None:
+    """Each resource source has a name and title matching a package-level source."""
+    package = {s["name"]: s["title"] for s in jq(".sources")}
+    resource_sources = jq("[.resources[].sources[]]")
+    assert resource_sources
+    for source in resource_sources:
+        assert package[source["name"]] == source["title"]
 
 
-def test_license_pudl_for_known_resource() -> None:
-    """license_pudl is almost always CC-BY-4.0, distinct from the source's original license_raw."""
-    license_pudl = jq(
-        '.resources[] | select(.name == "_core_eia860__cooling_equipment") | .sources[0].license_pudl'
+PROVENANCE_JOIN = r"""
+    . as $pkg
+    | [.resources[] | select(.name == "out_eia923__generation") | .sources[] | .name // .title] as $keys
+    | [$pkg.sources[] | select(.name as $n | .title as $x | $keys | any(. == $n or . == $x))
+       | {name, documentation, license_pudl: .license_pudl.name}]
+"""
+
+
+def test_full_provenance_for_one_table_joins_on_name() -> None:
+    """The documented jq join returns name, documentation, and license_pudl."""
+    rows = jq(PROVENANCE_JOIN)
+    assert [r["name"] for r in rows] == ["eia923"]
+    assert rows[0]["documentation"].startswith("https://docs.catalyst.coop/")
+    assert rows[0]["license_pudl"] == "CC-BY-4.0"
+
+
+def test_full_provenance_join_falls_back_to_title(tmp_path: Path) -> None:
+    """Descriptors whose resource sources have only a title give the same result."""
+    descriptor = json.loads(SAMPLE_DESCRIPTOR.read_text(encoding="utf-8"))
+    for resource in descriptor["resources"]:
+        for source in resource.get("sources", []):
+            source.pop("name", None)
+    legacy = tmp_path / "datapackage.json"
+    legacy.write_text(json.dumps(descriptor), encoding="utf-8")
+    assert jq(PROVENANCE_JOIN, legacy) == jq(PROVENANCE_JOIN)
+    keys = jq(
+        '[.resources[] | select(.name == "out_eia923__generation") | .sources[] | .name // .title]',
+        legacy,
     )
+    assert keys == ["EIA Form 923 -- Power Plant Operations Report"]
+
+
+def test_license_pudl_for_known_source() -> None:
+    """license_pudl is almost always CC-BY-4.0, distinct from license_raw."""
+    license_pudl = jq('.sources[] | select(.name == "eia860") | .license_pudl')
     assert license_pudl["name"] == "CC-BY-4.0"
+    assert (
+        jq('.sources[] | select(.name == "eia860") | .license_raw.name') != "CC-BY-4.0"
+    )
+
+
+def test_empty_or_absent_keys_are_treated_the_same() -> None:
+    """The documented `// []` pattern yields lists whether keys are absent or empty."""
+    rows = jq(
+        r".resources[] | {primaryKey: (.schema.primaryKey // []), foreignKeys: (.schema.foreignKeys // [])}"
+    )
+    rows = rows if isinstance(rows, list) else [rows]
+    assert all(isinstance(r["primaryKey"], list) for r in rows)
+    assert all(isinstance(r["foreignKeys"], list) for r in rows)
 
 
 # ---------------------------------------------------------------------------
@@ -184,9 +222,12 @@ def test_mmbtu_and_mcf_worked_failure_mode() -> None:
 
     # ureg.Quantity(...) is pint's documented constructor, but its stubs leave
     # QuantityT unbound on a bare UnitRegistry(), so pyrefly can't resolve the
-    # call itself even though the returned Quantity is used correctly below.
-    gas_a = ureg.Quantity(1_200, "Mcf")  # pyrefly: ignore[not-callable]
-    gas_b = ureg.Quantity(1.5, "MMcf")  # pyrefly: ignore[not-callable]
+    # call itself even though the returned Quantity is used correctly below. The
+    # explicit annotation gives the later .magnitude/.to() calls a type; the bare
+    # ignore (rather than a specific error code) survives pyrefly changing which
+    # code it reports for the unresolved call.
+    gas_a: pint.Quantity = ureg.Quantity(1_200, "Mcf")  # pyrefly: ignore
+    gas_b: pint.Quantity = ureg.Quantity(1.5, "MMcf")  # pyrefly: ignore
 
     wrong_total = gas_a.magnitude + gas_b.magnitude
     assert wrong_total == 1_201.5

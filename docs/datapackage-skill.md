@@ -22,12 +22,12 @@ npx skills add catalyst-cooperative/agent-skills -s datapackage
 ```
 
 Querying metadata requires [`jq`](https://jqlang.org/) (>= 1.8). Loading data works with
-whatever's already in your environment: pandas or polars if you have Python set up, or
-DuckDB directly with no Python required at all (via the companion `attach-db`, `query`,
-and `install-duckdb` skills from
-[duckdb/duckdb-skills](https://github.com/duckdb/duckdb-skills) — `install-duckdb`
-surfaces the right install command for your platform if the DuckDB CLI itself isn't
-found). Validating a package's structural integrity is optional and uses the
+whatever's already in your environment: pandas if you have Python set up, or
+the DuckDB CLI with no Python required at all. Missing tools are run with `uvx` instead
+of being installed into your environment. The optional `attach-db`, `query`, and
+`install-duckdb` skills from
+[duckdb/duckdb-skills](https://github.com/duckdb/duckdb-skills) add conveniences for
+DuckDB work. Validating a package's structural integrity is optional and uses the
 [`frictionless`](https://framework.frictionlessdata.io/) CLI if it's installed. See the
 [main README](https://github.com/catalyst-cooperative/agent-skills#installing) for other
 installation methods.
@@ -43,7 +43,7 @@ installation methods.
     (`profile`, singular `role`) and v2 (`$schema`, `roles` array) descriptors.
 - **Joining tables safely.** Reads `schema.primaryKey`/`schema.foreignKeys` to find real
     join columns instead of guessing from similar-looking column names.
-- **Loading data.** Working pandas, polars, or DuckDB code for CSV, Parquet, DuckDB, or
+- **Loading data.** Working DuckDB or pandas code for CSV, Parquet, DuckDB, or
     SQLite files — whichever fits the format, size, and whether you want a Python
     dataframe or a SQL session — including figuring out the right table name inside a
     `.duckdb`/`.sqlite` file when no standard field says so.
@@ -74,7 +74,7 @@ explaining the practical implication before you build an analysis on top of it.
 > "This dataset ships its tables as Parquet files. Can you load the `sales` table into
 > a dataframe?"
 
-The agent picks an appropriate tool (DuckDB, pandas, or polars, depending on the format
+The agent picks an appropriate tool (DuckDB or pandas, depending on the format
 and likely size) and returns working, copy-pasteable code.
 
 ### Joining tables safely
@@ -95,7 +95,7 @@ the descriptor doesn't declare one.
     happen when you ask for them, since remote or large files can be slow or costly.
 - Read the descriptor *itself* with Python (`json.load`) — metadata queries always use
     `jq`, so the full `datapackage.json` never has to load into memory or context. This
-    doesn't apply to the actual data: pandas and polars are fully supported, ordinary
+    doesn't apply to the actual data: pandas and DuckDB are fully supported, ordinary
     ways to load it once you know which resource you need.
 
 ## Learn more

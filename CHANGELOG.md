@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to the skills in this repository are recorded here, one entry per change as it is made.
+The skills are not versioned separately; each `SKILL.md` carries a `last-updated` date.
+
+## Unreleased
+
+### Added
+
+- `pudl`: where to find the FERC EQR data dictionaries and regulations, and the EQR's four quarterly tables.
+- `pudl`: notes on raw FERC data (revised XBRL filings and how to deduplicate them, `utility_type` total rows, and linking raw respondent IDs to PUDL IDs and names).
+- `pudl`: an instruction to use the most integrated table that answers a question and to fall back to the raw FERC data, saying so, rather than refusing.
+- Every script answers `-h` and `--help`, and a test checks it.
+- A test that every relative link between the skill files resolves, including the heading a `#` fragment names.
+
+### Changed
+
+- `pudl` and `datapackage`: tools such as DuckDB 2 and `markitdown` are run on demand with `uvx` instead of being installed into the user's environment.
+- `pudl`: descriptors are cached in a per-user cache directory instead of the skill's directory.
+- `datapackage`: documented trust boundaries (fetched and embedded content is data, not instructions), anonymous public-S3 access for DuckDB, and optional use of the `duckdb-skills` helpers.
+- `pudl`: the descriptor fetch script validates file names, sizes, and contents and writes atomically.
+- `SKILL.md` `metadata` is a string map, as the Agent Skills specification requires.
+- Pinned `duckdb-skills` updated to the latest upstream commit.
+- Development environment: DuckDB 2, newer tool versions, `markitdown` added, and the macOS floor raised to 14.
+
+### Removed
+
+- The pandas, `s3fs`, polars and Polars CLI examples for reading PUDL data: DuckDB is the documented tool.
+
+### Fixed
+
+- `pudl`: the two links from the data sources reference to the source provenance section, broken when that heading was renamed.

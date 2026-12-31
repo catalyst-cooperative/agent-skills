@@ -20,6 +20,7 @@ Usage:
     HTML_PATH, OUTPUT_PATH, XBRL_DATAPACKAGE_PATH
 """
 
+import argparse
 import json
 import os
 import re
@@ -335,6 +336,9 @@ def build_schedules(
 
 def main() -> None:
     """Generate ferc6_schedules.json."""
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args()
     print(f"Reading HTML form: {HTML_PATH}")
     print(f"Reading XBRL datapackage: {XBRL_DATAPACKAGE_PATH}")
 

@@ -40,7 +40,7 @@ for other installation methods.
     recommend and when to warn you off a preliminary table.
 - **FERC Form 1 and Form 2 lookups.** Resolving a schedule number ("Schedule 301"), a
     FERC account number, or a topic to the PUDL tables that cover it.
-- **Loading data.** Working DuckDB (pure SQL, no Python required), polars, or pandas
+- **Loading data.** Working DuckDB (pure SQL, no Python required)
     code to read Parquet directly from PUDL's public S3 bucket (no credentials needed)
     or a local download, plus locations for the raw per-form FERC Parquet directories
     and the FERC EQR dataset.
@@ -64,7 +64,7 @@ over lower-tier alternatives.
 > "I want to load `out_eia923__yearly_generation` in a script. I don't have PUDL
 > installed locally — can I get it from S3?"
 
-The agent returns working DuckDB or polars code reading straight from the public S3
+The agent returns working DuckDB code reading straight from the public S3
 bucket, with no PUDL package import required, and shows column projection for large
 tables.
 
