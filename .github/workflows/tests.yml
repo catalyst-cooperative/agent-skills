@@ -68,6 +68,19 @@ jobs:
       - name: Test the eval task's case loader and scorers
         run: pixi run -e evals test-evals
 
+  test-mcp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          frozen: true
+          environments: evals
+
+      - name: Test the prototype PUDL MCP server
+        run: pixi run -e evals test-mcp
+
   check-datapackage-catalog-urls:
     runs-on: ubuntu-latest
     steps:

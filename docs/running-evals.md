@@ -91,7 +91,9 @@ Arguments after `eval` go to [`inspect eval`](https://inspect.aisi.org.uk/option
 The task takes these arguments, each passed with `-T`:
 
 - `skill`: the skill to evaluate (default `datapackage`).
-- `arm`: `with_skills` (default) or `without_skills`.
+- `arm`: `with_skills` (default), `without_skills`, or `mcp`.
+    The `mcp` arm is for `pudl` cases only.
+    It gives the agent the tools of the prototype MCP server in `dev/mcp`, and no shell, skill or sandbox, much like a chat app.
 - `network`: `true` to run the cases marked `network: true` as well (default `false`). Asking for one of them by id without it is an error.
 - `data`: `local` (default) or `remote`: where cases that use [PUDL's data](#pudls-data) get it.
 - `judge`: `true` (default) to [grade answers with a model](#grading-answers-with-a-model) as well, or `false`. The default judge needs an OpenRouter key.
@@ -116,16 +118,28 @@ A case must match every group argument given, and any one of the values in each.
 ## PUDL's data
 
 Most of the `pudl` cases answer questions from PUDL's tables, which the sandbox mounts read-only from `dev/evals/data/pudl`.
-Put them there once:
+They come from one fixed release of PUDL, and the agent and the judge are told that it is a fixed day soon after that release.
+That keeps "this year" and the right answers the same however long ago the release was, and makes runs comparable.
+Both are set in `dev/evals/release.py`, and each log records them.
+
+Put the tables there once:
 
 ```sh
-pixi run -e evals prepare-pudl-data --from-dir $PUDL_OUTPUT/parquet   # from PUDL outputs you have
-pixi run -e evals prepare-pudl-data --release v2026.12.0              # or a download, about 12 GB
+pixi run -e evals prepare-pudl-data                          # a download, about 12 GB
+pixi run -e evals prepare-pudl-data --from-dir <directory>   # or from a copy of the release you have
 ```
 
-The first makes copies that take no more disk space where the file system supports it.
-Run it again with `--force` to move to newer data; the correct answers are computed from the same files, so they follow.
-Compare results only between runs that used the same data.
+The second makes copies that take no more disk space where the file system supports it.
+An eval won't start with tables from any other build.
+
+To move to a newer release:
+
+1. Change the release and the day in `dev/evals/release.py`.
+1. Add the release's descriptor to the [fixtures](eval-cases.md#fixtures), and update the release's name in the cases.
+1. Run `prepare-pudl-data --force`. The correct answers are computed from the tables, so they follow.
+1. Review the cases that name a year, or that ask about the latest data.
+
+Compare results only between runs that used the same release.
 
 ## Network cases
 
@@ -139,18 +153,18 @@ pixi run -e evals eval -T skill=pudl -T network=true -T data=remote
 ```
 
 With `data=remote`, the cases that use PUDL's data are network cases too.
-The correct answers are still computed from the tables in `dev/evals/data/pudl`, so those should be recent.
+The correct answers are still computed from the tables in `dev/evals/data/pudl`, and the agent is pointed to the same release.
 
-Every `pudl` case that runs online ends with the same link to PUDL's [data access page](https://docs.catalyst.coop/pudl/en/nightly/data_access.html), since a user who asks about PUDL can usually point to something of ours.
+Every `pudl` case that runs online ends with the same link to PUDL's [data access page](https://docs.catalyst.coop/pudl/en/v2026.12.0/data_access.html) for the release, since a user who asks about PUDL can usually point to something of ours.
 Finding the right table and reading it are still up to the agent.
 
 Each network case runs in its own sandbox from `dev/evals/sandbox/compose-online.yaml`, the same image as the offline sandbox but with unrestricted network access; the other cases still run offline.
 An allowlist of the hosts the skills use may replace unrestricted access later.
 
 The `datapackage` network cases read real data packages, each pinned to a commit so that it doesn't change.
-The `pudl` ones read PUDL's nightly build outputs, which is what the skills tell agents to use.
-Nightly data changes, so a case's answer can change too.
-A case whose correct answer depends on the data gives a [query](eval-cases.md#computed-answers) that computes it from the data when the eval starts, rather than storing a number that would go stale.
+The `pudl` ones ask for the fixed release, though the skill and PUDL's own pages mostly link to the nightly build.
+Other websites show what they say now, so a case shouldn't depend on one that changes.
+A case whose correct answer depends on the data gives a [query](eval-cases.md#computed-answers) that computes it from the data when the eval starts, rather than storing a number.
 
 Limits are short, so that a slow approach fails quickly instead of holding up a run: each shell command may take 60 seconds, and each sample 10 minutes of working time.
 Each sample may also use 2 million tokens, which bounds what a sample costs on a paid model.
@@ -226,6 +240,9 @@ It is the default because it costs very little, about a cent or two to grade eve
 It sees the question, the case's `expected_output`, the shell commands the agent ran, the final answer, and the assertions, and gives a verdict on each assertion.
 The commands help it tell a figure that was looked up from one that was guessed; it is told not to grade the route.
 The `rubric` score is the fraction of assertions met; a case with no assertions is judged on whether the answer matches its `expected_output`.
+The judge is also told how close each figure must be, from the `tolerance` of the case's `answers`.
+The `figures_right` score is 0 if the judge fails any assertion that gives one of those answers, and otherwise 1.
+It catches an answer that settles on a wrong figure but has the right one somewhere in it, which passes `case_checks`.
 Each field of the judge's prompt is wrapped in markers holding a random code, so that an answer cannot pass itself off as the judge's instructions.
 The judge runs at temperature 0.
 If its reply is empty or not the JSON it was asked for, it is asked again, up to three times in all.
@@ -336,6 +353,47 @@ pixi run -e evals eval-models --judge local-128gb
 A model that judges its own answers is loaded only once, but may be lenient with itself.
 A different local judge must fit in memory along with the model it grades, or the server has to swap between them.
 Apart from the judge, `eval-models` uses a hosted model only if you name one.
+
+### Reading the results
+
+`eval-results` prints the results of an eval, always in the same format, as Markdown:
+
+```sh
+pixi run -e evals eval-results logs/new
+pixi run -e evals eval-results logs/new --before logs/old --title "Do the new tools help?" --names "Five tools" "Nine tools"
+```
+
+With `--before`, it compares the eval with an earlier one, using only the cases that both have.
+The report has:
+
+- **What was tested**, what it is compared with, and which settings were the same for both.
+- **A scorecard:** the answers that passed, the tokens the model read, the time it took and, on OpenRouter, what it cost.
+- **The cases** that changed or did not always pass, with a dot for each run. Those that always passed share one line.
+- **What went wrong** in each answer that did not pass, in the judge's words.
+
+Each run has one of four outcomes, and only the first is a pass:
+
+- 🟢 complete: it passed every automatic check, and met every point that the judge looks for.
+- 🟡 right, but incomplete: its figures are right and it passed every check, but it missed a point.
+- 🔴 wrong: it failed a check, or the judge says that a figure the case computes is wrong.
+- ⚫ no answer: an error or a limit ended it.
+
+A change is marked ✅ better or ❌ worse only if chance would give one as large less than 5% of the time.
+Otherwise it is marked ❓.
+With three runs of a case, only going from none passing to all of them, or back, is a clear change.
+
+### Watching a run
+
+Leave this open in a terminal to see the progress of any eval running on your computer:
+
+```sh
+pixi run -e evals eval-watch
+```
+
+It shows how many runs have finished, how each one went, what is still running, and roughly how long is left.
+For models on OpenRouter, it also shows what the finished runs cost, including the judge, and what the whole eval is likely to.
+When an eval ends, it keeps the results on screen until the next one starts.
+Pass `--metadata title="Do the new tools help?"` to an eval to show that as its title, here and in its results.
 
 ### Comparing cases and groups
 

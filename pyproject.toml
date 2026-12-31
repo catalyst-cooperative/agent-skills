@@ -50,6 +50,7 @@ depends-on = [
   "test-links",
   "test-distribution",
   { task = "test-evals", environment = "evals" },
+  { task = "test-mcp", environment = "evals" },
 ]
 description = "Run every skill's test suite. Add new per-skill test tasks to depends-on here."
 
@@ -139,6 +140,7 @@ lychee = ">=0.24.2"
 inspect-ai = ">=0.3.298"
 openai = ">=3.74.1"
 duckdb = ">=2"
+rich = ">=15"
 
 [tool.pixi.feature.evals.tasks.test-evals]
 cmd = "pytest dev/evals/tests/ -v"
@@ -149,7 +151,8 @@ cmd = "python dev/evals/judge_agreement.py"
 description = "Compare the LLM judge with the deterministic checks in eval logs that have both scores"
 
 [tool.pixi.feature.evals.tasks.eval]
-cmd = "inspect eval dev/evals/skill_evals.py"
+# Write each run to the log at once, so that eval-watch can say why it failed.
+cmd = "inspect eval dev/evals/skill_evals.py --log-buffer 1"
 description = "Run the skill evals; pass Inspect options, e.g. -T skill=datapackage -T arm=without_skills"
 
 [tool.pixi.feature.evals.tasks.eval-triggers]
@@ -164,9 +167,32 @@ description = "Run the skill evals on several models in turn: every local memory
 cmd = "python dev/evals/prepare_pudl_data.py"
 description = "Get PUDL's tables for the eval cases marked data: true"
 
+[tool.pixi.feature.evals.tasks.eval-results]
+cmd = "python dev/evals/results.py"
+description = "Show an eval's results, and with --before, what changed since an earlier one"
+
+[tool.pixi.feature.evals.tasks.eval-watch]
+cmd = "python dev/evals/watch.py"
+description = "Show the progress of running evals in a terminal"
+
 [tool.pixi.feature.evals.tasks.eval-report]
 cmd = "python dev/evals/report.py"
 description = "Compare models and groups of cases across eval logs"
+
+# The prototype MCP server's own dependencies, and nothing else.
+[tool.pixi.feature.mcp.dependencies]
+python = ">=3.14"
+duckdb = ">=2"
+fastmcp = ">=4.2"
+certifi = ">=2026.6.17"
+
+[tool.pixi.feature.mcp.tasks.pudl-mcp]
+cmd = "python dev/mcp/pudl_mcp/server.py"
+description = "Run the prototype PUDL MCP server; add --data <directory> for local tables, --http for a URL"
+
+[tool.pixi.feature.evals.tasks.test-mcp]
+cmd = "pytest dev/mcp/tests/ -v"
+description = "Test the prototype PUDL MCP server on small made-up tables (no model needed)"
 
 [tool.pixi.feature.sandbox.dependencies]
 python = ">=3.14,<3.15"
@@ -180,7 +206,8 @@ polars-cli = ">=0.10.0"
 curl = ">=8.24"
 
 [tool.pixi.environments]
-evals = ["evals"]
+evals = ["evals", "mcp"]
+mcp = { features = ["mcp"], no-default-feature = true }
 sandbox = { features = ["sandbox"], no-default-feature = true }
 
 [tool.mdformat]
@@ -260,6 +287,7 @@ python-platform = "linux"
 python-interpreter-path = ".pixi/envs/evals/bin/python3"
 search-path = [
   "dev/evals",
+  "dev/mcp/pudl_mcp",
   "dev/skills/datapackage/scripts",
   "dev/tools",
   "plugins/catalyst-cooperative/skills/pudl/scripts",

@@ -42,6 +42,10 @@ class Result:
     traps: tuple[str, ...] = ()
 
 
+# What each arm adds to the model's name in a column heading.
+ARM_LABELS = {"with_skills": "", "without_skills": ", no skill", "mcp": ", MCP"}
+
+
 def log_files(paths: Iterable[Path]) -> list[Path]:
     """The logs in ``paths``, which may be files or directories to search."""
     found: set[Path] = set()
@@ -58,7 +62,7 @@ def read_results(files: Iterable[Path], score: str) -> Iterator[Result]:
         model = header.eval.model.rsplit("/", 1)[-1]
         arm = header.eval.task_args.get("arm", "with_skills")
         skill = header.eval.task_args.get("skill", "datapackage")
-        column = model if arm == "with_skills" else f"{model}, no skill"
+        column = model + ARM_LABELS.get(arm, f", {arm}")
         for sample in read_eval_log_sample_summaries(str(file)):
             result = (sample.scores or {}).get(score)
             if result is None and not sample.error:

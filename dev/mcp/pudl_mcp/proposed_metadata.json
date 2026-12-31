@@ -1,0 +1,71 @@
+{
+  "table_types": {
+    "changelog": "Use it for the history of reported values: each change and when it was reported, such as a delay, revision or cancellation, or plans that were delayed or revised."
+  },
+  "total_rows": "Rows where {column} is {values} already include amounts that are also in other rows. Use either the total rows or the detailed rows, never both, and check that the ones you use are there for every period and group you need.",
+  "generator_status": "Proposed and retired generators are included, along with their capacity. Unless you want them, keep only the rows where operational_status is 'existing', especially before adding up capacity.",
+  "changelog_rows": "There is a new row only when something changes, so the rows dated in one month are only the changes reported then. To see everything as it stood on a date, use the rows where report_date <= the date and valid_until_date > the date.",
+  "report_date": {
+    "yearly": "The year that the row is about, written as January 1st of that year. It isn't the date when the data was reported or measured. Totals, such as generation, cover the whole year. Values at a point in time, such as capacity, status or plans, are normally as of the end of the year, so those at the start of 2021 are in the rows dated 2020-01-01.",
+    "monthly": "The month that the row is about, written as the first day of that month. It isn't the date when the data was reported or measured. Totals, such as generation, cover the whole month. Values at a point in time are normally as of the end of the month."
+  },
+  "periods": {
+    "hourly": "hourly",
+    "yearly": "yearly",
+    "monthly": "monthly",
+    "scd": "yearly",
+    "assn": "yearly",
+    "out_eia923__boiler_fuel": "monthly",
+    "out_eia923__energy_storage": "monthly",
+    "core_eia923__fuel_receipts_costs": "monthly",
+    "out_eia923__fuel_receipts_costs": "monthly",
+    "out_eia923__generation": "monthly",
+    "out_eia923__generation_fuel_combined": "monthly",
+    "_core_eia923__yearly_fuel_stocks": "monthly",
+    "core_eia__yearly_fuel_receipts_costs_aggs": "mixed"
+  },
+  "mixed_periods": "Only these columns are monthly: {columns}. Every other column has an annual or fixed value that is repeated for each month, so it can't show changes within a year.",
+  "monthly_columns": {
+    "out_eia__monthly_generators": [
+      "capacity_factor",
+      "fuel_cost_per_mmbtu",
+      "fuel_cost_per_mmbtu_source",
+      "fuel_cost_per_mwh",
+      "net_generation_mwh",
+      "total_fuel_cost",
+      "total_mmbtu",
+      "unit_heat_rate_mmbtu_per_mwh"
+    ]
+  },
+  "partial_year": "Data for {year} only runs through {last}, so it isn't a full year. Compare it with the same part of earlier years.",
+  "empty_months": "Data for {year} isn't complete, though there are rows for later months: those are empty. Find the last month with values, and compare it with the same part of earlier years.",
+  "annual_filers": "Rows whose data_maturity is 'incremental_ytd' only cover plants that report every month. Many smaller plants report once a year, and are missing until the full year is published. To compare with earlier years, leave those plants out of the earlier years too, and check how much generation or fuel that drops, as the plants that remain may not be typical.",
+  "component_ids": {
+    "boiler_id": "plant_id_eia",
+    "cooling_id_eia": "plant_id_eia",
+    "emission_control_id_pudl": "plant_id_eia",
+    "emissions_unit_id_epa": "plant_id_epa",
+    "generator_id": "plant_id_eia",
+    "generator_id_epa": "plant_id_epa",
+    "mercury_control_id_eia": "plant_id_eia",
+    "nox_control_id_eia": "plant_id_eia",
+    "nuclear_unit_id": "plant_id_eia",
+    "particulate_control_id_eia": "plant_id_eia",
+    "so2_control_id_eia": "plant_id_eia",
+    "stack_flue_id_eia": "plant_id_eia",
+    "stack_flue_id_pudl": "plant_id_eia",
+    "unit_id_eia": "plant_id_eia",
+    "unit_id_pudl": "plant_id_eia"
+  },
+  "component_id": "Only unique within a plant, so always use it together with {plant}.",
+  "component_rows": "{columns} is only unique within a plant. Always filter, group and join on {plant} as well.",
+  "redacted_prices": {
+    "core": "Prices are confidential, and so missing, for plants whose regulatory_status_code is 'NR' (not rate-regulated). That includes nearly all gas in the Northeast, so the prices that remain aren't representative. To average prices, weight them by heat content, and leave fuel with no price out of the total heat content too.",
+    "out": "Prices are confidential for plants whose regulatory_status_code is 'NR' (not rate-regulated), including nearly all gas in the Northeast. Most are filled in with averages, usually for the state, as fuel_cost_per_mmbtu_source shows. The rest are missing. To average prices, weight them by heat content, and leave fuel with no price out of the total heat content too."
+  },
+  "columns": {
+    "planned_generator_retirement_date": "Only core_eia860m__changelog_generators records changes to this every month, so use it to see how plans have changed. In other tables it changes once a year.",
+    "current_planned_generator_operating_date": "Only core_eia860m__changelog_generators records changes to this every month, so use it to see how plans have changed. In other tables it changes once a year.",
+    "unit_id_pudl": "Only unique within a plant, where units are numbered from 1, so always use it together with plant_id_eia."
+  }
+}

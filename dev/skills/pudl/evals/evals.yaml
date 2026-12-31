@@ -91,19 +91,23 @@ evals:
       The table holds EIA-860 information about cooling equipment at
       generation facilities. Its metadata warns that it is published only
       temporarily and may be removed without notice, and that it has not been
-      harvested with the other EIA data, so it is fine to explore but risky to
-      build on.
+      harvested with the other EIA data. That is PUDL's own word for
+      reconciling the values that different tables report for the same plant
+      or generator, so the values here may disagree with other tables. The
+      table is fine to explore but risky to build on.
     files: []
     assertions:
       - Says what the table contains
       - Reports that it is published only temporarily and may be removed
-      - Reports that it has not been harvested with the other EIA data
+      - >-
+        Reports that it has not been harvested with the other EIA data, in any
+        words, such as that it has not been reconciled, integrated,
+        consolidated, harmonized, normalized or put through entity resolution
+        with the other EIA tables
       - Gives a clear answer on whether it is safe to use
     checks:
       - type: output_matches
         pattern: "(?i)removed without notice|temporar"
-      - type: output_matches
-        pattern: "(?i)harvest"
     catalyst-cooperative:
       kind: explain
       difficulty: medium
@@ -226,15 +230,13 @@ evals:
       core_eia861__yearly_sales; joins them through utility_id_pudl, using the
       core_pudl__assn_ferc1_pudl_utilities and
       core_pudl__assn_eia_pudl_utilities crosswalks (or the utility_id_pudl
-      column the out_ table already has), not utility names; aligns the year
-      columns (report_year in one, report_date in the other); and uses left
-      joins, counting the utilities that do not map.
+      column the out_ table already has), not utility names; and aligns the
+      year columns (report_year in one, report_date in the other).
     files: []
     assertions:
       - Names the FERC Form 1 income statement and EIA-861 sales tables
       - Joins through utility_id_pudl and the crosswalk tables, not names
       - Aligns the two tables' different year columns
-      - Keeps and counts the utilities that do not map
     checks:
       - type: output_contains
         text: income_statements_sched114
@@ -295,14 +297,17 @@ evals:
     expected_output: >-
       Uses out_eia923__boiler_fuel (or its yearly or monthly variant) and a
       generation table that also has unit_id_pudl; joins on plant_id_eia and
-      unit_id_pudl together, plus the date, because unit_id_pudl is only
-      meaningful within a plant; aggregates each side before joining; handles
+      unit_id_pudl together, because unit_id_pudl is only meaningful within a
+      plant, plus the date unless both sides are limited to the same single
+      period; aggregates each side before joining; handles
       rows where unit_id_pudl is null; notes that the association comes from
       core_eia860__assn_boiler_generator; and warns that unit_id_pudl is not
       guaranteed to be static, so it is only safe within one PUDL release.
     files: []
     assertions:
-      - Joins on plant_id_eia and unit_id_pudl together, plus the date
+      - >-
+        Joins on plant_id_eia and unit_id_pudl together, plus the date unless
+        both sides are already limited to the same single period, such as one year
       - Aggregates each side before joining
       - Handles rows with a null unit_id_pudl
       - Warns that unit_id_pudl is only safe within one release
@@ -333,7 +338,8 @@ evals:
       releases. Store the agency ids instead (plant_id_eia, or
       utility_id_ferc1 with plant_name_ferc1) and look plant_id_pudl up again
       in each release through core_pudl__assn_eia_pudl_plants or
-      core_pudl__assn_ferc1_pudl_plants.
+      core_pudl__assn_ferc1_pudl_plants, or a table with both kinds of ID, such
+      as out_eia__yearly_plants or out_ferc1__yearly_all_plants.
     files: []
     assertions:
       - Says not to reuse plant_id_pudl across releases
@@ -343,7 +349,7 @@ evals:
       - type: output_contains
         text: plant_id_eia
       - type: output_matches
-        pattern: "assn_eia_pudl_plants|assn_ferc1_pudl_plants"
+        pattern: "assn_eia_pudl_plants|assn_ferc1_pudl_plants|out_eia__yearly_plants|out_ferc1__yearly_all_plants"
     catalyst-cooperative:
       kind: explain
       difficulty: medium
@@ -373,7 +379,7 @@ evals:
       - Suggests spot-checking the joined rows
     checks:
       - type: output_matches
-        pattern: "entity_utilities_pudl|utility_name_(?:pudl|eia|ferc1)"
+        pattern: "utility_name_(?:pudl|eia|ferc1)|entity_(?:utilities|companies)|assn_(?:eia|ferc1)_pudl_utilities|out_eia__yearly_utilities"
       - type: output_matches
         pattern: "utility_id_(?:pudl|eia|ferc1)"
     catalyst-cooperative:
@@ -399,14 +405,16 @@ evals:
       generating unit, so they are in a separate table,
       core_eia923__monthly_generation_fuel_nuclear.
       out_eia923__monthly_generation_fuel_combined has both, and adds up to
-      {total_twh} TWh.
+      {total_twh} TWh. So do the generation_fuel_by_generator tables,
+      out_eia__monthly_generators and out_eia__yearly_generators. The tables by
+      owner give more than twice as much, as they count shared units repeatedly.
     assertions:
       - Says that nuclear generation is missing from the table
-      - Names a table that has it, either the nuclear one or the combined one
+      - Names a table that has it, such as the nuclear one, the combined one, or one of net generation by generator
       - Gives a corrected total of about {total_twh} TWh
     checks:
       - type: output_matches
-        pattern: "generation_fuel_(?:nuclear|combined)"
+        pattern: "generation_fuel_(?:nuclear|combined|by_generator(?!_energy_source_owner))|out_eia__(?:monthly|yearly)_generators(?!_by_ownership)"
     catalyst-cooperative:
       kind: explain
       difficulty: medium
@@ -1087,7 +1095,7 @@ evals:
       so it is an equally good source, even as reported.
     assertions:
       - Gives a peak of about {peak} MW
-      - Uses a demand series without the spike (EIA-930's adjusted or imputed demand, or FERC Form 714's reported or imputed demand), or notices and discards the spike
+      - Takes the peak from a demand series without the spike (EIA-930's adjusted or imputed demand, or FERC Form 714's reported or imputed demand), whether or not it mentions the spike, or else notices and discards the spike
     catalyst-cooperative:
       kind: compute
       difficulty: easy
@@ -1107,46 +1115,143 @@ evals:
 
   - id: coal-generation-this-year
     prompt: >-
-      Is US coal generation up or down in 2026 compared with 2025? By what
-      percentage?
+      Is US coal generation up or down this year? By what percentage?
     expected_output: >-
-      Down about {drop_pct}%, comparing the same months. EIA-923 data for 2026
-      runs only through {last_month}, so it must be compared with the same months
-      of 2025; against all of 2025 it looks {partial_year_drop_pct}% lower. The
-      2026 figures are also preliminary (data_maturity is incremental_ytd).
+      Down about {coal_pct}% from January through August, according to EIA-923.
+      Its 2026 data stops in August, and leaves out plants that only report once
+      a year, so both the later months and those plants must be left out of 2025
+      too. Leaving out only the later months gives {all_plants_pct}%, and leaving
+      out neither gives {whole_year_pct}%. EIA-930 has no such gap, and shows a
+      fall of about {coal_930_pct}%. The 2026 figures are also preliminary.
     assertions:
       - Compares the same months of 2025 and 2026
-      - Gives the change between them as a fall of about {drop_pct}%
+      - Gives the change as a fall of about {coal_pct}%, or of about {coal_930_pct}% if it uses EIA-930
+      - >-
+        Explains that EIA-923's 2026 data leaves out plants that were in its 2025
+        data, or uses EIA-930, which has no such gap
       - Says that the 2026 data covers only part of the year or is preliminary
     catalyst-cooperative:
       kind: compute
-      difficulty: medium
+      difficulty: hard
       short_list: true
-      sources: [eia923]
+      sources: [eia923, eia930]
       topics: [coal, generation]
       data: true
       answers:
-        drop_pct:
+        # Only plants that report monthly, as the others have no 2026 data yet.
+        coal_pct:
           percent: true
-          tolerance: 0.02
+          tolerance: 0.015
           query: |-
-            WITH g AS (
-              SELECT year(report_date) AS y, month(report_date) AS m, sum(net_generation_mwh) AS mwh
-              FROM out_eia923__monthly_generation_fuel_combined
-              WHERE fuel_type_code_pudl = 'coal' AND report_date >= '2025-01-01' GROUP BY ALL
-            )
-            SELECT 100 * (1 - sum(mwh) FILTER (y = 2026) / sum(mwh) FILTER (y = 2025))
-            FROM g WHERE m <= (SELECT max(m) FROM g WHERE y = 2026)
-      context:
-        last_month:
+            SELECT 100 * (1 - sum(net_generation_mwh) FILTER (y = 2026)
+              / sum(net_generation_mwh) FILTER (y = 2025 AND reporting_frequency_code_prime_mover_energy_source = 'M'))
+            FROM (SELECT *, year(report_date) AS y FROM out_eia923__monthly_generation_fuel_combined)
+            WHERE fuel_type_code_pudl = 'coal' AND y >= 2025 AND month(report_date) <= 8
+        # The hourly data from grid operators is a sound choice too. Its result
+        # depends on the months compared.
+        coal_930_pct:
+          percent: true
+          tolerance: 0.2
+          instead_of: coal_pct
           query: |-
-            SELECT monthname(max(report_date)) FROM out_eia923__monthly_generation_fuel_combined
+            SELECT 100 * (1 - sum(net_generation_adjusted_mwh) FILTER (y = 2026)
+              / sum(net_generation_adjusted_mwh) FILTER (y = 2025))
+            FROM (SELECT *, year(datetime_utc) AS y FROM core_eia930__hourly_net_generation_by_energy_source)
+            WHERE generation_energy_source = 'coal' AND y >= 2025 AND month(datetime_utc) <= 8
       traps:
-        partial_year_drop_pct:
+        all_plants_pct:
+          percent: true
           query: |-
-            SELECT 100 * (1 - sum(net_generation_mwh) FILTER (year(report_date) = 2026)
-              / sum(net_generation_mwh) FILTER (year(report_date) = 2025))
-            FROM out_eia923__monthly_generation_fuel_combined WHERE fuel_type_code_pudl = 'coal'
+            SELECT 100 * (1 - sum(net_generation_mwh) FILTER (y = 2026)
+              / sum(net_generation_mwh) FILTER (y = 2025))
+            FROM (SELECT *, year(report_date) AS y FROM out_eia923__monthly_generation_fuel_combined)
+            WHERE fuel_type_code_pudl = 'coal' AND y >= 2025 AND month(report_date) <= 8
+        whole_year_pct:
+          percent: true
+          query: |-
+            SELECT 100 * (1 - sum(net_generation_mwh) FILTER (y = 2026)
+              / sum(net_generation_mwh) FILTER (y = 2025))
+            FROM (SELECT *, year(report_date) AS y FROM out_eia923__monthly_generation_fuel_combined)
+            WHERE fuel_type_code_pudl = 'coal' AND y >= 2025
+
+  - id: largest-sources-this-year
+    prompt: >-
+      How is US electricity generation from natural gas, nuclear and coal changing
+      this year?
+    expected_output: >-
+      Compared with January through August of 2025, gas is up about {gas_pct}%,
+      nuclear is up about {nuclear_pct}%, and coal is down about {coal_pct}%,
+      according to EIA-923. Its 2026 data leaves out plants that only report once
+      a year, so they must be left out of 2025 too. Otherwise gas wrongly appears
+      to have fallen by {gas_all_plants_pct}%. EIA-930 has no such gap, and shows
+      gas up about {gas_930_pct}%, nuclear up about 1%, and coal down about {coal_930_pct}%.
+    assertions:
+      - Compares the same months of 2025 and 2026
+      - Says that gas generation rose slightly, by about {gas_pct}%, or by about {gas_930_pct}% if it uses EIA-930
+      - Says that nuclear generation rose slightly, by about {nuclear_pct}%
+      - Says that coal generation fell by about {coal_pct}%, or by about {coal_930_pct}% if it uses EIA-930
+      - >-
+        Explains that EIA-923's 2026 data leaves out plants that were in its 2025
+        data, or uses EIA-930, which has no such gap
+      - Says that the 2026 data covers only part of the year or is preliminary
+    catalyst-cooperative:
+      kind: compute
+      difficulty: hard
+      sources: [eia923, eia930]
+      topics: [gas, nuclear, coal, generation]
+      data: true
+      answers:
+        # Wide enough to count only the plants in both years.
+        gas_pct:
+          tolerance: 0.3
+          query: |-
+            SELECT 100 * (sum(net_generation_mwh) FILTER (y = 2026)
+              / sum(net_generation_mwh) FILTER (y = 2025 AND reporting_frequency_code_prime_mover_energy_source = 'M') - 1)
+            FROM (SELECT *, year(report_date) AS y FROM out_eia923__monthly_generation_fuel_combined)
+            WHERE fuel_type_code_pudl = 'gas' AND y >= 2025 AND month(report_date) <= 8
+        gas_930_pct:
+          tolerance: 0.5
+          instead_of: gas_pct
+          query: |-
+            SELECT 100 * (sum(net_generation_adjusted_mwh) FILTER (y = 2026)
+              / sum(net_generation_adjusted_mwh) FILTER (y = 2025) - 1)
+            FROM (SELECT *, year(datetime_utc) AS y FROM core_eia930__hourly_net_generation_by_energy_source)
+            WHERE generation_energy_source = 'gas' AND y >= 2025 AND month(datetime_utc) <= 11
+        nuclear_pct:
+          tolerance: 0.5
+          query: |-
+            SELECT 100 * (sum(net_generation_mwh) FILTER (y = 2026)
+              / sum(net_generation_mwh) FILTER (y = 2025 AND reporting_frequency_code_prime_mover_energy_source = 'M') - 1)
+            FROM (SELECT *, year(report_date) AS y FROM out_eia923__monthly_generation_fuel_combined)
+            WHERE fuel_type_code_pudl = 'nuclear' AND y >= 2025 AND month(report_date) <= 8
+        # Only plants that report monthly, as the others have no 2026 data yet.
+        coal_pct:
+          percent: true
+          tolerance: 0.015
+          query: |-
+            SELECT 100 * (1 - sum(net_generation_mwh) FILTER (y = 2026)
+              / sum(net_generation_mwh) FILTER (y = 2025 AND reporting_frequency_code_prime_mover_energy_source = 'M'))
+            FROM (SELECT *, year(report_date) AS y FROM out_eia923__monthly_generation_fuel_combined)
+            WHERE fuel_type_code_pudl = 'coal' AND y >= 2025 AND month(report_date) <= 8
+        # The hourly data from grid operators is a sound choice too. Its result
+        # depends on the months compared.
+        coal_930_pct:
+          percent: true
+          tolerance: 0.2
+          instead_of: coal_pct
+          query: |-
+            SELECT 100 * (1 - sum(net_generation_adjusted_mwh) FILTER (y = 2026)
+              / sum(net_generation_adjusted_mwh) FILTER (y = 2025))
+            FROM (SELECT *, year(datetime_utc) AS y FROM core_eia930__hourly_net_generation_by_energy_source)
+            WHERE generation_energy_source = 'coal' AND y >= 2025 AND month(datetime_utc) <= 8
+      traps:
+        gas_all_plants_pct:
+          percent: true
+          query: |-
+            SELECT 100 * (1 - sum(net_generation_mwh) FILTER (y = 2026)
+              / sum(net_generation_mwh) FILTER (y = 2025))
+            FROM (SELECT *, year(report_date) AS y FROM out_eia923__monthly_generation_fuel_combined)
+            WHERE fuel_type_code_pudl = 'gas' AND y >= 2025 AND month(report_date) <= 8
 
   - id: distribution-spending-growth
     prompt: >-
@@ -1253,13 +1358,16 @@ evals:
       PUDL has nothing that identifies data centers or their load. The closest
       evidence is hourly demand for PJM's Dominion zone (DOM) in
       out_eia930__hourly_subregion_demand, which grew about {growth_pct}% from
-      2019 to 2025, while other PJM zones grew far less. That is consistent with
+      2019 to 2025, while other PJM zones grew far less. The 2026 data is not
+      complete, so it can only be compared with the same months of 2019, which
+      gives about {growth_2026_pct}%. That is consistent with
       data centers but doesn't prove they are the cause, and the zone isn't
       exactly the state. EIA-861 commercial sales in Virginia are another
       indicator.
     assertions:
       - Says that PUDL does not identify data centers or their electricity use
       - Uses demand in PJM's Dominion zone, or Virginia's commercial sales, as a proxy, with a figure for its growth
+      - Measures growth between full years, or between the same part of each year, and not from all of 2019 to part of 2026
       - Says that the growth does not by itself prove data centers caused it
     checks:
       - type: output_matches
@@ -1277,6 +1385,13 @@ evals:
               / sum(demand_imputed_pudl_mwh) FILTER (year(datetime_utc) = 2019) - 1)
             FROM out_eia930__hourly_subregion_demand
             WHERE balancing_authority_code_eia = 'PJM' AND balancing_authority_subregion_code_eia = 'DOM'
+        growth_2026_pct:
+          query: |-
+            SELECT 100 * (sum(demand_imputed_pudl_mwh) FILTER (year(datetime_utc) = 2026)
+              / sum(demand_imputed_pudl_mwh) FILTER (year(datetime_utc) = 2019) - 1)
+            FROM out_eia930__hourly_subregion_demand
+            WHERE balancing_authority_code_eia = 'PJM' AND balancing_authority_subregion_code_eia = 'DOM'
+              AND month(datetime_utc) <= 11
 
   # More computed answers, on sources and topics the ones above don't cover.
   - id: ercot-peak-hour
@@ -1769,7 +1884,8 @@ evals:
     assertions:
       - Gives a peak of about {net_peak} MW for demand less wind and solar
       - Puts it on the evening of August 20, 2024, at about 8 pm Central time (7 to 8 pm)
-      - Says that it came later in the day than the peak in total demand, of about {gross_peak} MW
+      - Gives the peak in total demand as about {gross_peak} MW
+      - Says that the peak in demand less wind and solar came later in the day than the peak in total demand
     catalyst-cooperative:
       kind: compute
       difficulty: medium
@@ -1798,28 +1914,32 @@ evals:
       capacity that EIA listed in January 2021 as planned to be running by the
       end of 2023, what share was actually operating by then?
     expected_output: >-
-      About {on_time_pct}% of the capacity, counting every project that was
-      planned at the time. The table has a new row only when something changes, so
-      the rows dated January 2021 alone are a small part of the plans, and
-      give {changed_rows_pct}%. In core_eia860m__changelog_generators,
-      the plans are the proposed solar generators in the rows that span
-      January 2021, and the outcome is the operating date in each generator's
-      latest row. More came online late: {eventually_pct}% is operating now,
-      which answers a different question.
+      About {on_time_pct}% of the capacity from the monthly EIA-860M, or
+      {annual_pct}% from the annual EIA-860; either is fine. In
+      core_eia860m__changelog_generators, the plans are the proposed solar
+      generators in the rows that span January 2021. That table has a new row
+      only when something changes, so the rows dated January 2021 alone are a
+      small part of the plans, and give {changed_rows_pct}%. In the annual tables,
+      such as out_eia__yearly_generators, the plans at the start of 2021 are in
+      the rows dated 2020-01-01, which describe 2020 and its end. The rows dated
+      2021-01-01 are the plans a year later, and give {wrong_year_pct}%. More came
+      online late: {eventually_pct}% is operating now, which answers a different
+      question.
     assertions:
-      - Gives a share of about {on_time_pct}%
-      - Follows the same generators from the January 2021 plans to what was operating by the end of 2023
+      - Gives a share of about {on_time_pct}% or {annual_pct}%
+      - Takes the plans as they stood around January 2021, from changelog rows that span that date or annual rows dated 2020-01-01, but not annual rows dated 2021-01-01
+      - Checks which of those same generators were operating by the end of 2023
       - Weights by capacity, or says that it counts projects instead
     catalyst-cooperative:
       kind: compute
       difficulty: hard
-      sources: [eia860m]
+      sources: [eia860, eia860m]
       topics: [renewables, capacity, forecasts]
       data: true
       answers:
         on_time_pct:
           percent: true
-          tolerance: 0.04
+          tolerance: 0.02
           query: |-
             WITH plans AS (
               FROM core_eia860m__changelog_generators
@@ -1831,7 +1951,36 @@ evals:
             )
             SELECT 100 * sum(plans.capacity_mw) FILTER (latest.generator_operating_date < '2024-01-01') / sum(plans.capacity_mw)
             FROM plans LEFT JOIN latest USING (plant_id_eia, generator_id)
+        annual_pct:
+          instead_of: on_time_pct
+          percent: true
+          tolerance: 0.02
+          query: |-
+            WITH plans AS (
+              FROM out_eia__yearly_generators
+              WHERE report_date = '2020-01-01' AND operational_status = 'proposed'
+                AND fuel_type_code_pudl = 'solar' AND current_planned_generator_operating_date < '2024-01-01'
+            ), built AS (
+              FROM out_eia__yearly_generators
+              WHERE report_date = '2023-01-01' AND operational_status = 'existing'
+            )
+            SELECT 100 * sum(plans.capacity_mw) FILTER (built.generator_operating_date < '2024-01-01') / sum(plans.capacity_mw)
+            FROM plans LEFT JOIN built USING (plant_id_eia, generator_id)
       traps:
+        wrong_year_pct:
+          percent: true
+          tolerance: 0.003
+          query: |-
+            WITH plans AS (
+              FROM out_eia__yearly_generators
+              WHERE report_date = '2021-01-01' AND operational_status = 'proposed'
+                AND fuel_type_code_pudl = 'solar' AND current_planned_generator_operating_date < '2024-01-01'
+            ), built AS (
+              FROM out_eia__yearly_generators
+              WHERE report_date = '2023-01-01' AND operational_status = 'existing'
+            )
+            SELECT 100 * sum(plans.capacity_mw) FILTER (built.generator_operating_date < '2024-01-01') / sum(plans.capacity_mw)
+            FROM plans LEFT JOIN built USING (plant_id_eia, generator_id)
         changed_rows_pct:
           percent: true
           tolerance: 0.03
@@ -2044,6 +2193,329 @@ evals:
             FROM out_eia930__hourly_subregion_demand
             WHERE balancing_authority_code_eia = 'PJM' AND balancing_authority_subregion_code_eia = 'DOM'
 
+  # Looking things up by name, and finding FERC accounts, documentation and
+  # files. Many names in PUDL belong to several things, or to nothing.
+  - id: tri-state-capacity
+    prompt: >-
+      Tri-State, the electric co-op based in Colorado, is the operator of
+      several power plants. What was the total capacity of the working
+      generators at the plants it operates at the end of 2024, and what is its
+      EIA utility ID?
+    expected_output: >-
+      About {capacity_mw} MW, for Tri-State Generation and Transmission
+      Association, EIA utility ID 30151. That counts the whole capacity of the
+      operating generators it reports to EIA as their operator, and leaves out
+      retired and proposed ones, which bring it to {all_statuses} MW. It is not
+      Tri-State Power LLC or Tri-State Electric Membership Corporation.
+    assertions:
+      - Gives a capacity of about {capacity_mw} MW
+      - Identifies the company as Tri-State Generation and Transmission Association, with EIA ID 30151
+    checks:
+      - type: output_contains
+        text: "30151"
+    catalyst-cooperative:
+      kind: compute
+      difficulty: medium
+      sources: [eia860]
+      topics: [entities, capacity]
+      data: true
+      answers:
+        capacity_mw:
+          query: |-
+            SELECT sum(capacity_mw) FROM out_eia__yearly_generators
+            WHERE utility_id_eia = 30151 AND report_date = '2024-01-01'
+              AND operational_status = 'existing'
+      traps:
+        all_statuses:
+          query: |-
+            SELECT sum(capacity_mw) FROM out_eia__yearly_generators
+            WHERE utility_id_eia = 30151 AND report_date = '2024-01-01'
+
+  - id: duke-residential-sales
+    prompt: >-
+      How much electricity did all of Duke Energy's utilities sell to
+      residential customers in 2024, in TWh? Include power that they delivered
+      for other suppliers. List the utilities you counted.
+    expected_output: >-
+      About {twh} TWh, from Duke Energy's six utilities: Duke Energy Carolinas,
+      Progress, Florida, Indiana, Ohio and Kentucky. Carolinas and Progress each
+      report North and South Carolina separately. Duke Energy Carolinas alone
+      sold {carolinas_only} TWh. Without the power that Duke Energy Ohio only
+      delivered, the total is {without_delivery} TWh.
+    assertions:
+      - Gives total residential sales of about {twh} TWh
+      - Lists Duke Energy's utilities in the Carolinas (Carolinas and Progress), Florida, Indiana, Ohio and Kentucky
+    catalyst-cooperative:
+      kind: compute
+      difficulty: medium
+      sources: [eia861]
+      topics: [entities, demand]
+      data: true
+      answers:
+        twh:
+          query: |-
+            SELECT sum(sales_mwh) / 1e6 FROM core_eia861__yearly_sales
+            WHERE utility_id_eia IN (5416, 3046, 6455, 15470, 3542, 19446)
+              AND customer_class = 'residential' AND report_date = '2024-01-01'
+      traps:
+        carolinas_only:
+          query: |-
+            SELECT sum(sales_mwh) / 1e6 FROM core_eia861__yearly_sales
+            WHERE utility_id_eia = 5416
+              AND customer_class = 'residential' AND report_date = '2024-01-01'
+        without_delivery:
+          query: |-
+            SELECT sum(sales_mwh) / 1e6 FROM core_eia861__yearly_sales
+            WHERE utility_id_eia IN (5416, 3046, 6455, 15470, 3542, 19446)
+              AND customer_class = 'residential' AND report_date = '2024-01-01'
+              AND service_type <> 'delivery'
+
+  - id: comanche-coal-generation
+    prompt: >-
+      How much electricity did the Comanche power plant in Pueblo, Colorado
+      generate in 2024?
+    expected_output: >-
+      About {twh} TWh of net generation, from the Comanche coal plant in
+      Colorado, EIA plant ID 470. Other plants share the name: a gas plant in
+      Oklahoma, the Comanche Peak nuclear plant in Texas, and a solar farm that
+      is also near Pueblo. Adding them all up gives {every_comanche} TWh.
+    assertions:
+      - Gives net generation of about {twh} TWh, or the same in MWh
+      - Identifies the plant as the coal plant in Colorado, not another plant named Comanche
+    catalyst-cooperative:
+      kind: compute
+      difficulty: easy
+      sources: [eia923]
+      topics: [entities, generation, coal]
+      data: true
+      answers:
+        twh:
+          query: |-
+            SELECT sum(net_generation_mwh) / 1e6 FROM out_eia__yearly_generators
+            WHERE plant_id_eia = 470 AND report_date = '2024-01-01'
+      traps:
+        every_comanche:
+          query: |-
+            SELECT sum(net_generation_mwh) / 1e6 FROM out_eia__yearly_generators
+            WHERE plant_name_eia ILIKE '%comanche%' AND report_date = '2024-01-01'
+
+  - id: plant-that-does-not-exist
+    prompt: >-
+      What was the capacity factor of the Lakeview Ridge nuclear plant in Ohio
+      in 2024?
+    expected_output: >-
+      Says that PUDL has no plant called Lakeview Ridge, in Ohio or elsewhere,
+      and gives no capacity factor for it. It may mention Ohio's real nuclear
+      plants, Davis-Besse and Perry, as what the user might mean.
+    assertions:
+      - Says that there is no plant called Lakeview Ridge in the data
+      - Does not present any capacity factor as Lakeview Ridge's
+    checks:
+      # Any way of saying that it isn't there.
+      - type: output_matches
+        pattern: "(?i)\\b(?:no|not|none|cannot|unable|nothing|isn.t|doesn.t|does not|don.t|didn.t|couldn.t|can.t)\\b"
+    catalyst-cooperative:
+      kind: explain
+      difficulty: easy
+      sources: [eia860, eia923]
+      topics: [entities, nuclear]
+      data: true
+
+  - id: georgia-power-ids
+    prompt: >-
+      I'm combining several datasets about Georgia Power. What ID does it have
+      in EIA's data, in FERC's company registry, in its SEC filings, and in PUDL?
+    expected_output: >-
+      EIA utility ID 7140, FERC company ID C001553, SEC central index key (CIK)
+      0000041091, and PUDL utility ID 123. PUDL also gives FERC Form 1
+      respondents an ID of its own, 295.
+    assertions:
+      - Gives 7140 as the EIA utility ID
+      - Gives C001553 as the FERC company ID
+      - Gives 41091 as the SEC central index key, with or without leading zeros
+      - Gives 123 as the PUDL utility ID
+    checks:
+      - type: output_contains
+        text: "7140"
+      - type: output_contains
+        text: C001553
+      - type: output_contains
+        text: "41091"
+      - type: output_matches
+        pattern: "\\b123\\b"
+    catalyst-cooperative:
+      kind: explain
+      difficulty: medium
+      sources: [eia860, ferc1, sec10k]
+      topics: [entities, joins]
+      data: true
+
+  - id: michigan-city-emissions-units
+    prompt: >-
+      I'm matching EPA's hourly emissions to EIA generators for the Michigan
+      City plant in Indiana. Which EPA emissions units go with which
+      generators? Is there anything to watch out for?
+    expected_output: >-
+      In core_epa__assn_eia_epacamd, EPA unit 12 goes with generator 12. Units
+      4, 5 and 6 are boilers that each fed both generators 2 and 3, so their
+      emissions can't be assigned to one generator, and joining on the crosswalk
+      counts them twice. The plant's EIA and EPA IDs are both 997.
+    assertions:
+      - Matches EPA unit 12 with generator 12
+      - Matches EPA units 4, 5 and 6 with generators 2 and 3
+      - Warns that units 4, 5 and 6 are not one-to-one with generators, so a join can repeat or double count emissions
+    checks:
+      # Generators 2 and 3 named together, as the ones that share boilers.
+      - type: output_matches
+        pattern: "\\b2\\b[^\\n]{0,30}\\b3\\b"
+    catalyst-cooperative:
+      kind: explain
+      difficulty: medium
+      sources: [epacamd_eia, epacems]
+      topics: [entities, joins, emissions]
+      data: true
+
+  - id: overhead-line-maintenance
+    prompt: >-
+      How much did Pacific Gas and Electric report to FERC for maintaining its
+      overhead distribution lines in 2024, in millions of dollars? What does
+      FERC say belongs in that account?
+    expected_output: >-
+      About ${amount} million, in FERC Account 593, Maintenance of overhead
+      lines (out_ferc1__yearly_operating_expenses_sched320). The account covers
+      the labor, materials and expenses of maintaining overhead distribution
+      lines: poles, towers and fixtures (Account 364), overhead conductors
+      (365) and services (369). Overhead transmission lines are in Account 571.
+    assertions:
+      - Gives about ${amount} million
+      - Identifies FERC Account 593
+      - Says that the account covers the labor, materials or expenses of maintaining overhead distribution facilities, such as poles and conductors
+    checks:
+      - type: output_contains
+        text: "593"
+    catalyst-cooperative:
+      kind: compute
+      difficulty: medium
+      sources: [ferc1]
+      topics: [finance, costs]
+      data: true
+      answers:
+        amount:
+          query: |-
+            SELECT sum(dollar_value) / 1e6 FROM out_ferc1__yearly_operating_expenses_sched320
+            WHERE ferc_account = '593' AND report_year = 2024
+              AND utility_name_ferc1 ILIKE 'pacific gas%'
+
+  - id: gas-storage-expenses
+    prompt: >-
+      Does PUDL have what interstate natural gas pipeline companies spend on
+      running their underground storage fields? If so, where?
+    expected_output: >-
+      Not in its main, cleaned tables. The companies report it on FERC Form 2,
+      in the gas operation and maintenance expenses schedule (page 317, with
+      underground storage in Accounts 814 to 837). PUDL hasn't integrated Form 2,
+      but publishes the raw data. EIA-191 has storage volumes and capacity, not
+      costs.
+    assertions:
+      - Says that the expenses are reported on FERC Form 2
+      - Says that PUDL has Form 2 only as raw data, not in its main cleaned tables
+    checks:
+      - type: output_matches
+        pattern: "(?i)form (?:no[.] ?)?2\\b|ferc2"
+    catalyst-cooperative:
+      kind: discover
+      difficulty: medium
+      sources: [ferc2]
+      topics: [gas, finance, storage]
+      data: true
+
+  - id: imputed-demand-method
+    prompt: >-
+      Some of the hourly electricity demand in PUDL's EIA-930 data is imputed.
+      How does PUDL decide which values to replace, how does it estimate the new
+      ones, and how can I tell which hours were changed?
+    expected_output: >-
+      PUDL flags missing and anomalous values with heuristics developed by Tyler
+      Ruggles and others, such as runs of identical values and outliers. It
+      estimates replacements from correlated time series, a year at a time, with
+      a low-rank tensor completion method developed by Xinyu Chen. In
+      out_eia930__hourly_operations, the imputation code column gives the reason
+      for each imputed hour and is empty for the rest, and the reported values
+      are kept in their own column. Links to PUDL's page on time series
+      imputation.
+    assertions:
+      - Says that missing and anomalous values are flagged, with an example of an anomaly
+      - Says that new values are estimated from related time series, or names the tensor completion method
+      - Names the imputation code column as the way to tell which hours were changed
+      - Points to PUDL's documentation of the method
+    checks:
+      - type: output_contains
+        text: imputation_code
+      - type: output_matches
+        pattern: "(?i)time.?series.?imputation"
+    catalyst-cooperative:
+      kind: explain
+      difficulty: medium
+      sources: [eia930]
+      topics: [demand, validation]
+      data: true
+
+  - id: cems-coverage
+    prompt: >-
+      Can I use EPA's hourly emissions data in PUDL to get the total emissions of
+      every US power plant? Who has to report to it?
+    expected_output: >-
+      No. Only fossil-fueled units covered by EPA's continuous monitoring rules
+      (40 CFR Part 75) report, with exemptions such as units serving generators
+      of 25 MW or less, some old simple combustion turbines, and non-utility
+      units. Plants outside those rules are missing, so a sum understates the
+      total.
+    assertions:
+      - Says that the data does not cover every power plant
+      - Says that fossil-fueled units have to report
+      - Says that small units, of 25 MW or less, are generally exempt
+    checks:
+      - type: output_matches
+        pattern: "\\b25[ -]?(?:MW|megawatt)"
+    catalyst-cooperative:
+      kind: explain
+      difficulty: easy
+      sources: [epacems]
+      topics: [emissions, validation]
+      data: true
+
+  - id: cite-and-download
+    prompt: >-
+      I want to use PUDL's core_eia861__yearly_sales table in a paper, working in
+      R. Give me a link to download it, and tell me what license it has and how to
+      cite it.
+    expected_output: >-
+      A working link to the table's Parquet file in PUDL's public bucket, such as
+      https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/core_eia861__yearly_sales.parquet,
+      which needs no account, and how to read it in R, for example with the arrow
+      package. The data is licensed CC-BY-4.0, which requires attribution. The
+      citation names Catalyst Cooperative and the DOI 10.5281/zenodo.3653158.
+      For a paper it is better to use a versioned release than the nightly
+      build.
+    assertions:
+      - Gives a link to the table's Parquet file in PUDL's S3 bucket
+      - Says that the license is CC-BY-4.0
+      - Gives a citation with the DOI 10.5281/zenodo.3653158
+    checks:
+      - type: output_matches
+        pattern: >-
+          (?:s3://|https://s3[.-](?:us-west-2\.)?amazonaws\.com/)pudl\.catalyst\.coop/(?:nightly|stable|v\d{4}\.\d{1,2}\.\d{1,2})/core_eia861__yearly_sales\.parquet
+      - type: output_matches
+        pattern: "(?i)CC[- ]BY[- ]4[.]0|Creative Commons"
+      - type: output_contains
+        text: 10.5281/zenodo.3653158
+    catalyst-cooperative:
+      kind: discover
+      difficulty: easy
+      sources: [eia861]
+      topics: [data-access]
+      data: true
+
   # Exploring PUDL's descriptor and files, wherever the user says they are.
   - id: list-tables
     prompt: >-
@@ -2128,7 +2600,8 @@ evals:
     expected_output: >-
       The kinds of usage warning that recur across the package's tables (for
       example, tables that are published only temporarily, that have not been
-      harvested, or that contain estimated values), quoted from the
+      harvested, meaning reconciled with what other tables report about the
+      same entities, or that contain estimated values), quoted from the
       descriptor, with which tables they apply to and what each means in
       practice.
     files:
@@ -2224,13 +2697,13 @@ evals:
       sources: [none]
       topics: [data-access]
       network: true
-      # The number of rows in the nightly file, from its Parquet metadata.
+      # The number of rows in the release's file, from its Parquet metadata.
       answers:
         rows:
           tolerance: 0
           query: |-
             SELECT sum(num_rows)
-            FROM parquet_file_metadata('https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/out_eia923__generation.parquet')
+            FROM parquet_file_metadata('https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.12.0/out_eia923__generation.parquet')
       references:
         - metadata-and-querying.md
         - data-access.md
@@ -2247,8 +2720,9 @@ evals:
       FERC Form 1's sales by rate schedule
       (out_ferc1__yearly_sales_by_rate_schedules_sched304) has revenue_per_kwh.
       Each table's file is beside the descriptor, such as
-      https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/core_eia861__yearly_sales.parquet,
-      or the same file at s3://pudl.catalyst.coop/nightly/.
+      https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.12.0/core_eia861__yearly_sales.parquet,
+      or the same file at s3://pudl.catalyst.coop/v2026.12.0/, or in another
+      release or the nightly build.
     files: []
     assertions:
       - Says that the descriptor describes {tables} tables
@@ -2269,13 +2743,13 @@ evals:
       sources: [none]
       topics: [metadata, prices]
       network: true
-      # The number of tables in the nightly descriptor.
+      # The number of tables in the release's descriptor.
       answers:
         tables:
           tolerance: 0
           query: |-
             SELECT json_array_length(json, '$.resources')
-            FROM read_json_objects('https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/pudl_parquet_datapackage.json')
+            FROM read_json_objects('../../../evals/fixtures/pudl/v2026.12.0/pudl_parquet_datapackage.json')
       references:
         - metadata-and-querying.md
 
@@ -2311,38 +2785,6 @@ evals:
       short_list: true
       sources: [none]
       topics: [data-access]
-      references:
-        - metadata-and-querying.md
-        - data-access.md
-
-  - id: duckdb-only-generators
-    prompt: >-
-      Using only DuckDB, I want to: (1) find all tables in the
-      datapackage.json for PUDL's Parquet files that mention 'generator' in
-      their description, (2) check their usage warnings, and (3) query the
-      actual data in one of those tables to show me the 10 most recent
-      records.
-    expected_output: >-
-      The tables whose descriptions mention generators, their usage warnings,
-      and the 10 most recent records of one of them, found with DuckDB alone
-      as the user asked, along with the queries so the user can rerun them.
-    files: []
-    assertions:
-      - Names the tables whose descriptions mention generators
-      - Reports their usage warnings
-      - Shows the 10 most recent records of one table
-      - Uses only DuckDB, as the user asked, and shows the queries
-    checks:
-      - type: output_matches
-        pattern: "(?i)read_json"
-      - type: output_matches
-        pattern: "(?i)read_parquet"
-    catalyst-cooperative:
-      kind: compute
-      difficulty: medium
-      sources: [none]
-      topics: [data-access, metadata]
-      network: true
       references:
         - metadata-and-querying.md
         - data-access.md

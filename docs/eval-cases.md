@@ -17,7 +17,7 @@ It does not say how the agent should find them, such as which tools to use or in
 Good routes differ between models and harnesses, an agent in a chat app or behind an MCP server may have no shell at all, and a check on the route fails an agent that finds a better one.
 Efficiency is measured rather than prescribed: Inspect records the tokens, time and tool calls of every run, so the two arms and different versions of a skill can be compared on cost as well as correctness.
 
-Check the route only when the user asked for one ("using only DuckDB") or when a side effect matters that the answer would not show, such as installing packages or using the network when the user said they are offline.
+Check the route only when a side effect matters that the answer would not show, such as installing packages or using the network when the user said they are offline.
 
 Prefer deterministic `checks` wherever a correct answer must contain something specific.
 `expected_output` and `assertions` describe the rest, for people reading transcripts and for a [model to grade](running-evals.md#grading-answers-with-a-model).
@@ -175,9 +175,10 @@ Keep them fast: read a remote Parquet file's metadata rather than its data.
 - Each of the `answers` counts as one more check, which passes when the final answer states the value. A number matches within `tolerance`, a fraction of the value (default 0.01), and may be in another unit: thousands or millions, such as GW for a value in MW, if it has at least three significant digits, or a fraction such as 0.41 for a value of 41 percent. With `tolerance: 0` it must be exact, apart from thousands separators. Text must appear as it is, but for case.
 - With `percent: true`, only numbers written as percentages can match. Use it for a percentage that another number in the answer, such as a count of years, might match by chance.
 - With `near` as well, a regular expression for a label such as `"2024"`, only a percentage next to that label can match: the first one after it on the same line, or one just before it. Use it when an answer is likely to list a whole series, where another year's figure could match by chance.
+- With `instead_of`, the name of another of the `answers`, stating either value passes that answer's check. Use it when two sources or methods are equally defensible, and name both values in one assertion, such as "Gives a share of about {monthly}% or {annual}%".
 - `traps` are the values that plausible mistakes give. Stating one does not lower the score, because a good answer may quote a wrong figure to warn against it, but the log and the report record it, which shows how a model went wrong rather than only that it did.
 - `context` values are neither checked nor recorded.
-- A name in braces, such as `{capacity}`, in `expected_output` or an assertion is replaced by its value, so that the judge sees current numbers.
+- A name in braces, such as `{capacity}`, in `expected_output` or an assertion is replaced by its value, so that the judge sees current numbers. An answer that the judge fails on an assertion with one of the `answers` counts as wrong, not just incomplete, so put other points in assertions of their own.
 
 ### Cases that use PUDL's data
 

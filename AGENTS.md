@@ -115,6 +115,9 @@ dev/evals/
 ├── eval-cases.schema.json   # JSON Schema for evals.yaml (see docs/eval-cases.md)
 ├── fetch_pudl_descriptor.py # Adds a released PUDL descriptor to fixtures/
 ├── prepare_pudl_data.py     # Puts PUDL's tables in data/pudl (git-ignored) for the cases that use them
+├── results.py               # Shows an eval's results, and what changed since an earlier one
+├── watch.py                 # Shows the progress of running evals
+├── outcomes.py              # What counts as a pass, for both of these
 ├── report.py                # Compares models across eval logs, by case or group of cases
 ├── judge_agreement.py       # Compares the LLM judge with the deterministic checks in eval logs
 ├── fixtures/                # Released PUDL descriptors, byte for byte, with fixtures.yaml recording their source and SHA-256
@@ -225,8 +228,11 @@ Useful repo tasks:
 - `pixi run test-distribution` - check that only the intended files are distributed to users
 - `pixi run check-external-links` - check that the external links in the skill Markdown and scripts resolve, with lychee (needs network)
 - `pixi run -e evals test-evals` - test the eval task's case loader and scorers
+- `pixi run -e evals test-mcp` - test the prototype PUDL MCP server
 - `pixi run -e evals eval` - run the skill evals with Inspect AI (see `docs/running-evals.md`)
 - `pixi run -e evals prepare-pudl-data` - get PUDL's tables for the eval cases that use them
+- `pixi run -e evals eval-results` - show an eval's results, or with `--before`, compare it with an earlier one. Use it whenever you report eval results
+- `pixi run -e evals eval-watch` - show the progress of running evals
 - `pixi run -e evals eval-report` - compare models and groups of cases across eval logs
 - `pixi run test` - run every test suite in one command
 
