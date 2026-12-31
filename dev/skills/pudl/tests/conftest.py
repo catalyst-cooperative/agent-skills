@@ -17,7 +17,12 @@ import pytest
 import requests
 
 SKILL_ASSETS = (
-    Path(__file__).parent.parent.parent.parent.parent / "skills" / "pudl" / "assets"
+    Path(__file__).parent.parent.parent.parent.parent
+    / "plugins"
+    / "catalyst-cooperative"
+    / "skills"
+    / "pudl"
+    / "assets"
 )
 DEV_ASSETS = Path(__file__).parent.parent / "assets"
 

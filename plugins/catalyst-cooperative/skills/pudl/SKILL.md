@@ -11,7 +11,7 @@ description: >
   EIA survey data. Also use when the user mentions PUDL, Catalyst Cooperative energy
   data, or any of the specific data sources PUDL ingests (EIA-860, EIA-861, EIA-923,
   FERC Form 1, FERC Form 714, FERC EQR, EPA CEMS, EPA CAMD, etc.).
-license: CC-BY-4.0
+license: MIT
 compatibility: |
   Required skills: datapackage
   Required for the scripts: Python >= 3.10 (standard library only)

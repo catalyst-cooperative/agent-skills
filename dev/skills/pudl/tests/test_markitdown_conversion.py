@@ -61,12 +61,17 @@ def _run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
     return result
 
 
-DOCS_DIR = Path(__file__).parents[4] / "skills/pudl/references"
+DOCS_DIR = (
+    Path(__file__).parents[4] / "plugins/catalyst-cooperative/skills/pudl/references"
+)
 
 
 def _documented_markitdown_version() -> str:
     """The markitdown version pinned in references/data-sources.md."""
-    doc = Path(__file__).parents[4] / "skills/pudl/references/data-sources.md"
+    doc = (
+        Path(__file__).parents[4]
+        / "plugins/catalyst-cooperative/skills/pudl/references/data-sources.md"
+    )
     match = re.search(r"markitdown\[pdf,docx\]==([\d.]+)", doc.read_text("utf-8"))
     assert match, "markitdown install line with a pinned version not found"
     return match.group(1)
