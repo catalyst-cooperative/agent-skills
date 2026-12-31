@@ -20,13 +20,14 @@ pytestmark = pytest.mark.usefixtures("ferc_metadata")
 
 FORMS = ["1", "2", "6", "60", "714"]
 CHART_FORMS = ["1", "2", "6", "60"]
+TABLE_FIELDS = ("pudl_tables", "derived_pudl_tables", "xbrl_tables", "dbf_tables")
 KEYS = {
+    "schedule",
+    "page",
     "title",
     "description",
-    "pudl_tables",
-    "xbrl_tables",
-    "dbf_tables",
-    "schedule",
+    "final_report_year",
+    *TABLE_FIELDS,
     "ferc_accounts",
     "other_form_accounts",
 }
@@ -38,13 +39,19 @@ CITABLE = {"1": {"2"}, "2": {"1"}, "6": set(), "60": {"1", "2"}, "714": set()}
 
 def load(form: str) -> list[dict[str, Any]]:
     """Load a published schedules file."""
-    return json.loads((FERC_METADATA_DIR / f"ferc{form}_schedules.json").read_text())
+    path = FERC_METADATA_DIR / f"ferc{form}_schedules.json"
+    return json.loads(path.read_text())["schedules"]
+
+
+def by_page(form: str) -> dict[str, dict[str, Any]]:
+    """Map page to schedule for the schedules on the current form."""
+    return {e["page"]: e for e in load(form) if e["final_report_year"] is None}
 
 
 def accounts(form: str) -> set[str]:
     """Return the account numbers in a form's published chart of accounts."""
     path = FERC_METADATA_DIR / f"ferc{form}_accounts.json"
-    return {r["account"] for r in json.loads(path.read_text())}
+    return {r["account"] for r in json.loads(path.read_text())["accounts"]}
 
 
 def resource_names(name: str) -> set[str] | None:
@@ -62,11 +69,11 @@ def test_schedule_entries_have_expected_structure(form: str) -> None:
     assert entries
     for e in entries:
         assert set(e) >= KEYS, e.get("schedule")
-        assert isinstance(e["schedule"], str) and e["schedule"]
+        assert e["schedule"] is None or e["schedule"].strip()
+        assert e["final_report_year"] is None or isinstance(e["final_report_year"], int)
         assert e["title"].strip(), f"ferc{form} {e['schedule']}: empty title"
-        for field in ("pudl_tables", "xbrl_tables", "dbf_tables", "ferc_accounts"):
-            assert isinstance(e[field], list)
-            assert e[field] == sorted(set(e[field])) or field == "ferc_accounts"
+        for field in TABLE_FIELDS:
+            assert e[field] == sorted(set(e[field]))
         for a in e["ferc_accounts"]:
             assert ACCOUNT_RE.match(a) or "-" in a, (
                 f"ferc{form} {e['schedule']}: bad account {a!r}"
@@ -74,9 +81,9 @@ def test_schedule_entries_have_expected_structure(form: str) -> None:
 
 
 @pytest.mark.parametrize("form", FORMS)
-def test_schedule_keys_are_unique(form: str) -> None:
-    """Schedule keys identify entries, so they cannot repeat."""
-    keys = [e["schedule"] for e in load(form)]
+def test_schedules_are_unique(form: str) -> None:
+    """A page has one current schedule, and may also have a dropped one."""
+    keys = [(e["page"], e["final_report_year"]) for e in load(form)]
     assert len(keys) == len(set(keys))
 
 
@@ -119,7 +126,7 @@ def test_pudl_tables_exist_in_cached_descriptor(form: str) -> None:
     if names is None:
         pytest.skip("cached PUDL descriptor not available")
     for e in load(form):
-        for t in e["pudl_tables"]:
+        for t in e["pudl_tables"] + e["derived_pudl_tables"]:
             assert t in names, f"ferc{form} {e['schedule']}: unknown PUDL table {t}"
 
 
@@ -127,8 +134,11 @@ def test_form714_has_no_dbf_tables_and_links_pudl_tables() -> None:
     """Form 714 is XBRL-only in this index; PUDL tables derive from its schedules."""
     entries = {e["schedule"]: e for e in load("714")}
     assert all(not e["dbf_tables"] for e in entries.values())
-    assert "core_ferc714__respondent_id" in entries["01_1"]["pudl_tables"]
-    assert "core_ferc714__hourly_planning_area_demand" in entries["03_2"]["pudl_tables"]
+    assert (
+        "core_ferc714__respondent_id" in entries["Part I - Schedule 1"]["pudl_tables"]
+    )
+    demand = entries["Part III - Schedule 2"]["pudl_tables"]
+    assert "core_ferc714__hourly_planning_area_demand" in demand
 
 
 @pytest.mark.parametrize("form", CHART_FORMS)
@@ -154,8 +164,9 @@ def test_form714_cites_no_accounts() -> None:
 
 
 def test_form60_schedules_map_to_pages() -> None:
-    """Form 60 keys are page numbers; the comparative balance sheet is page 101."""
-    entries = {e["schedule"]: e for e in load("60")}
+    """Schedule I, the comparative balance sheet, is page 101."""
+    entries = by_page("60")
+    assert entries["101"]["schedule"] == "I"
     assert {"1", "2", "101", "301", "303", "307", "308"} <= set(entries)
     assert entries["101"]["xbrl_tables"] == ["comparative_balance_sheet_001_instant"]
     assert entries["101"]["dbf_tables"] == ["f60_i_comp_bal"]

@@ -39,9 +39,12 @@ SCHEDULE_FILES = {
 }
 FIELDS = {
     "schedule",
+    "page",
     "title",
     "description",
+    "final_report_year",
     "pudl_tables",
+    "derived_pudl_tables",
     "xbrl_tables",
     "dbf_tables",
     "ferc_accounts",
@@ -84,7 +87,7 @@ def table_rows() -> dict[str, list[str]]:
 def test_find_schedules_mentioning_topic() -> None:
     """A case-insensitive test() over description finds schedules about a topic."""
     schedules = jq(
-        '[.[] | select(.description | test("storage"; "i"))] | .[] | {schedule, title}',
+        '[.schedules[] | select(.description | test("storage"; "i"))] | .[] | {schedule, title}',
         FERC2_SCHEDULES,
     )
     assert schedules
@@ -93,7 +96,7 @@ def test_find_schedules_mentioning_topic() -> None:
 def test_schedules_linked_to_account() -> None:
     """select(.ferc_accounts[] == ...) resolves the schedules that cite an account."""
     schedules = jq(
-        f'[.[] | select(.ferc_accounts[] == "{KNOWN_ACCOUNT}")] | .[] | {{schedule, title}}',
+        f'[.schedules[] | select(.ferc_accounts[] == "{KNOWN_ACCOUNT}")] | .[] | {{schedule, title}}',
         FERC1_SCHEDULES,
     )
     assert schedules
@@ -103,29 +106,82 @@ def test_pudl_table_names_for_schedule() -> None:
     """Get PUDL table names for a specific schedule."""
     tables = as_list(
         jq(
-            f'.[] | select(.schedule == "{KNOWN_FERC1_SCHEDULE}") | .pudl_tables[]',
+            f'.schedules[] | select(.schedule == "{KNOWN_FERC1_SCHEDULE}") | .pudl_tables[]',
             FERC1_SCHEDULES,
         )
     )
     assert tables
-    assert all(t.startswith("out_ferc1__") for t in tables)
+    assert {t.split("_")[0] for t in tables} == {"core", "out"}
 
 
 def test_xbrl_and_dbf_tables_for_schedule() -> None:
     """The documented {xbrl_tables, dbf_tables} projection returns both arrays."""
     tables = jq(
-        f'.[] | select(.schedule == "{KNOWN_FERC2_SCHEDULE}") | {{xbrl_tables, dbf_tables}}',
+        f'.schedules[] | select(.schedule == "{KNOWN_FERC2_SCHEDULE}") | {{xbrl_tables, dbf_tables}}',
         FERC2_SCHEDULES,
     )
     assert tables["xbrl_tables"]
     assert tables["dbf_tables"]
 
 
+def test_look_up_schedule_by_page() -> None:
+    """Page 103 of Form 60 is Schedule II."""
+    schedule = jq(
+        '.schedules[] | select(.page == "103" and .final_report_year == null)'
+        " | {schedule, page, title}",
+        FERC60_SCHEDULES,
+    )
+    assert schedule["schedule"] == "II"
+
+
+def test_reused_numbers_are_the_documented_ones() -> None:
+    """The numbers with both a dropped and a current schedule are those in the table."""
+
+    def reused(form: str, field: str) -> set[str]:
+        records = jq(".schedules", SCHEDULE_FILES[form])
+        dropped = {r[field] for r in records if r["final_report_year"]}
+        return (dropped - {None}) & {
+            r[field] for r in records if not r["final_report_year"]
+        }
+
+    assert reused("1", "page") == {"106", "429"}
+    assert reused("60", "page") == {"308"}
+    assert reused("60", "schedule") == {"XVII", "XVIII"}
+
+
+@pytest.mark.parametrize(("form", "count", "year"), [("1", 11, 2001), ("60", 4, 2007)])
+def test_dropped_schedules(form: str, count: int, year: int) -> None:
+    """The documented counts and years of the dropped schedules match the files."""
+    dropped = jq(
+        ".schedules[] | select(.final_report_year)"
+        " | {page, title, final_report_year, dbf_tables}",
+        SCHEDULE_FILES[form],
+    )
+    assert len(dropped) == count
+    assert {d["final_report_year"] for d in dropped} == {year}
+    assert all(d["dbf_tables"] for d in dropped)
+
+
+def test_composite_tables_match_the_index() -> None:
+    """The composite table section lists each table's schedules as the index does."""
+    combined: dict[str, set[str]] = {}
+    for record in jq(".schedules", FERC1_SCHEDULES):
+        for table in record["derived_pudl_tables"]:
+            combined.setdefault(table, set()).add(record["schedule"])
+    text = REFERENCE.read_text(encoding="utf-8")
+    documented = dict(
+        re.findall(r"^\| `(out_ferc1__\w+)` +\| ([\w, ]+?) +\|", text, re.MULTILINE)
+    )
+    assert documented
+    for table, schedules in documented.items():
+        assert set(schedules.split(", ")) == combined[table], table
+
+
 def test_schedules_with_pudl_tables() -> None:
     """select(.pudl_tables | length > 0) returns only integrated schedules."""
     schedules = as_list(
         jq(
-            "[.[] | select(.pudl_tables | length > 0)] | .[] | {schedule, title, pudl_tables}",
+            "[.schedules[] | select(.pudl_tables | length > 0)] | .[] | {schedule, title, pudl_tables}",
             FERC1_SCHEDULES,
         )
     )
@@ -136,7 +192,7 @@ def test_schedules_with_pudl_tables() -> None:
 @pytest.mark.parametrize("form", SCHEDULE_FILES)
 def test_every_record_has_the_documented_fields(form: str) -> None:
     """Every record in every form's file has the documented typed fields."""
-    records = jq(".", SCHEDULE_FILES[form])
+    records = jq(".schedules", SCHEDULE_FILES[form])
     assert records
     for record in records:
         assert set(record) >= FIELDS, (form, record.get("schedule"))
@@ -150,9 +206,13 @@ def test_table_lists_every_form_with_its_counts() -> None:
     rows = table_rows()
     assert set(rows) == set(SCHEDULE_FILES)
     for form, path in SCHEDULE_FILES.items():
-        records = jq(".", path)
+        records = jq(".schedules", path)
         cells = rows[form]
-        assert int(cells[2]) == len(records), form
+        dropped = sum(1 for r in records if r["final_report_year"])
+        count = f"{len(records) - dropped}" + (
+            f" + {dropped} dropped" if dropped else ""
+        )
+        assert cells[2] == count, form
         integrated = sum(1 for r in records if r["pudl_tables"])
         pudl_cell = cells[4]
         if integrated:
@@ -164,7 +224,7 @@ def test_table_lists_every_form_with_its_counts() -> None:
 def test_table_dbf_column_matches_files() -> None:
     """Only Form 714 lacks DBF tables, as the table's raw-directory column says."""
     for form, path in SCHEDULE_FILES.items():
-        has_dbf = any(r["dbf_tables"] for r in jq(".", path))
+        has_dbf = any(r["dbf_tables"] for r in jq(".schedules", path))
         assert has_dbf == (form != "714"), form
         assert ("_dbf/" in table_rows()[form][5]) == has_dbf, form
 
@@ -175,13 +235,13 @@ def test_other_form_account_claims() -> None:
         "1": {"110", "114"},
         "2": {"110", "112", "114", "118"},
         "6": set(),
-        "60": {"101", "303"},
+        "60": {"I", "XVI"},
         "714": set(),
     }
     for form, schedules in expected.items():
         found = {
             r["schedule"]
-            for r in jq(".", SCHEDULE_FILES[form])
+            for r in jq(".schedules", SCHEDULE_FILES[form])
             if r["other_form_accounts"]
         }
         assert found == schedules, form

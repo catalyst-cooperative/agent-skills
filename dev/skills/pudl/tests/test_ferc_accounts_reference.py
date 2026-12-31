@@ -96,10 +96,10 @@ def test_generic_queries_list_sub_accounts_and_search_titles() -> None:
         ).stdout
         return [json.loads(line) for line in out.splitlines() if line]
 
-    subs = run('.[] | select(.parent == "117") | {account, description}')
+    subs = run('.accounts[] | select(.parent == "117") | {account, description}')
     assert {s["account"] for s in subs} >= {"117.1", "117.4"}
     hits = run(
-        '[.[] | select((.description // "") | test("regulatory"; "i"))]'
+        '[.accounts[] | select((.description // "") | test("regulatory"; "i"))]'
         " | .[] | {account, description}"
     )
     assert hits

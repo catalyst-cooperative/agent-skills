@@ -18,11 +18,11 @@ Part 367 has one eCFR section per account, so `cfr_cite` points straight at it (
 CACHE=$(python scripts/fetch_descriptor.py --print-dir)
 
 # List current and accrued liability accounts
-jq '[.[] | select(.chart == "balance_sheet" and .group == "Current and Accrued Liabilities")] |
+jq '[.accounts[] | select(.chart == "balance_sheet" and .group == "Current and Accrued Liabilities")] |
     .[] | {account, description}' $CACHE/ferc60_accounts.json
 
 # List accounts that the CFR defines only as a range
-jq '[.[] | select(.account | test("-"))] | .[] | {account, description, cfr_cite}' \
+jq '[.accounts[] | select(.account | test("-"))] | .[] | {account, description, cfr_cite}' \
     $CACHE/ferc60_accounts.json
 
 # Print the full text of one account

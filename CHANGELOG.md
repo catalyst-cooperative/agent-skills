@@ -10,7 +10,7 @@ The skills are not versioned separately; each `SKILL.md` carries a `last-updated
 - `pudl`: where to find the FERC EQR data dictionaries and regulations, and the EQR's four quarterly tables.
 - `pudl`: notes on raw FERC data (revised XBRL filings and how to deduplicate them, `utility_type` total rows, and linking raw respondent IDs to PUDL IDs and names).
 - `pudl`: an instruction to use the most integrated table that answers a question and to fall back to the raw FERC data, saying so, rather than refusing.
-- `pudl`: FERC chart-of-accounts and schedule lookups for Forms 1, 2, 6, 60 and 714, read from the JSON indexes that PUDL publishes with its nightly build outputs, plus a script that prints the regulation text of one account from the eCFR.
+- `pudl`: FERC chart-of-accounts and schedule lookups for Forms 1, 2, 6, 60 and 714, read from the JSON indexes that PUDL publishes with its nightly build outputs, including the schedules FERC has dropped and the PUDL tables that combine several schedules, plus a script that prints the regulation text of one account from the eCFR.
 - Every script answers `-h` and `--help`, and a test checks it.
 - A test that every relative link between the skill files resolves, including the heading a `#` fragment names.
 

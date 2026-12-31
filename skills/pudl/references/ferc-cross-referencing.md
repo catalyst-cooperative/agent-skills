@@ -7,7 +7,7 @@
 - Joining `fercN_schedules.json` to `fercN_accounts.json`, including the other-form accounts that Forms 1, 2 and 60 cite.
 
 The `fercN_schedules.json` files for Forms 1, 2, 6, and 60 share one schema. Each
-record has two account fields, pre-extracted for direct lookup:
+record in their `schedules` list has two account fields, pre-extracted for direct lookup:
 
 - `ferc_accounts` — account numbers in the form's *own* chart of accounts
 - `other_form_accounts` — accounts from another form's chart, keyed by form number
@@ -32,21 +32,21 @@ has inside it, not every number between the endpoints.
 CACHE=$(python scripts/fetch_descriptor.py --print-dir)
 
 # Find all Form 1 schedules that reference a specific account number
-jq '[.[] | select(.ferc_accounts[] == "182.3")] | .[] | {schedule, title}' \
+jq '[.schedules[] | select(.ferc_accounts[] == "182.3")] | .[] | {schedule, title}' \
     $CACHE/ferc1_schedules.json
 
 # Find schedules that reference an account or any of its sub-accounts (164, 164.1, ...)
-jq '[.[] | select(any(.ferc_accounts[]; split(".")[0] == "164"))] | .[] | {schedule, title}' \
+jq '[.schedules[] | select(any(.ferc_accounts[]; split(".")[0] == "164"))] | .[] | {schedule, title}' \
     $CACHE/ferc2_schedules.json
 
 # List an account's sub-accounts
-jq '.[] | select(.parent == "117") | {account, description}' $CACHE/ferc2_accounts.json
+jq '.accounts[] | select(.parent == "117") | {account, description}' $CACHE/ferc2_accounts.json
 
 # Get all account definitions for a specific Form 1 schedule
 SCHED="232"
-jq --arg s "$SCHED" '.[] | select(.schedule == $s) | .ferc_accounts[]' \
+jq --arg s "$SCHED" '.schedules[] | select(.schedule == $s) | .ferc_accounts[]' \
     $CACHE/ferc1_schedules.json |
-xargs -I{} jq --arg a {} '.[] | select(.account == $a)' $CACHE/ferc1_accounts.json
+xargs -I{} jq --arg a {} '.accounts[] | select(.account == $a)' $CACHE/ferc1_accounts.json
 ```
 
 **From an account to its tables (reverse lookup, jq):** given an account number and the
@@ -54,21 +54,23 @@ form whose chart it belongs to, list every schedule that cites it, with that sch
 PUDL, XBRL, and DBF tables. The query also matches the account's parent and
 sub-accounts, because a schedule that cites `426` covers `426.4`, and it checks the other
 forms' schedules through `other_form_accounts`. An empty `pudl_tables` means the data
-exists only in the raw XBRL/DBF tables. A schedule cites many accounts, so the tables
+exists only in the raw XBRL/DBF tables. A `final_report_year` marks a schedule that FERC
+has dropped, so its data ends there. A schedule cites many accounts, so the tables
 hold the account's data among other lines; look at the table's rows or columns for the
 account's line item.
 
 ```bash
 FORM=1 ACCT=426.4   # the form whose chart defines the account, and the account
 jq -c --arg form "$FORM" --arg a "$ACCT" --slurpfile acc $CACHE/ferc${FORM}_accounts.json '
-  ($acc[0] | map(select(.account == $a)) | .[0].parent) as $parent
-  | ($acc[0] | map(select(.parent == $a) | .account)) as $subs
+  ($acc[0].accounts | map(select(.account == $a)) | .[0].parent) as $parent
+  | ($acc[0].accounts | map(select(.parent == $a) | .account)) as $subs
   | ([$a, $parent] | map(select(. != null)) + $subs) as $wanted
   | (input_filename | capture("ferc(?<n>[0-9]+)_schedules").n) as $n
-  | .[]
+  | .schedules[]
   | select(any((if $n == $form then .ferc_accounts else (.other_form_accounts[$form] // []) end)[];
                . as $x | $wanted | index($x)))
-  | {form: $n, schedule, title, pudl_tables, xbrl_tables, dbf_tables}
+  | {form: $n, schedule, page, title, final_report_year,
+     pudl_tables, derived_pudl_tables, xbrl_tables, dbf_tables}
 ' $CACHE/ferc*_schedules.json
 ```
 
@@ -79,8 +81,8 @@ each schedule's `ferc_accounts` array. Swap `1` for `2`, `6`, or `60` to join an
 ```bash
 # Find PUDL tables and account definitions for a Form 1 topic (e.g. "regulatory assets")
 jq --slurpfile accounts $CACHE/ferc1_accounts.json '
-  ($accounts[0] | INDEX(.account)) as $acct_lookup
-  | .[]
+  ($accounts[0].accounts | INDEX(.account)) as $acct_lookup
+  | .schedules[]
   | select(.description | test("regulatory asset"; "i"))
   | .schedule as $sched | .title as $title | .pudl_tables as $tables
   | .ferc_accounts[]
@@ -90,13 +92,13 @@ jq --slurpfile accounts $CACHE/ferc1_accounts.json '
 
 # Resolve the gas accounts that Form 1 schedule 110 cites, using the Form 2 chart
 jq --slurpfile gas $CACHE/ferc2_accounts.json '
-  ($gas[0] | INDEX(.account)) as $lookup
-  | .[] | select(.schedule == "110") | .other_form_accounts["2"][]
+  ($gas[0].accounts | INDEX(.account)) as $lookup
+  | .schedules[] | select(.schedule == "110") | .other_form_accounts["2"][]
   | {account: ., description: $lookup[.].description}
 ' $CACHE/ferc1_schedules.json
 
 # Find Form 2 XBRL tables for a topic (e.g. "storage") — single file, no join needed
-jq '[.[] | select(.description | test("storage"; "i"))] |
+jq '[.schedules[] | select(.description | test("storage"; "i"))] |
     .[] | {schedule, title, xbrl_tables}' $CACHE/ferc2_schedules.json
 ```
 

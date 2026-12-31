@@ -8,6 +8,8 @@ Run:  pixi run pytest dev/skills/pudl/tests/test_fetch_ferc_account.py -v
 """
 
 import importlib.util
+import urllib.error
+from email.message import Message
 
 import pytest
 
@@ -107,6 +109,35 @@ def test_account_text_exits_for_unknown_account() -> None:
 
 def test_to_text_unescapes_and_drops_tags() -> None:
     assert fetch.to_text("<P>a &amp; <I>b</I></P><P>c</P>") == "a & b\nc"
+
+
+@pytest.mark.parametrize(
+    ("code", "error"), [(404, SystemExit), (500, urllib.error.HTTPError)]
+)
+def test_only_missing_text_is_explained(
+    monkeypatch: pytest.MonkeyPatch, code: int, error: type[BaseException]
+) -> None:
+    def fail(url: str) -> bytes:
+        raise urllib.error.HTTPError(url, code, "error", Message(), None)
+
+    monkeypatch.setattr(fetch, "http_get", fail)
+    monkeypatch.setattr(fetch, "latest_ecfr_date", lambda: "2026-12-28")
+    with pytest.raises(error) as excinfo:
+        fetch.fetch_xml("2016-12-31", "101")
+    if code == 404:
+        message = str(excinfo.value)
+        assert "Part 101 on 2016-12-31" in message
+        assert "from 2017-01-03 to 2026-12-28" in message
+
+
+def test_live_earliest_date_has_every_chart() -> None:
+    for part, section in (("352", None), ("367", "367.9302")):
+        assert fetch.fetch_xml(fetch.FIRST_DATE, part, section)
+
+
+def test_live_earlier_edition_has_a_since_dropped_account() -> None:
+    old = fetch.account_text(fetch.fetch_xml("2023-01-01", "101"), "351")
+    assert "Energy Storage Equipment" in old
 
 
 def test_live_form6_account() -> None:

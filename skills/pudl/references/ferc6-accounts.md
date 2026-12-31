@@ -16,11 +16,11 @@ There is no `major_only` or `nonmajor_only`, and no `implied` or `reserved` reco
 CACHE=$(python scripts/fetch_descriptor.py --print-dir)
 
 # List current liability accounts
-jq '[.[] | select(.chart == "balance_sheet" and .group == "Current Liabilities")] |
+jq '[.accounts[] | select(.chart == "balance_sheet" and .group == "Current Liabilities")] |
     .[] | {account, description}' $CACHE/ferc6_accounts.json
 
 # Find carrier property accounts by title keyword
-jq '[.[] | select(.chart == "carrier_property" and (.description | test("pipe"; "i")))] |
+jq '[.accounts[] | select(.chart == "carrier_property" and (.description | test("pipe"; "i")))] |
     .[] | {account, description}' $CACHE/ferc6_accounts.json
 
 # Print the full text of one account

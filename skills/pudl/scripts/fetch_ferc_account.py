@@ -17,6 +17,7 @@ A parent that the CFR defines only through its sub-accounts (``117`` for ``117.1
 ``117.4``) prints its sub-accounts' text.
 Parts 101, 201 and 352 have no per-account sections, so the part is downloaded and only
 the text under the requested account's heading is printed.
+Use ``--date`` for an earlier edition; the eCFR has these parts from 2017-01-03.
 
 Usage:
     python fetch_ferc_account.py 1 182.3
@@ -35,6 +36,7 @@ import html
 import json
 import re
 import sys
+import urllib.error
 import urllib.request
 
 import fetch_descriptor
@@ -42,6 +44,8 @@ import fetch_descriptor
 API = "https://www.ecfr.gov/api/versioner/v1"
 PARTS = {"1": "101", "2": "201", "6": "352", "60": "367"}
 ACCOUNTS_FILE = "ferc60_accounts.json"
+# The eCFR has no text of Parts 101, 201, 352 or 367 for any earlier date.
+FIRST_DATE = "2017-01-03"
 
 
 def http_get(url: str) -> bytes:
@@ -61,11 +65,23 @@ def latest_ecfr_date() -> str:
 
 
 def fetch_xml(date: str, part: str, section: str | None = None) -> str:
-    """Download eCFR XML for a whole part or a single section of title 18."""
+    """Download eCFR XML for a whole part or a single section of title 18.
+
+    Exits with an explanation if the eCFR has no such text on that date.
+    """
     url = f"{API}/full/{date}/title-18.xml?part={part}"
     if section:
         url += f"&section={section}"
-    return http_get(url).decode("utf-8")
+    try:
+        return http_get(url).decode("utf-8")
+    except urllib.error.HTTPError as err:
+        if err.code != 404:
+            raise
+        where = f"Part {part}" + (f", section {section}" if section else "")
+        sys.exit(
+            f"The eCFR has no text for 18 CFR {where} on {date}. The charts of "
+            f"accounts are available from {FIRST_DATE} to {latest_ecfr_date()}."
+        )
 
 
 def to_text(fragment: str) -> str:
@@ -131,7 +147,7 @@ def load_form60_accounts() -> list[dict]:
     except RuntimeError as err:
         sys.exit(str(err))
     path = fetch_descriptor.CACHE_DIR / ACCOUNTS_FILE
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(path.read_text(encoding="utf-8"))["accounts"]
 
 
 def form60_sections(account: str, records: list[dict]) -> list[str]:

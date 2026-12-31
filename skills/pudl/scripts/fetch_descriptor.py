@@ -23,8 +23,8 @@ Usage:
 
 Only the filenames listed in _DESCRIPTOR_URLS and _METADATA_URLS are accepted; each maps
 to a fixed HTTPS URL on the public PUDL S3 bucket, and files are written only inside the
-cache directory. Downloads are size-capped and must parse as the expected JSON type (an
-object for a descriptor, an array for a FERC index) before they replace the cached copy.
+cache directory. Downloads are size-capped and must parse as a JSON object, which for a
+FERC index must hold its list of records, before they replace the cached copy.
 
 For development against unpublished metadata, set $PUDL_SKILL_LOCAL_DIR to a directory
 that holds the FERC metadata files (for example a PUDL build's output directory). A
@@ -117,6 +117,20 @@ CACHE_TTL_SECONDS = 24 * 60 * 60
 MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024
 
 
+def check_content(filename: str, data: bytes) -> None:
+    """Raise an error unless ``data`` is a JSON object that suits ``filename``.
+
+    A FERC index must have its list of records under ``schedules`` or ``accounts``.
+    """
+    content = json.loads(data)
+    if not isinstance(content, dict):
+        raise TypeError(f"{filename} is not a JSON object")
+    if filename in _METADATA_URLS:
+        records = Path(filename).stem.split("_")[1]
+        if not isinstance(content.get(records), list):
+            raise ValueError(f"{filename} has no list of {records}")
+
+
 def fetch_one(filename: str, force: bool = False) -> tuple[str, int, str, bool]:
     """Fetch one descriptor or FERC metadata file, retrying transient failures.
 
@@ -129,17 +143,18 @@ def fetch_one(filename: str, force: bool = False) -> tuple[str, int, str, bool]:
         raise ValueError(
             f"Unknown file {filename!r}; choose from: {', '.join(ALL_FILES)}"
         )
-    expected = list if filename in _METADATA_URLS else dict
     out = CACHE_DIR / filename
     local_dir = local_metadata_dir()
     if local_dir is not None and filename in _METADATA_URLS:
         source = local_dir / filename
         if source.exists():
             data = source.read_bytes()
-            if len(data) > MAX_DOWNLOAD_BYTES or not isinstance(
-                json.loads(data), expected
-            ):
-                raise RuntimeError(f"{source} is not a JSON {expected.__name__}")
+            if len(data) > MAX_DOWNLOAD_BYTES:
+                raise RuntimeError(f"{source} exceeds {MAX_DOWNLOAD_BYTES:,} bytes")
+            try:
+                check_content(filename, data)
+            except (TypeError, ValueError) as err:
+                raise RuntimeError(f"{source}: {err}") from err
             tmp = out.with_name(out.name + ".tmp")
             tmp.write_bytes(data)
             os.replace(tmp, out)
@@ -160,8 +175,7 @@ def fetch_one(filename: str, force: bool = False) -> tuple[str, int, str, bool]:
                 data = resp.read(MAX_DOWNLOAD_BYTES + 1)
             if len(data) > MAX_DOWNLOAD_BYTES:
                 raise ValueError(f"{url} exceeds {MAX_DOWNLOAD_BYTES:,} bytes")
-            if not isinstance(json.loads(data), expected):
-                raise TypeError(f"{url} is not a JSON {expected.__name__}")
+            check_content(filename, data)
             tmp = out.with_name(out.name + ".tmp")
             tmp.write_bytes(data)
             os.replace(tmp, out)

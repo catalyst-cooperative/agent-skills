@@ -24,6 +24,8 @@ python scripts/fetch_ferc_account.py 2 489.2 --date 2025-06-30   # historical ed
 For Parts 101, 201, and 352 the script downloads the part and prints only the text under the account's heading.
 Where several accounts share a text (Form 6 `102, 152 Right of way.`), any of the numbers finds it.
 For Part 367 it reads `cfr_cite` from `ferc60_accounts.json` and fetches that one section.
+Use `--date` to read the edition that applied when older data was reported, since FERC adds, drops and reuses account numbers.
+The eCFR has these four parts from January 3, 2017, and nothing earlier.
 The script uses only the Python standard library and needs network access to `www.ecfr.gov`.
 
 ### The eCFR versioner API

@@ -19,7 +19,7 @@ compatibility: |
 metadata:
   author: Catalyst Cooperative
   email: hello@catalyst.coop
-  last-updated: '2026-12-25'
+  last-updated: '2026-12-31'
 ---
 
 # PUDL Data Explorer Guide
@@ -169,7 +169,7 @@ the question at hand, not only when the user asks for it by name.
 - [FERC schedules](./references/ferc-schedules.md) — how to look up a FERC schedule by
     number or name and find the PUDL, XBRL and DBF tables that hold its data, using
     `ferc{1,2,6,60,714}_schedules.json`; read when a user references a schedule (e.g.
-    "Schedule 301", "Page 400a") or asks which raw tables cover a topic
+    "Schedule 301", "Page 400a", "Schedule II") or asks which raw tables cover a topic
 - [FERC charts of accounts](./references/ferc-accounts-general.md) — the account files
     `ferc{1,2,6,60}_accounts.json`, their fields, and generic queries; read when a user
     asks what a FERC account number or title means. Then read the page for the form:

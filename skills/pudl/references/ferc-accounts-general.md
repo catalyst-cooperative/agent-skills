@@ -23,7 +23,8 @@ Read the page for the form in question and the sections below as needed.
 
 ## Account file fields
 
-All four account files are flat arrays with these fields:
+Each account file is an object with the records in `accounts`, and a `metadata` object that gives the CFR part, the eCFR date they were compiled from, and a link to that edition.
+The records have these fields:
 
 | Field                         | Meaning                                                                                                                                                                    |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -32,6 +33,7 @@ All four account files are flat arrays with these fields:
 | `chart`                       | Chart the CFR lists it in (`balance_sheet`, `om_expenses`, ...); the values are listed on each form's page.                                                                |
 | `section`, `group`            | Headings above the account in the chart; `null` when the chart has none.                                                                                                   |
 | `operation_type`              | `Operation` or `Maintenance` for O&M expense accounts, else `null`.                                                                                                        |
+| `placement_inferred`          | `true` when the CFR does not list the account in a chart, so the four fields above are copied from a related account.                                                      |
 | `major_only`, `nonmajor_only` | Forms 1 and 2 only: the CFR restricts the account to Major or Nonmajor filers.                                                                                             |
 | `reserved`                    | `true` when the CFR lists the number as `[Reserved]`.                                                                                                                      |
 | `parent`                      | For a sub-account (`117.1`; Form 6 also `19-5`), the parent's number (`117`); otherwise `null`.                                                                            |
@@ -49,6 +51,7 @@ A record looks like this (Form 1, illustrative only; query the JSON for the curr
   "section": "9. Administrative and General Expenses",
   "group": null,
   "operation_type": "Operation",
+  "placement_inferred": false,
   "major_only": false,
   "nonmajor_only": false,
   "reserved": false,
@@ -66,7 +69,7 @@ Notes that apply to every chart:
     Match on the title text when a number may have shifted.
 - A parent the CFR lists only through its sub-accounts is a record with `implied: true` and `description: null`.
     Search descriptions with `(.description // "") | test(...)` so that these records do not raise an error.
-- Accounts that the CFR defines but a chart list omits are placed beside the nearest lower listed account with the same integer part.
+- Accounts that the CFR defines but a chart list omits take their placement from a related account, usually the nearest lower one listed, and have `placement_inferred: true`.
 
 ## Querying an account file
 
@@ -74,17 +77,17 @@ Notes that apply to every chart:
 CACHE=$(python scripts/fetch_descriptor.py --print-dir)
 
 # Look up a specific account
-jq '.[] | select(.account == "182.3")' $CACHE/ferc1_accounts.json
+jq '.accounts[] | select(.account == "182.3")' $CACHE/ferc1_accounts.json
 
 # List the accounts in a numeric range
-jq '[.[] | select(.account | test("^18[0-9]"))] | .[] | {account, description}' \
+jq '[.accounts[] | select(.account | test("^18[0-9]"))] | .[] | {account, description}' \
     $CACHE/ferc1_accounts.json
 
 # List the sub-accounts of a parent
-jq '.[] | select(.parent == "117") | {account, description}' $CACHE/ferc2_accounts.json
+jq '.accounts[] | select(.parent == "117") | {account, description}' $CACHE/ferc2_accounts.json
 
 # Search titles by keyword
-jq '[.[] | select((.description // "") | test("regulatory"; "i"))] | .[] | {account, description}' \
+jq '[.accounts[] | select((.description // "") | test("regulatory"; "i"))] | .[] | {account, description}' \
     $CACHE/ferc1_accounts.json
 ```
 

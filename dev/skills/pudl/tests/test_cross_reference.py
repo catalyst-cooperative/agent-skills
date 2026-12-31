@@ -54,7 +54,7 @@ def jq(expr: str, path: Path) -> Any:
 def test_find_ferc1_schedules_by_account() -> None:
     """Find all Form 1 schedules that reference a specific account number."""
     result = jq(
-        f'[.[] | select(.ferc_accounts[] == "{KNOWN_ACCOUNT}")] | .[] | {{schedule, title}}',
+        f'[.schedules[] | select(.ferc_accounts[] == "{KNOWN_ACCOUNT}")] | .[] | {{schedule, title}}',
         FERC1_SCHEDULES,
     )
     assert result, f"Expected at least one FERC1 schedule referencing {KNOWN_ACCOUNT}"
@@ -63,7 +63,7 @@ def test_find_ferc1_schedules_by_account() -> None:
 def test_find_ferc2_schedules_by_account() -> None:
     """Find all Form 2 schedules that reference a specific account number."""
     result = jq(
-        '[.[] | select(.ferc_accounts[] == "489.2")] | .[] | {schedule, title}',
+        '[.schedules[] | select(.ferc_accounts[] == "489.2")] | .[] | {schedule, title}',
         FERC2_SCHEDULES,
     )
     assert result, "Expected at least one FERC2 schedule referencing account 489.2"
@@ -75,9 +75,9 @@ def test_account_definitions_for_schedule(tmp_path: Path) -> None:
     accounts_path = FERC1_ACCOUNTS
     schedules_path = FERC1_SCHEDULES
     command = (
-        f"jq --arg s '{sched}' '.[] | select(.schedule == $s) | .ferc_accounts[]' "
+        f"jq --arg s '{sched}' '.schedules[] | select(.schedule == $s) | .ferc_accounts[]' "
         f"'{schedules_path}' | "
-        f"xargs -I{{}} jq -c --arg a {{}} '.[] | select(.account == $a)' '{accounts_path}'"
+        f"xargs -I{{}} jq -c --arg a {{}} '.accounts[] | select(.account == $a)' '{accounts_path}'"
     )
     stdout = run_shell(command)
     lines = [ln for ln in stdout.strip().splitlines() if ln]
@@ -92,8 +92,8 @@ def test_slurpfile_index_join_for_ferc1_topic() -> None:
     """--slurpfile + INDEX() join: resolve account descriptions for a topical keyword search."""
     command = (
         f"jq -c --slurpfile accounts '{FERC1_ACCOUNTS}' '\n"
-        "  ($accounts[0] | INDEX(.account)) as $acct_lookup\n"
-        "  | .[]\n"
+        "  ($accounts[0].accounts | INDEX(.account)) as $acct_lookup\n"
+        "  | .schedules[]\n"
         '  | select(.description | test("regulatory asset"; "i"))\n'
         "  | .schedule as $sched | .title as $title | .pudl_tables as $tables\n"
         "  | .ferc_accounts[]\n"
@@ -117,7 +117,7 @@ def test_slurpfile_index_join_for_ferc1_topic() -> None:
 def test_ferc2_topic_search_needs_no_join() -> None:
     """Single-file Form 2 topic search (no account join required)."""
     result = jq(
-        '[.[] | select(.description | test("storage"; "i"))] | .[] | {schedule, title, xbrl_tables}',
+        '[.schedules[] | select(.description | test("storage"; "i"))] | .[] | {schedule, title, xbrl_tables}',
         FERC2_SCHEDULES,
     )
     assert result, "Expected at least one Form 2 schedule matching 'storage'"
@@ -126,7 +126,7 @@ def test_ferc2_topic_search_needs_no_join() -> None:
 def test_find_schedules_citing_an_account_or_its_sub_accounts() -> None:
     """split(".")[0] matches 164 and its sub-accounts 164.1-164.3."""
     result = jq(
-        '[.[] | select(any(.ferc_accounts[]; split(".")[0] == "164"))] | .[] | {schedule, title}',
+        '[.schedules[] | select(any(.ferc_accounts[]; split(".")[0] == "164"))] | .[] | {schedule, title}',
         FERC2_SCHEDULES,
     )
     assert result, "Expected a Form 2 schedule citing 164 or a sub-account"
@@ -138,8 +138,8 @@ def test_resolve_other_form_accounts_with_the_other_forms_chart() -> None:
     """Form 1 schedule 110's gas accounts resolve through the Form 2 chart."""
     command = (
         f"jq -c --slurpfile gas '{FERC2_ACCOUNTS}' '\n"
-        "  ($gas[0] | INDEX(.account)) as $lookup\n"
-        '  | .[] | select(.schedule == "110") | .other_form_accounts["2"][]\n'
+        "  ($gas[0].accounts | INDEX(.account)) as $lookup\n"
+        '  | .schedules[] | select(.schedule == "110") | .other_form_accounts["2"][]\n'
         "  | {account: ., description: $lookup[.].description}\n"
         f"' '{FERC1_SCHEDULES}'"
     )

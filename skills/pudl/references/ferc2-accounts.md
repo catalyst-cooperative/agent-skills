@@ -17,11 +17,11 @@ The fields and generic queries are in [FERC Charts of Accounts](./ferc-accounts-
 CACHE=$(python scripts/fetch_descriptor.py --print-dir)
 
 # List underground storage plant accounts
-jq '[.[] | select(.chart == "gas_plant" and .group == "Underground Storage Plant")] |
+jq '[.accounts[] | select(.chart == "gas_plant" and .group == "Underground Storage Plant")] |
     .[] | {account, description}' $CACHE/ferc2_accounts.json
 
 # List transmission operation expense accounts
-jq '[.[] | select(.chart == "om_expenses" and .section == "3. Transmission Expenses"
+jq '[.accounts[] | select(.chart == "om_expenses" and .section == "3. Transmission Expenses"
     and .operation_type == "Operation")] | .[] | {account, description}' $CACHE/ferc2_accounts.json
 
 # Print the full text of one account

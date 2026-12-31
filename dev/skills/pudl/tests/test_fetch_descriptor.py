@@ -297,7 +297,7 @@ def test_local_dir_supplies_metadata_without_network_or_writes(
     local.mkdir()
     cache.mkdir()
     source = local / "ferc1_schedules.json"
-    source.write_text('[{"schedule": "204"}]')
+    source.write_text('{"metadata": {}, "schedules": [{"schedule": "204"}]}')
     monkeypatch.setenv("PUDL_SKILL_LOCAL_DIR", str(local))
     monkeypatch.setattr(fetch_descriptor, "CACHE_DIR", cache)
 
@@ -338,18 +338,35 @@ def test_local_dir_is_never_a_source_of_descriptors(
     assert "from s3" in (cache / SMALLEST_DESCRIPTOR).read_text()
 
 
-def test_metadata_must_be_a_json_array(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("from_local_dir", [True, False])
+@pytest.mark.parametrize(
+    ("payload", "error"),
+    [
+        (b'{"not": "an index"}', "no list of schedules"),
+        (b'[{"schedule": "204"}]', "not a JSON object"),
+    ],
+)
+def test_metadata_must_hold_its_records(
+    payload: bytes,
+    error: str,
+    from_local_dir: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A FERC index that parses as an object is rejected, as a descriptor array would be."""
-    monkeypatch.delenv("PUDL_SKILL_LOCAL_DIR", raising=False)
-    monkeypatch.setattr(fetch_descriptor, "CACHE_DIR", tmp_path)
+    """JSON that is not an index with its records is rejected from either source."""
+    local, cache = tmp_path / "local", tmp_path / "cache"
+    local.mkdir()
+    cache.mkdir()
+    if from_local_dir:
+        (local / "ferc1_schedules.json").write_bytes(payload)
+    monkeypatch.setenv("PUDL_SKILL_LOCAL_DIR", str(local))
+    monkeypatch.setattr(fetch_descriptor, "CACHE_DIR", cache)
     monkeypatch.setattr(fetch_descriptor, "RETRY_BACKOFF_SECONDS", 0)
     monkeypatch.setattr(
         fetch_descriptor.urllib.request,
         "urlopen",
-        lambda url, timeout=None: _FakeResponse(b'{"not": "a list"}'),
+        lambda url, timeout=None: _FakeResponse(payload),
     )
-    with pytest.raises(RuntimeError, match="not a JSON list"):
+    with pytest.raises(RuntimeError, match=error):
         fetch_descriptor.fetch_one("ferc1_schedules.json")
-    assert not (tmp_path / "ferc1_schedules.json").exists()
+    assert list(cache.iterdir()) == []

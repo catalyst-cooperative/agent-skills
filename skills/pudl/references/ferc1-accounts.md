@@ -16,11 +16,11 @@ Unmarked accounts apply to both.
 CACHE=$(python scripts/fetch_descriptor.py --print-dir)
 
 # List all O&M transmission expense accounts
-jq '[.[] | select(.chart == "om_expenses" and .section == "2. Transmission Expenses")] |
+jq '[.accounts[] | select(.chart == "om_expenses" and .section == "2. Transmission Expenses")] |
     .[] | {account, description, operation_type}' $CACHE/ferc1_accounts.json
 
 # Find all Major-only accounts
-jq '[.[] | select(.major_only)] | .[].account' $CACHE/ferc1_accounts.json
+jq '[.accounts[] | select(.major_only)] | .[].account' $CACHE/ferc1_accounts.json
 
 # Print the full text of one account
 python scripts/fetch_ferc_account.py 1 182.3
