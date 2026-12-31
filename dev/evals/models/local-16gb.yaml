@@ -1,0 +1,12 @@
+# The model for a machine with 16 GB of memory.
+model: openai-api/local/Qwen3.5-9B-oQ4e-mtp
+metadata:
+  memory_gb: 16
+  base_model: Qwen/Qwen3.5-9B
+  weights: mlx-works/Qwen3.5-9B-oQ4e-mtp
+  weights_gb: 6.2
+generate_config:
+  max_connections: 2
+  temperature: 1.0
+  top_p: 0.95
+  top_k: 20

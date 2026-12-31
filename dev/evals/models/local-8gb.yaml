@@ -1,0 +1,12 @@
+# The model for a machine with 8 GB of memory.
+model: openai-api/local/Qwen3.5-4B-MLX-4bit
+metadata:
+  memory_gb: 8
+  base_model: Qwen/Qwen3.5-4B
+  weights: mlx-community/Qwen3.5-4B-MLX-4bit
+  weights_gb: 3.0
+generate_config:
+  max_connections: 2
+  temperature: 1.0
+  top_p: 0.95
+  top_k: 20

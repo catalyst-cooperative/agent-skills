@@ -1,0 +1,21 @@
+# The model for a machine with 32 GB of memory: the 128 GB tier's model, at 3
+# bits.
+#
+# This build uses oMLX's oQh format, which stays closer to the original model
+# than other 3-bit builds of the same size, but which only oMLX can load. With
+# another server, use a standard build, such as
+# mlx-community/Qwen4-35B-A3B-oQ3e-mtp.
+#
+# Another 12.8 GB, the model's n-gram table, stays on the SSD: turn on SSD
+# N-gram Offload for it in oMLX. weights_gb leaves the table out.
+model: openai-api/local/Qwen4-35B-A3B-oQ3h-mtp
+metadata:
+  memory_gb: 32
+  base_model: Qwen/Qwen4-35B-A3B
+  weights: Jundot/Qwen4-35B-A3B-oQ3h-mtp
+  weights_gb: 18.2
+generate_config:
+  max_connections: 2
+  temperature: 1.0
+  top_p: 0.95
+  top_k: 20
