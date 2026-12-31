@@ -1,4 +1,5 @@
-"""Tests for the jq examples in references/metadata-and-querying.md.
+"""Tests for the jq examples in the pudl skill's metadata references
+(table-and-column-descriptions.md, source-metadata.md, units.md, joining-tables.md).
 
 Runs each documented query against the small offline descriptor fixture (see
 ../scripts/build_metadata_fixture.py) rather than the live nightly descriptor,
@@ -8,6 +9,7 @@ Run:  pixi run pytest dev/skills/pudl/tests/test_metadata_and_querying.py -v
 """
 
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -141,6 +143,26 @@ def test_empty_or_absent_keys_are_treated_the_same() -> None:
     assert all(isinstance(r["foreignKeys"], list) for r in rows)
 
 
+def test_documented_two_table_foreign_key_listing_runs() -> None:
+    """The joining reference's two-table jq lists primary keys and foreign key targets."""
+    doc = (
+        Path(__file__).parents[4]
+        / "plugins/catalyst-cooperative/skills/pudl/references/joining-tables.md"
+    ).read_text(encoding="utf-8")
+    match = re.search(r"```bash\njq -r '(.*?)' \"\$PKG\"\n```", doc, re.DOTALL)
+    assert match, "no documented two-table foreign key listing found"
+    filter_text = match.group(1).replace(
+        "out_eia923__monthly_generation", "out_eia923__generation"
+    )
+    result = subprocess.run(
+        ["jq", "-r", filter_text, str(SAMPLE_DESCRIPTOR)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "out_eia923__generation  pk=" in result.stdout
+
+
 # ---------------------------------------------------------------------------
 # Package-level unit registry
 # ---------------------------------------------------------------------------
@@ -213,7 +235,7 @@ def test_mmbtu_and_mcf_worked_failure_mode() -> None:
 
     Loads the real unit_registry definitions (as an agent would) and reproduces
     both the wrong (magnitude-only) and right (unit-aware) totals documented in
-    metadata-and-querying.md's "Using units safely when combining data" section.
+    units.md's "Using units safely when combining data" section.
     """
     descriptor = json.loads(SAMPLE_DESCRIPTOR.read_text(encoding="utf-8"))
     ureg = pint.UnitRegistry()

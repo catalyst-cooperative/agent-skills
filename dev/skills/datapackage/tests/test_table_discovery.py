@@ -1,4 +1,4 @@
-"""Tests for the table-name discovery process documented in storage-backends.md.
+"""Tests for the table-name discovery process documented in database-files.md.
 
 Exercises the duckdb-no-ext example packages, which contain a DuckDB file
 whose resource descriptors carry no duckdb_table extension field.  The tests
@@ -139,7 +139,7 @@ def test_step2b_hyphen_to_underscore(version: str) -> None:
 # hyphens→underscores).
 #
 # Note: SHOW TABLES only lists the in-memory database.  Use SHOW ALL TABLES
-# (documented in storage-backends.md) and filter by the attached database
+# (documented in database-files.md) and filter by the attached database
 # name to list tables in an attached file.
 # ---------------------------------------------------------------------------
 

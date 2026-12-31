@@ -71,7 +71,7 @@ agent-skills/
 │           ├── datapackage/   # Generic Frictionless Data Package exploration skill
 │           │   ├── SKILL.md           # Skill descriptor (YAML front matter) + usage guide
 │           │   ├── assets/            # Distributed JSON schemas and skill assets
-│           │   ├── references/        # frictionless-validate.md, metadata-querying.md, storage-backends.md
+│           │   ├── references/        # One short file per topic, routed from SKILL.md
 │           │   └── scripts/           # utility scripts (Python or shell) for use at runtime by agents
 │           └── pudl/          # PUDL data-user skill (read tables, explore metadata)
 ├── docs/                # Zensical documentation site source (markdown)
@@ -222,6 +222,7 @@ Useful repo tasks:
 - `pixi run test-datapackage` - run the datapackage reference-example test suite
 - `pixi run test-pudl` - run the pudl reference-example test suite
 - `pixi run test-links` - check that relative links between the skill files resolve, including `#` fragments
+- `pixi run test-structure` - check that the skills' reference files are short and linked from `SKILL.md`
 - `pixi run test-distribution` - check that only the intended files are distributed to users
 - `pixi run check-external-links` - check that the external links in the skill Markdown and scripts resolve, with lychee (needs network)
 - `pixi run -e evals test-evals` - test the eval task's case loader and scorers
