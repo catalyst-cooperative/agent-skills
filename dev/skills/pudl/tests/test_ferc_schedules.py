@@ -1,7 +1,8 @@
 """Tests for the jq examples and claims in references/ferc-schedules.md.
 
 Runs each documented query against the real, shipped ``fercN_schedules.json`` files and
-checks that the form table and field descriptions in the reference are still true.
+checks that the form table and other claims in the reference are still true. The fields
+are checked against their schema in test_ferc_schemas.py.
 
 Run:  pixi run pytest dev/skills/pudl/tests/test_ferc_schedules.py -v
 """
@@ -36,19 +37,6 @@ SCHEDULE_FILES = {
     "6": FERC6_SCHEDULES,
     "60": FERC60_SCHEDULES,
     "714": FERC714_SCHEDULES,
-}
-FIELDS = {
-    "schedule",
-    "page",
-    "title",
-    "description",
-    "final_report_year",
-    "pudl_tables",
-    "derived_pudl_tables",
-    "xbrl_tables",
-    "dbf_tables",
-    "ferc_accounts",
-    "other_form_accounts",
 }
 
 
@@ -187,18 +175,6 @@ def test_schedules_with_pudl_tables() -> None:
     )
     assert schedules
     assert all(s["pudl_tables"] for s in schedules)
-
-
-@pytest.mark.parametrize("form", SCHEDULE_FILES)
-def test_every_record_has_the_documented_fields(form: str) -> None:
-    """Every record in every form's file has the documented typed fields."""
-    records = jq(".schedules", SCHEDULE_FILES[form])
-    assert records
-    for record in records:
-        assert set(record) >= FIELDS, (form, record.get("schedule"))
-        for field in ("pudl_tables", "xbrl_tables", "dbf_tables", "ferc_accounts"):
-            assert isinstance(record[field], list)
-        assert isinstance(record["other_form_accounts"], dict)
 
 
 def test_table_lists_every_form_with_its_counts() -> None:

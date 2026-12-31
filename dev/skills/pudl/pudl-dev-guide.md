@@ -13,10 +13,11 @@ offline descriptor sample used by `dev/skills/pudl/tests/`.
 Two kinds of fixture back the pudl test suite:
 
 - **FERC metadata** — the `ferc{1,2,6,60}_accounts.json` and
-    `ferc{1,2,6,60,714}_schedules.json` indexes are compiled and published by the PUDL
-    repository. The skill reads them from the descriptor cache, and the tests fetch
+    `ferc{1,2,6,60,714}_schedules.json` indexes, and the JSON Schema
+    for each kind (`ferc_accounts.schema.json`, `ferc_schedules.schema.json`), are
+    compiled and published by the PUDL repository. The skill reads them from the descriptor cache, and the tests fetch
     them there through the `ferc_metadata` fixture and run the documented jq examples
-    against them. To test against metadata PUDL has not yet published, set
+    against them. `test_ferc_schemas.py` validates every index against its schema. To test against metadata PUDL has not yet published, set
     `PUDL_SKILL_LOCAL_DIR` to a directory that holds the files (for example
     `$PUDL_OUTPUT`); `fetch_descriptor.py` copies them from there.
 

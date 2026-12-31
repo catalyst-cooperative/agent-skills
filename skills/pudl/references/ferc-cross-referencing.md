@@ -6,7 +6,8 @@
 - Sweeping financial or operating topics, whose line items are rows in a table rather than column names.
 - Joining `fercN_schedules.json` to `fercN_accounts.json`, including the other-form accounts that Forms 1, 2 and 60 cite.
 
-The `fercN_schedules.json` files for Forms 1, 2, 6, and 60 share one schema. Each
+The `fercN_schedules.json` files share one structure, defined in
+`ferc_schedules.schema.json` (and the account files' in `ferc_accounts.schema.json`). Each
 record in their `schedules` list has two account fields, pre-extracted for direct lookup:
 
 - `ferc_accounts` — account numbers in the form's *own* chart of accounts

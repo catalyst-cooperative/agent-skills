@@ -279,8 +279,10 @@ def test_print_dir_prints_the_cache_dir_and_fetches_nothing(
 
 
 def test_ferc_metadata_files_live_at_the_root_of_the_nightly_build() -> None:
-    """Static routing check: the nine published FERC indexes, none for Form 714 accounts."""
-    assert len(fetch_descriptor.METADATA) == 9
+    """Static routing check: nine FERC indexes, none for Form 714 accounts, and two schemas."""
+    schemas = {n for n in fetch_descriptor.METADATA if n.endswith(".schema.json")}
+    assert schemas == {"ferc_schedules.schema.json", "ferc_accounts.schema.json"}
+    assert len(fetch_descriptor.METADATA) == 9 + len(schemas)
     assert "ferc714_accounts.json" not in fetch_descriptor.METADATA
     for name in fetch_descriptor.METADATA:
         assert fetch_descriptor._URLS[name] == f"{fetch_descriptor._NIGHTLY}/{name}"
@@ -340,25 +342,32 @@ def test_local_dir_is_never_a_source_of_descriptors(
 
 @pytest.mark.parametrize("from_local_dir", [True, False])
 @pytest.mark.parametrize(
-    ("payload", "error"),
+    ("name", "payload", "error"),
     [
-        (b'{"not": "an index"}', "no list of schedules"),
-        (b'[{"schedule": "204"}]', "not a JSON object"),
+        ("ferc1_schedules.json", b'{"not": "an index"}', "no list of schedules"),
+        ("ferc1_schedules.json", b'[{"schedule": "204"}]', "not a JSON object"),
+        ("ferc_schedules.schema.json", b'{"schedules": []}', "not define schedules"),
+        (
+            "ferc_accounts.schema.json",
+            b'{"properties": {"schedules": {}}}',
+            "not define accounts",
+        ),
     ],
 )
 def test_metadata_must_hold_its_records(
+    name: str,
     payload: bytes,
     error: str,
     from_local_dir: bool,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """JSON that is not an index with its records is rejected from either source."""
+    """JSON that is not the named index or schema is rejected from either source."""
     local, cache = tmp_path / "local", tmp_path / "cache"
     local.mkdir()
     cache.mkdir()
     if from_local_dir:
-        (local / "ferc1_schedules.json").write_bytes(payload)
+        (local / name).write_bytes(payload)
     monkeypatch.setenv("PUDL_SKILL_LOCAL_DIR", str(local))
     monkeypatch.setattr(fetch_descriptor, "CACHE_DIR", cache)
     monkeypatch.setattr(fetch_descriptor, "RETRY_BACKOFF_SECONDS", 0)
@@ -368,5 +377,5 @@ def test_metadata_must_hold_its_records(
         lambda url, timeout=None: _FakeResponse(payload),
     )
     with pytest.raises(RuntimeError, match=error):
-        fetch_descriptor.fetch_one("ferc1_schedules.json")
+        fetch_descriptor.fetch_one(name)
     assert list(cache.iterdir()) == []

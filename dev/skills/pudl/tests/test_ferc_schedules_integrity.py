@@ -1,15 +1,14 @@
 """Consistency checks on the published fercN_schedules.json files (Forms 1, 2, 6, 60, 714).
 
 The PUDL repository compiles and tests these files; these checks cover what the skill
-relies on when it queries them: the structure the recipes assume, informative text,
-accounts that resolve in the right chart, and table names that exist in the published
+relies on when it queries them beyond their schema (see test_ferc_schemas.py):
+informative text, unique schedules, accounts that resolve in the right chart, and table names that exist in the published
 descriptors (when those are cached; see fetch_descriptor.CACHE_DIR).
 
 Run:  pixi run pytest dev/skills/pudl/tests/test_ferc_schedules_integrity.py -v
 """
 
 import json
-import re
 from typing import Any
 
 import pytest
@@ -21,17 +20,6 @@ pytestmark = pytest.mark.usefixtures("ferc_metadata")
 FORMS = ["1", "2", "6", "60", "714"]
 CHART_FORMS = ["1", "2", "6", "60"]
 TABLE_FIELDS = ("pudl_tables", "derived_pudl_tables", "xbrl_tables", "dbf_tables")
-KEYS = {
-    "schedule",
-    "page",
-    "title",
-    "description",
-    "final_report_year",
-    *TABLE_FIELDS,
-    "ferc_accounts",
-    "other_form_accounts",
-}
-ACCOUNT_RE = re.compile(r"^\d{2,3}(\.\d+)?$")
 CACHE = fetch_descriptor.CACHE_DIR
 # Charts a form's schedules may cite besides its own.
 CITABLE = {"1": {"2"}, "2": {"1"}, "6": set(), "60": {"1", "2"}, "714": set()}
@@ -63,21 +51,15 @@ def resource_names(name: str) -> set[str] | None:
 
 
 @pytest.mark.parametrize("form", FORMS)
-def test_schedule_entries_have_expected_structure(form: str) -> None:
-    """Every entry has the documented keys (PUDL may add others) and typed values."""
+def test_schedule_entries_are_tidy(form: str) -> None:
+    """Names and titles are not blank, and table lists are sorted without repeats."""
     entries = load(form)
     assert entries
     for e in entries:
-        assert set(e) >= KEYS, e.get("schedule")
         assert e["schedule"] is None or e["schedule"].strip()
-        assert e["final_report_year"] is None or isinstance(e["final_report_year"], int)
         assert e["title"].strip(), f"ferc{form} {e['schedule']}: empty title"
         for field in TABLE_FIELDS:
             assert e[field] == sorted(set(e[field]))
-        for a in e["ferc_accounts"]:
-            assert ACCOUNT_RE.match(a) or "-" in a, (
-                f"ferc{form} {e['schedule']}: bad account {a!r}"
-            )
 
 
 @pytest.mark.parametrize("form", FORMS)

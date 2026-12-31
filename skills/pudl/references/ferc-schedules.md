@@ -27,8 +27,22 @@ See [Raw per-form Parquet directories](./data-access.md#raw-per-form-parquet-dir
 
 ## Querying the schedule index
 
-Every file is an object with the records in `schedules`, and a `metadata` object that names the blank forms and the raw data (Zenodo DOIs) they were compiled from.
-The records have the same fields for every form.
+`ferc_schedules.schema.json` is the JSON Schema for every form's file, and the reference for what each field means and its type.
+`scripts/fetch_descriptor.py` caches it with the indexes.
+It is small enough to read whole, or query it for the fields you need:
+
+```bash
+CACHE=$(python scripts/fetch_descriptor.py --print-dir)
+
+# List every field of a schedule record with its meaning
+jq '."$defs".Schedule.properties | map_values(.description)' $CACHE/ferc_schedules.schema.json
+
+# Show the full definition of one field
+jq '."$defs".Schedule.properties.other_form_accounts' $CACHE/ferc_schedules.schema.json
+```
+
+The records are in `schedules`; `metadata` names the blank forms and the raw data (Zenodo DOIs) they were compiled from.
+A record looks like this (illustrative only; query the JSON for the current listing):
 
 ```json
 {
@@ -46,23 +60,18 @@ The records have the same fields for every form.
 }
 ```
 
-- `schedule`: the form's own name for the schedule.
-    It is `null` for pages the form does not name, such as Form 60's identification page.
-- `page`: the page number printed on the form where the schedule starts.
-    It is a string (`400a`), and `null` only for Form 714's list of schedules.
-- `final_report_year`: `null` for a schedule on the current form; otherwise the final year FERC required it (see [Dropped schedules](#dropped-schedules)).
-- `pudl_tables`: integrated PUDL tables that hold this schedule's data alone.
-    Prefer the `out_` tables, which add names and IDs, over the `core_` tables they are built from.
-    An empty array means the schedule is not integrated into PUDL; fall back to the raw tables.
-- `derived_pudl_tables`: integrated PUDL tables that combine this schedule with others.
-- `xbrl_tables`, `dbf_tables`: raw tables. Form 714 has no DBF tables.
-- `ferc_accounts`: accounts the schedule cites that resolve in the form's own chart of accounts.
-- `other_form_accounts`: accounts the schedule cites from another form's chart. Each key is that form's number and its value is a list of accounts in that form's chart.
+When using the records:
+
+- `page` is a string, because some page numbers have a letter (`400a`).
+- Prefer the `out_` tables in `pudl_tables`, which add names and IDs, over the `core_` tables they are built from.
+    When the array is empty, fall back to the raw tables; see [Choosing which tables to use](#choosing-which-tables-to-use).
+- A schedule with a `final_report_year` is no longer on the form; see [Dropped schedules](#dropped-schedules).
+- `ferc_accounts` and `other_form_accounts` include accounts that only older editions of the form cite, so an account listed there may not be on the current form.
+- Resolve each reference in `other_form_accounts` against the chart named by its key; see [FERC Charts of Accounts](./ferc-accounts-general.md).
     Form 1 cites Form 2 gas accounts on schedules 110 and 114.
     Form 2 cites Form 1 electric accounts on schedules 110, 112, 114 and 118.
     Form 60 cites Forms 1 and 2 on Schedules I and XVI (pages 101 and 303).
     Forms 6 and 714 never do.
-    Resolve each reference against the chart named by its key; see [FERC Charts of Accounts](./ferc-accounts-general.md).
 
 ```bash
 CACHE=$(python scripts/fetch_descriptor.py --print-dir)

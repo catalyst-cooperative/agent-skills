@@ -21,26 +21,23 @@ Query the account file with jq for the number and title, then print the text of 
 The form pages hold only what is specific to one form: its `chart` values, field differences, example queries and quirks.
 Read the page for the form in question and the sections below as needed.
 
-## Account file fields
+## Account file structure
 
-Each account file is an object with the records in `accounts`, and a `metadata` object that gives the CFR part, the eCFR date they were compiled from, and a link to that edition.
-The records have these fields:
+`ferc_accounts.schema.json` is the JSON Schema for every account file, and the reference for what each field means, its type and its allowed values.
+`scripts/fetch_descriptor.py` caches it with the account files.
+It is small enough to read whole, or query it for the fields you need:
 
-| Field                         | Meaning                                                                                                                                                                    |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `account`                     | Account number as a string, unique within the file (`182.3`, `19-5`).                                                                                                      |
-| `description`                 | Account title from the CFR; `null` for an implied parent.                                                                                                                  |
-| `chart`                       | Chart the CFR lists it in (`balance_sheet`, `om_expenses`, ...); the values are listed on each form's page.                                                                |
-| `section`, `group`            | Headings above the account in the chart; `null` when the chart has none.                                                                                                   |
-| `operation_type`              | `Operation` or `Maintenance` for O&M expense accounts, else `null`.                                                                                                        |
-| `placement_inferred`          | `true` when the CFR does not list the account in a chart, so the four fields above are copied from a related account.                                                      |
-| `major_only`, `nonmajor_only` | Forms 1 and 2 only: the CFR restricts the account to Major or Nonmajor filers.                                                                                             |
-| `reserved`                    | `true` when the CFR lists the number as `[Reserved]`.                                                                                                                      |
-| `parent`                      | For a sub-account (`117.1`; Form 6 also `19-5`), the parent's number (`117`); otherwise `null`.                                                                            |
-| `implied`                     | `true` for a parent the CFR lists only through its sub-accounts; it has no description and shares its first sub-account's placement.                                       |
-| `uses_form`                   | Form 60 only: set on the ranges `500-598` and `800-894`, which the CFR defines as "use accounts 500 through 598 in part 101" (form `1`) and the gas equivalent (form `2`). |
-| `cfr_cite`                    | `18 CFR Part N`, or `18 CFR 367.NNNN` for Form 60, whose accounts each have an eCFR section.                                                                               |
+```bash
+CACHE=$(python scripts/fetch_descriptor.py --print-dir)
 
+# List every field of an account record with its meaning
+jq '."$defs".Account.properties | map_values(.description)' $CACHE/ferc_accounts.schema.json
+
+# Show the full definition of one field
+jq '."$defs".Account.properties.chart' $CACHE/ferc_accounts.schema.json
+```
+
+The records are in `accounts`; `metadata` gives the CFR part and the eCFR date they were compiled from.
 A record looks like this (Form 1, illustrative only; query the JSON for the current listing):
 
 ```json
@@ -61,13 +58,16 @@ A record looks like this (Form 1, illustrative only; query the JSON for the curr
 }
 ```
 
+`major_only`, `nonmajor_only` and `uses_form` are only in the files of the forms that use them.
+The `chart` values that each form uses are on its page.
+
 Accounts are often split into more detailed sub-accounts over time, so a sub-account is part of its parent: `117.1`-`117.4` are all part of `117`.
 Notes that apply to every chart:
 
 - `section` and `group` come from the headings in the CFR chart.
     Section numbers (such as `9. Administrative and General Expenses`) follow the current CFR and can change when FERC adds accounts.
     Match on the title text when a number may have shifted.
-- A parent the CFR lists only through its sub-accounts is a record with `implied: true` and `description: null`.
+- A parent the CFR lists only through its sub-accounts is a record with `implied: true` and `description: null`, and shares its first sub-account's placement.
     Search descriptions with `(.description // "") | test(...)` so that these records do not raise an error.
 - Accounts that the CFR defines but a chart list omits take their placement from a related account, usually the nearest lower one listed, and have `placement_inferred: true`.
 

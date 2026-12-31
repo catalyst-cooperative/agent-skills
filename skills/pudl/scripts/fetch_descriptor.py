@@ -4,7 +4,8 @@
 Descriptors, and the compiled FERC schedule and account indexes published beside them
 (``ferc1_schedules.json``, ``ferc1_accounts.json``, ...), are updated nightly and are
 never bundled with the skill — they would become stale immediately. The indexes are
-compiled and published by the PUDL repository.
+compiled and published by the PUDL repository, with a JSON Schema for each kind
+(``ferc_schedules.schema.json``, ``ferc_accounts.schema.json``) that defines their fields.
 This script downloads copies into a per-user cache directory
 outside the skill, so it works the same whether the skill is installed read-only,
 shared between projects, or developed in a checkout. The directory is
@@ -24,7 +25,8 @@ Usage:
 Only the filenames listed in _DESCRIPTOR_URLS and _METADATA_URLS are accepted; each maps
 to a fixed HTTPS URL on the public PUDL S3 bucket, and files are written only inside the
 cache directory. Downloads are size-capped and must parse as a JSON object, which for a
-FERC index must hold its list of records, before they replace the cached copy.
+FERC index must hold its list of records and for a schema must define that list, before
+they replace the cached copy.
 
 For development against unpublished metadata, set $PUDL_SKILL_LOCAL_DIR to a directory
 that holds the FERC metadata files (for example a PUDL build's output directory). A
@@ -75,6 +77,11 @@ _METADATA_URLS: dict[str, str] = {
     for kind in ("schedules", "accounts")
     if (form, kind) != ("714", "accounts")
 }
+# One JSON Schema per kind of index, shared by every form's file.
+_METADATA_URLS |= {
+    f"ferc_{kind}.schema.json": f"{_NIGHTLY}/ferc_{kind}.schema.json"
+    for kind in ("schedules", "accounts")
+}
 METADATA: list[str] = list(_METADATA_URLS)
 
 _URLS = {**_DESCRIPTOR_URLS, **_METADATA_URLS}
@@ -120,14 +127,19 @@ MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024
 def check_content(filename: str, data: bytes) -> None:
     """Raise an error unless ``data`` is a JSON object that suits ``filename``.
 
-    A FERC index must have its list of records under ``schedules`` or ``accounts``.
+    A FERC index must have its list of records under ``schedules`` or ``accounts``, and
+    a schema must define that property.
     """
     content = json.loads(data)
     if not isinstance(content, dict):
         raise TypeError(f"{filename} is not a JSON object")
     if filename in _METADATA_URLS:
-        records = Path(filename).stem.split("_")[1]
-        if not isinstance(content.get(records), list):
+        records = filename.split(".")[0].split("_")[1]
+        if filename.endswith(".schema.json"):
+            properties = content.get("properties")
+            if not isinstance(properties, dict) or records not in properties:
+                raise ValueError(f"{filename} does not define {records}")
+        elif not isinstance(content.get(records), list):
             raise ValueError(f"{filename} has no list of {records}")
 
 

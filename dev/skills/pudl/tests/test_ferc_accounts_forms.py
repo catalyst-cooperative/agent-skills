@@ -18,20 +18,6 @@ from .conftest import FERC2_ACCOUNTS, FERC6_ACCOUNTS, FERC60_ACCOUNTS
 
 pytestmark = pytest.mark.usefixtures("ferc_metadata")
 
-COMMON_FIELDS = {
-    "account",
-    "description",
-    "chart",
-    "section",
-    "group",
-    "operation_type",
-    "placement_inferred",
-    "reserved",
-    "parent",
-    "implied",
-    "cfr_cite",
-}
-
 
 def jq(expr: str, path: Path) -> Any:
     """Run a jq expression and return the parsed output (list if multi-line)."""
@@ -90,7 +76,7 @@ def test_ferc2_charts_and_fields() -> None:
         "om_expenses",
     }
     for r in records:
-        assert set(r) >= COMMON_FIELDS | {"major_only", "nonmajor_only"}
+        assert set(r) >= {"major_only", "nonmajor_only"}
 
 
 def test_ferc6_lookup_hyphenated_account() -> None:
@@ -135,7 +121,7 @@ def test_ferc6_charts_and_fields() -> None:
         "retained_income",
     }
     for r in records:
-        assert set(r) >= COMMON_FIELDS
+        assert not set(r) & {"major_only", "nonmajor_only"}
 
 
 def test_ferc60_lookup_and_section_cite() -> None:
@@ -202,5 +188,6 @@ def test_ferc60_charts_and_fields() -> None:
         "om_expenses",
     }
     for r in records:
-        assert set(r) >= COMMON_FIELDS | {"uses_form"}
+        assert "uses_form" in r
+        assert not set(r) & {"major_only", "nonmajor_only"}
         assert r["section"] is None
