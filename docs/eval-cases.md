@@ -20,7 +20,8 @@ Efficiency is measured rather than prescribed: Inspect records the tokens, time 
 Check the route only when the user asked for one ("using only DuckDB") or when a side effect matters that the answer would not show, such as installing packages or using the network when the user said they are offline.
 
 Prefer deterministic `checks` wherever a correct answer must contain something specific.
-`expected_output` and `assertions` describe the rest, for people reading transcripts now and for model grading later.
+`expected_output` and `assertions` describe the rest, for people reading transcripts and for a [model to grade](running-evals.md#grading-answers-with-a-model).
+Write each assertion as one observable statement about the answer that a judge could check without knowing the data, such as "Names the table that holds hourly generation".
 
 ## The format
 
@@ -64,7 +65,7 @@ evals:
 | `id`                   | yes      | A short, descriptive name, unique in the file, such as `unit-id-pudl`: lowercase words joined by hyphens are clearest |
 | `prompt`               | yes      | What the user types, in their words                                                                                   |
 | `expected_output`      | yes      | What a complete, correct answer contains, for people reading the results                                              |
-| `assertions`           | no       | Specific statements a good response satisfies, for review and for model grading later                                 |
+| `assertions`           | no       | Specific statements a good response satisfies, for review and for model grading                                       |
 | `files`                | no       | Fixture files or directories, relative to the `evals/` directory; they appear in the sandbox in `data/`               |
 | `should_trigger`       | no       | `false` for a negative case, where the skill should not be used (default `true`)                                      |
 | `expected_skill`       | no       | The skill the agent should use, or `null` for none (default: this skill, unless `should_trigger: false`)              |

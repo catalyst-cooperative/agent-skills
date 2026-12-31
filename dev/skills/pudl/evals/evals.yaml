@@ -52,16 +52,21 @@ evals:
     expected_output: >-
       Yes: working code that reads
       s3://pudl.catalyst.coop/nightly/out_eia923__generation.parquet directly
-      (with DuckDB, polars, pyarrow or pandas), with no credentials and no
-      pudl package, ideally reading only the columns and rows the user needs.
+      (or the same file in stable/ or a versioned release such as
+      v2026.12.0/), with DuckDB, polars, pyarrow or pandas, with no
+      credentials and no pudl package, ideally reading only the columns and
+      rows the user needs.
     files: []
     assertions:
       - Says the data is public and needs no credentials
       - Gives working code that reads the table from S3
       - The code does not need the pudl package
     checks:
-      - type: output_contains
-        text: s3://pudl.catalyst.coop/nightly/out_eia923__generation.parquet
+      # The table's file in any release (nightly, stable or a version), as an
+      # s3:// URL or the bucket's HTTPS URL.
+      - type: output_matches
+        pattern: >-
+          (?:s3://|https://s3[.-](?:us-west-2\.)?amazonaws\.com/)pudl\.catalyst\.coop/(?:nightly|stable|v\d{4}\.\d{1,2}\.\d{1,2})/out_eia923__generation\.parquet
     catalyst-cooperative:
       network: true
       references:
