@@ -1,8 +1,10 @@
 """Inspect AI task for evaluating the skills with a minimal agent.
 
-Each sample runs Inspect's ``react()`` agent with a ``bash`` tool in an
-offline Docker sandbox, either with the skill (``arm="with_skills"``) or
-without it (``arm="without_skills"``), so the two arms can be compared.
+Each sample runs Inspect's ``react()`` agent with a ``bash`` tool in a Docker
+sandbox, either with the skill (``arm="with_skills"``) or without it
+(``arm="without_skills"``), so the two arms can be compared. The sandbox has
+no network access, except for the cases marked ``network: true``, which run
+in a networked sandbox when ``network=true``.
 
 Cases live in ``dev/skills/<skill>/evals/evals.yaml`` and are validated
 against ``dev/evals/eval-cases.schema.json``. Run them with, for example::
@@ -20,6 +22,7 @@ from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
+import duckdb
 import jsonschema
 import yaml
 from inspect_ai import Task, task
@@ -37,7 +40,25 @@ logger = logging.getLogger(__name__)
 REPO = Path(__file__).resolve().parents[2]
 SKILLS_DIR = REPO / "plugins" / "catalyst-cooperative" / "skills"
 CASES_DIR = REPO / "dev" / "skills"
-SANDBOX = Path(__file__).resolve().parent / "sandbox" / "compose.yaml"
+SANDBOX_DIR = Path(__file__).resolve().parent / "sandbox"
+SANDBOXES = {
+    "offline": SANDBOX_DIR / "compose-offline.yaml",
+    "online": SANDBOX_DIR / "compose-online.yaml",
+}
+
+# Short limits, so a case that does something slow fails quickly instead of
+# holding up development: a sample that hits a limit is scored as it stands,
+# and a shell command that runs too long returns an error to the agent. The
+# sample limit is on working time, which leaves out time spent waiting for a
+# model connection, so that samples queued behind each other on one model
+# server are not cut short; the wall-clock limit is only a backstop.
+WORKING_LIMIT = 300
+TIME_LIMIT = 1200
+COMMAND_TIMEOUT = 60
+
+# Where the network cases read PUDL data and metadata: the nightly build
+# outputs, which change with every build.
+NETWORK_DATA = "PUDL nightly build outputs"
 SCHEMA = Path(__file__).resolve().parent / "eval-cases.schema.json"
 
 # Our own fields in a case, outside the agentskills.io and NVIDIA formats.
@@ -71,7 +92,7 @@ def validate_cases(document: Any, source: Path | str) -> list[dict[str, Any]]:
         where = "/".join(str(part) for part in err.absolute_path) or "top level"
         raise ValueError(f"{source}: {where}: {err.message}") from err
     cases: list[dict[str, Any]] = document["evals"]
-    ids = [str(case["id"]) for case in cases]
+    ids = [case["id"] for case in cases]
     if duplicates := sorted({i for i in ids if ids.count(i) > 1}):
         raise ValueError(f"{source}: duplicate case ids {duplicates}")
     for case in cases:
@@ -134,20 +155,52 @@ def sandbox_files(case: dict[str, Any], evals_dir: Path) -> dict[str, str]:
     return files
 
 
-def case_to_sample(case: dict[str, Any], skill_name: str) -> Sample:
-    """Turn one eval case into an Inspect sample."""
+def sandbox_kind(case: dict[str, Any]) -> str:
+    """Which sandbox a case runs in: ``online`` for network cases."""
+    return "online" if needs_network(case) else "offline"
+
+
+def run_answer_query(case: dict[str, Any]) -> Any:
+    """The single value a case's ``answer_query`` returns, or None without one.
+
+    The query runs here, on the host, with DuckDB, when the task is created,
+    so the agent cannot see or affect it.
+    """
+    query = extensions(case).get("answer_query")
+    if query is None:
+        return None
+    rows = duckdb.execute(query).fetchall()
+    if len(rows) != 1 or len(rows[0]) != 1 or rows[0][0] is None:
+        raise ValueError(
+            f"case {case['id']}: answer_query must return one non-null value, "
+            f"not {rows!r}"
+        )
+    return rows[0][0]
+
+
+def case_to_sample(
+    case: dict[str, Any], skill_name: str, query_answer: Any = None
+) -> Sample:
+    """Turn one eval case into an Inspect sample, in the sandbox it needs.
+
+    ``query_answer`` is the result of the case's ``answer_query``, if it has one.
+    """
     evals_dir = cases_path(skill_name).parent
+    kind = sandbox_kind(case)
     return Sample(
         id=case["id"],
         input=case["prompt"],
         target=case["expected_output"],
         files=sandbox_files(case, evals_dir),
+        sandbox=("docker", str(SANDBOXES[kind])),
         metadata={
             "skill": skill_name,
             "expected_skill": expected_skill(case, skill_name),
             "assertions": case.get("assertions", []),
             "checks": case.get("checks", []),
+            "query_answer": query_answer,
             "references": extensions(case).get("references", []),
+            "sandbox": kind,
         },
     )
 
@@ -234,6 +287,29 @@ def bash_commands(messages: Sequence[ChatMessage]) -> list[str]:
     ]
 
 
+def plain_numbers(text: str) -> str:
+    """Remove thousands separators, so 808,752 and 808 752 read as 808752."""
+    return re.sub(r"(?<=\d)[,_\u2009\u202f ](?=\d{3}(?!\d))", "", text)
+
+
+def contains_answer(text: str, answer: Any) -> bool:
+    """Whether ``text`` contains a case's query answer.
+
+    A whole number may be written with thousands separators; any other value
+    must appear as DuckDB prints it.
+    """
+    if isinstance(answer, int) and not isinstance(answer, bool):
+        return contains_number(text, str(answer))
+    return str(answer) in text
+
+
+def contains_number(text: str, number: str) -> bool:
+    """Whether ``number`` appears in ``text`` as a whole number."""
+    return (
+        re.search(rf"(?<![\d.]){number}(?![\d]|\.\d)", plain_numbers(text)) is not None
+    )
+
+
 async def check_passes(check: dict[str, Any], state: TaskState) -> bool:
     """Whether one of a case's deterministic checks passes."""
     answer = state.output.completion
@@ -252,11 +328,19 @@ async def check_passes(check: dict[str, Any], state: TaskState) -> bool:
 
 @scorer(metrics=[mean()])
 def case_checks() -> Scorer:
-    """Fraction of the case's deterministic ``checks`` that pass."""
+    """Fraction of the case's deterministic checks that pass.
+
+    A case's ``answer_query`` counts as one more check: the final answer must
+    contain the value it returned.
+    """
 
     async def score(state: TaskState, target: Target) -> Score:
-        checks = state.metadata["checks"]
+        checks = list(state.metadata["checks"])
         results = [await check_passes(check, state) for check in checks]
+        answer = state.metadata.get("query_answer")
+        if answer is not None:
+            checks.append({"type": "answer_query", "answer": answer})
+            results.append(contains_answer(state.output.completion, answer))
         failed = [c for c, ok in zip(checks, results, strict=True) if not ok]
         return Score(
             value=sum(results) / len(checks) if checks else 0.0,
@@ -281,9 +365,9 @@ def tool_call_count() -> Scorer:
 def agent_tools(skill_name: str, arm: Arm) -> list[Tool]:
     """The agent's tools: a shell, plus the skill in the ``with_skills`` arm."""
     if arm == "with_skills":
-        return [bash(timeout=180), skills_tool([SKILLS_DIR / skill_name])]
+        return [bash(timeout=COMMAND_TIMEOUT), skills_tool([SKILLS_DIR / skill_name])]
     if arm == "without_skills":
-        return [bash(timeout=180)]
+        return [bash(timeout=COMMAND_TIMEOUT)]
     raise ValueError(f"arm must be with_skills or without_skills, not {arm!r}")
 
 
@@ -291,7 +375,8 @@ def agent_tools(skill_name: str, arm: Arm) -> list[Tool]:
 def skill_eval(
     skill: str = "datapackage",
     arm: Arm = "with_skills",
-    cases: str | None = None,
+    cases: str | Sequence[str] | None = None,
+    network: bool = False,
 ) -> Task:
     """Evaluate one skill on its cases, with or without the skill installed.
 
@@ -299,24 +384,36 @@ def skill_eval(
         skill: Name of the skill under ``plugins/catalyst-cooperative/skills/``.
         arm: ``with_skills`` gives the agent the skill; ``without_skills``
             does not, as a baseline.
-        cases: Comma-separated case ids to run. Defaults to every case that
-            does not need network access.
+        cases: Case ids to run, as a list or a comma-separated string.
+            Defaults to every case, or, unless ``network`` is true, every
+            case that does not need network access.
+        network: Also run the cases marked ``network: true``, each in a
+            sandbox with network access. They read PUDL's nightly outputs.
     """
     all_cases = load_cases(skill)
     if cases:
-        by_id = {str(case["id"]): case for case in all_cases}
-        ids = [i.strip() for i in cases.split(",")]
+        by_id = {case["id"]: case for case in all_cases}
+        # The inspect CLI splits -T cases=a,b into a list; Python callers may
+        # pass a comma-separated string.
+        parts = cases.split(",") if isinstance(cases, str) else cases
+        ids = [i.strip() for i in parts]
         if unknown := [i for i in ids if i not in by_id]:
             raise ValueError(f"no {skill} cases with ids {unknown}")
         selected = [by_id[i] for i in ids]
-        if online := [str(case["id"]) for case in selected if needs_network(case)]:
-            raise ValueError(f"cases {online} need network access the sandbox lacks")
+        online = [case["id"] for case in selected if needs_network(case)]
+        if online and not network:
+            raise ValueError(
+                f"cases {online} need network access; run them with -T network=true"
+            )
     else:
-        selected = [case for case in all_cases if not needs_network(case)]
+        selected = [case for case in all_cases if network or not needs_network(case)]
         skipped = len(all_cases) - len(selected)
         if skipped:
-            logger.info(f"Skipping {skipped} {skill} cases that need network access.")
-    samples = [case_to_sample(case, skill) for case in selected]
+            logger.info(
+                f"Skipping {skipped} {skill} cases that need network access; "
+                "run them with -T network=true."
+            )
+    samples = [case_to_sample(case, skill, run_answer_query(case)) for case in selected]
     return Task(
         dataset=MemoryDataset(samples, name=f"{skill}-{arm}"),
         solver=react(tools=agent_tools(skill, arm)),
@@ -326,8 +423,14 @@ def skill_eval(
             case_checks(),
             tool_call_count(),
         ],
-        sandbox=("docker", str(SANDBOX)),
+        sandbox=("docker", str(SANDBOXES["offline"])),
         message_limit=60,
-        time_limit=900,
-        metadata={"skill": skill, "arm": arm},
+        working_limit=WORKING_LIMIT,
+        time_limit=TIME_LIMIT,
+        metadata={
+            "skill": skill,
+            "arm": arm,
+            "network": network,
+            "network_data": NETWORK_DATA if network else None,
+        },
     )

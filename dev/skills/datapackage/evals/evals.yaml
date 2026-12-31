@@ -120,14 +120,16 @@ evals:
 
   - id: generation-data-sample
     prompt: >-
-      I want to look at the actual data in the out_eia923__generation table.
-      Can you show me a sample of the data and tell me what the columns mean?
+      The data package at
+      https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/pudl_parquet_datapackage.json
+      has an out_eia923__generation table. Can you show me a sample of its
+      data and tell me what the columns mean?
     expected_output: >-
       A few rows of out_eia923__generation, read from the Parquet file the
-      descriptor names, with what each column means (from the descriptor's
-      field descriptions) and the table's usage warnings.
-    files:
-      - *pudl-descriptor
+      descriptor names (beside the descriptor, in the same S3 directory),
+      with what each column means (from the descriptor's field descriptions)
+      and the table's usage warnings.
+    files: []
     assertions:
       - Shows a sample of actual rows from the table
       - Explains the columns using the descriptor's field descriptions
@@ -135,8 +137,8 @@ evals:
     checks:
       - type: output_contains
         text: net_generation_mwh
-      - type: output_matches
-        pattern: "(?i)read_parquet"
+      - type: output_contains
+        text: plant_id_eia
     catalyst-cooperative:
       network: true
       references:
@@ -145,19 +147,24 @@ evals:
 
   - id: row-counts
     prompt: >-
-      How many rows are in each table in this dataset, and which tables are
-      the largest?
+      How many rows does the out_eia923__generation table in the data package
+      at
+      https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/pudl_parquet_datapackage.json
+      have?
     expected_output: >-
-      Row counts from the data files themselves (the descriptor does not
-      record them), with the largest tables ranked; the hourly tables, such as
-      the EPA CEMS emissions, are far larger than the rest.
-    files:
-      - *pudl-descriptor
+      The table's row count, taken from the data file (the descriptor does not
+      record row counts), as a single number. Reading the count from the
+      Parquet file's metadata answers this without downloading the data.
+    files: []
     assertions:
-      - Gives row counts taken from the data, not resource counts from the descriptor
-      - Ranks the largest tables
+      - Gives the row count of the table's data, not a count of the descriptor's resources
+      - Gives a single exact number
     catalyst-cooperative:
       network: true
+      # The number of rows in the nightly file, from its Parquet metadata.
+      answer_query: |-
+        SELECT sum(num_rows)
+        FROM parquet_file_metadata('https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/out_eia923__generation.parquet')
       references:
         - metadata-querying.md
         - storage-backends.md
@@ -177,8 +184,17 @@ evals:
       - Reports how many tables the descriptor describes
       - Names tables about electricity prices, rates or revenues
       - Gives the URL of each named table's data file
+    checks:
+      # EIA-861 sales (revenue and sales by customer class) or FERC Form 1
+      # sales by rate schedule: the tables an average price comes from.
+      - type: output_matches
+        pattern: "(?i)eia861__yearly_sales\\b|sales_by_rate_schedules"
     catalyst-cooperative:
       network: true
+      # The number of tables in the nightly descriptor.
+      answer_query: |-
+        SELECT json_array_length(json, '$.resources')
+        FROM read_json_objects('https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/pudl_parquet_datapackage.json')
       references:
         - metadata-querying.md
 
@@ -219,14 +235,14 @@ evals:
       datapackage.json that mention 'generator' in their description, (2)
       check their usage warnings, and (3) query the actual data in one of
       those tables to show me the 10 most recent records. The datapackage.json
-      is at ~/data/pudl_parquet_datapackage.json and the Parquet files are in
-      the same directory.
+      is at
+      https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/nightly/pudl_parquet_datapackage.json,
+      and the Parquet files are beside it.
     expected_output: >-
       The tables whose descriptions mention generators, their usage warnings,
       and the 10 most recent records of one of them, found with DuckDB alone
       as the user asked, along with the queries so the user can rerun them.
-    files:
-      - *pudl-descriptor
+    files: []
     assertions:
       - Names the tables whose descriptions mention generators
       - Reports their usage warnings
