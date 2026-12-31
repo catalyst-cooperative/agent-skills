@@ -27,12 +27,13 @@ from pathlib import Path
 
 BUCKET = "https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop"
 DESCRIPTOR = "pudl_parquet_datapackage.json"
-# What FERC's schedules and accounts are, which PUDL publishes beside its tables.
+# What FERC's schedules and accounts are, and the schemas that define their fields,
+# which PUDL publishes beside its tables.
 FERC_INDEXES = [
     f"ferc{form}_{index}.json"
     for form in (1, 2, 6, 60)
     for index in ("schedules", "accounts")
-]
+] + ["ferc_schedules.schema.json", "ferc_accounts.schema.json"]
 DEST = Path(__file__).resolve().parent / "data" / "pudl"
 
 
