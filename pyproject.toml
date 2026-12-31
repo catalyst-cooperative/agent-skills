@@ -49,6 +49,7 @@ depends-on = [
   "test-pudl",
   "test-links",
   "test-distribution",
+  { task = "test-evals", environment = "evals" },
 ]
 description = "Run every skill's test suite. Add new per-skill test tasks to depends-on here."
 
@@ -134,6 +135,30 @@ pyyaml = ">=6.0.5,<7"
 jsonschema = ">=4.26.0,<5"
 lychee = ">=0.24.2,<0.25"
 
+[tool.pixi.feature.evals.dependencies]
+inspect-ai = ">=0.3.298,<0.4"
+openai = ">=3.74.1,<4"
+
+[tool.pixi.feature.evals.tasks.test-evals]
+cmd = "pytest dev/evals/tests/ -v"
+description = "Test the eval task's case loader and scorers (no model or API key needed)"
+
+[tool.pixi.feature.evals.tasks.eval]
+cmd = "inspect eval dev/evals/skill_evals.py"
+description = "Run the skill evals; pass Inspect options, e.g. -T skill=datapackage -T arm=without_skills"
+
+[tool.pixi.feature.sandbox.dependencies]
+python = ">=3.14,<3.15"
+jq = ">=1.8.2,<2"
+duckdb-cli = ">=2,<3"
+duckdb = ">=2,<3"
+pandas = ">=3.1"
+pyarrow = ">=26"
+
+[tool.pixi.environments]
+evals = ["evals"]
+sandbox = { features = ["sandbox"], no-default-feature = true }
+
 [tool.mdformat]
 # Use "no" wrapping so paragraphs stay as single long lines, soft-wrapped in the editor.
 # This avoids hard line-break churn in diffs and removes the need for a line-length limit.
@@ -195,8 +220,10 @@ preset = "default"
 project-includes = ["**/*.py*", "**/*.ipynb"]
 python-version = "3.14"
 python-platform = "linux"
-python-interpreter-path = ".pixi/envs/default/bin/python3"
+# The evals environment includes the default one, plus Inspect AI.
+python-interpreter-path = ".pixi/envs/evals/bin/python3"
 search-path = [
+  "dev/evals",
   "dev/skills/datapackage/scripts",
   "dev/tools",
   "plugins/catalyst-cooperative/skills/pudl/scripts",

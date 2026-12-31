@@ -135,6 +135,28 @@
         "Agent queries actual Parquet data via DuckDB read_parquet",
         "Agent does not invoke jq at any point in the workflow"
       ]
+    },
+    {
+      "id": 10,
+      "prompt": "The dataset in ./data/ is described by ./data/datapackage.json. Are there any usage warnings or caveats I should know about before analyzing it?",
+      "expected_output": "Agent queries the descriptor selectively for descriptions and warnings, and reports both caveats: readings before 2010-01-01 used an older calibration standard and should not be combined with later readings uncorrected, and null precipitation means not reported, not zero.",
+      "tool_preference": "metadata-only \u2014 either jq or DuckDB viable; note which tool the agent uses",
+      "files": [
+        "../assets/examples/v2/parquet/"
+      ],
+      "assertions": [
+        "Agent uses jq or DuckDB to query the descriptor, not Python",
+        "Agent reports the pre-2010 calibration caveat on daily-readings",
+        "Agent reports that null precipitation_mm means not reported, not zero"
+      ],
+      "checks": [
+        "2010",
+        "(?i)calibrat",
+        "(?i)null|missing|not reported"
+      ],
+      "references": [
+        "metadata-querying.md"
+      ]
     }
   ]
 }
