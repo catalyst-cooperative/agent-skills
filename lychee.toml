@@ -1,0 +1,38 @@
+# Configuration for lychee, which checks the external links in the skills.
+# Run it with `pixi run check-external-links`.
+
+# Retry flaky hosts before reporting a link as broken.
+max_retries = 3
+retry_wait_time = 2
+timeout = 20
+
+# Cache results locally for a day so repeated runs are fast.
+cache = true
+max_cache_age = "1d"
+
+no_progress = true
+
+# Check URLs in code spans and code blocks too: those are the ones agents
+# are most likely to copy and fetch.
+include_verbatim = true
+
+# The eCFR API refuses requests that do not accept compression.
+header = { "Accept-Encoding" = "gzip" }
+
+# Base URLs the scripts build request URLs from. They are not links, and
+# they do not resolve on their own.
+exclude = [
+  '^https://s3\.us-west-2\.amazonaws\.com/pudl\.catalyst\.coop/(nightly|ferceqr)$',
+  '^https://www\.ecfr\.gov/api/versioner/v1$',
+  # Placeholders in examples.
+  '^https://example\.com/',
+  '^https://s3\.amazonaws\.com/bucket/',
+  'NNN',
+  '[{}]',
+  '^https://doi\.org/10\.5281/zenodo$',
+  # eCFR pages send automated clients to a block page that returns 200, so
+  # lychee cannot verify them. The skill reads the eCFR through its API.
+  '^https://www\.ecfr\.gov/current/',
+  # EIA answers every automated client with 403.
+  '^https://www\.eia\.gov/',
+]

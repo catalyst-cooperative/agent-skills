@@ -194,7 +194,7 @@ In practice, agents should rarely fetch data or metadata from `zenodo.org` itsel
 
 ### Archive locations
 
-Zenodo canonical home: <https://zenodo.org/communities/catalyst-cooperative/>
+Zenodo canonical home: <https://zenodo.org/communities/catalyst-cooperative/records>
 
 S3 mirror: `s3://pudl.catalyst.coop/zenodo/<dataset>/<concrete-doi>/datapackage.json`
 
