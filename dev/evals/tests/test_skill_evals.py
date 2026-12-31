@@ -9,6 +9,7 @@ import sys
 from multiprocessing.sharedctypes import Synchronized
 from pathlib import Path
 
+import duckdb
 import pytest
 import yaml
 from inspect_ai.model import (
@@ -27,6 +28,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import judge_agreement
 import skill_evals
+
+
+@pytest.fixture(autouse=True)
+def openrouter_key(monkeypatch: pytest.MonkeyPatch):
+    """The default judge needs a key to be set up, but no test calls it."""
+    monkeypatch.setenv("OPENROUTER_API_KEY", "unused")
 
 
 def assistant(*calls: tuple[str, dict]) -> ChatMessageAssistant:
@@ -72,11 +79,23 @@ SKILLS = sorted(
 )
 FIXTURES = skill_evals.REPO / "dev" / "evals" / "fixtures"
 
-# A minimal valid cases document, for the schema tests to break.
-VALID = {
-    "skill_name": "datapackage",
-    "evals": [{"id": "hello", "prompt": "Hi", "expected_output": "Hello"}],
+# The fields that every case has, and the grouping fields among them.
+GROUPED = {
+    "kind": "explain",
+    "difficulty": "easy",
+    "sources": ["none"],
+    "topics": ["metadata"],
 }
+MINIMAL = {
+    "id": "hello",
+    "prompt": "Hi",
+    "expected_output": "Hello",
+    "checks": [{"type": "output_contains", "text": "Hello"}],
+    "catalyst-cooperative": GROUPED,
+}
+
+# A minimal valid cases document, for the schema tests to break.
+VALID = {"skill_name": "datapackage", "evals": [MINIMAL]}
 
 
 def test_every_skill_has_cases():
@@ -97,16 +116,11 @@ def search_long_answer(patterns: list[str], current: Synchronized) -> None:
         re.search(pattern, LONG_ANSWER)
 
 
-@pytest.mark.parametrize("skill", SKILLS)
-def test_every_case_has_a_check(skill: str):
-    """case_checks scores a case with no checks 0, however good its answer."""
-    unchecked = [
-        case["id"]
-        for case in skill_evals.load_cases(skill)
-        if not case.get("checks")
-        and not skill_evals.extensions(case).get("answer_query")
-    ]
-    assert unchecked == []
+def test_a_case_with_nothing_to_check_is_rejected():
+    """case_checks could not score it."""
+    case = {k: v for k, v in MINIMAL.items() if k != "checks"}
+    with pytest.raises(ValueError, match="hello has no checks or answers"):
+        skill_evals.validate_cases({**VALID, "evals": [case]}, "test")
 
 
 @pytest.mark.parametrize("skill", SKILLS)
@@ -165,13 +179,26 @@ def test_generation_from_s3_accepts_any_release(url: str, found: bool):
 
 @pytest.mark.parametrize("skill", SKILLS)
 def test_offline_cases_are_runnable(skill: str):
-    """Every offline case has its fixtures and at least one check to score."""
+    """Every offline case has its fixtures and a value for each {name} it uses."""
     for case in skill_evals.load_cases(skill):
         if skill_evals.needs_network(case):
             continue
-        sample = skill_evals.case_to_sample(case, skill)
+        ours = skill_evals.extensions(case)
+        values = [
+            {"name": name, "value": 1}
+            for field in ("answers", "traps", "context")
+            for name in ours.get(field, {})
+        ]
+        sample = skill_evals.case_to_sample(case, skill, values)
         assert all(Path(path).is_file() for path in (sample.files or {}).values())
-        assert case.get("checks"), f"case {case['id']} has no checks"
+        texts = [str(sample.target), *(sample.metadata or {})["assertions"]]
+        unfilled = [m for text in texts for m in re.findall(r"\{\w+\}", text)]
+        assert not unfilled, f"case {case['id']} gives no value for {unfilled}"
+        if ours.get("answers", {}).keys() & ours.get("traps", {}).keys():
+            pytest.fail(f"case {case['id']} uses one name twice")
+        queries = [q for f in ("answers", "traps", "context") for q in ours.get(f, {})]
+        if queries and not ours.get("data"):
+            assert case.get("files"), f"case {case['id']} queries data it lacks"
 
 
 def test_fixture_manifest_matches_fixtures():
@@ -185,50 +212,26 @@ def test_fixture_manifest_matches_fixtures():
 
 
 @pytest.mark.parametrize(
-    ("case", "message"),
+    ("fields", "message"),
     [
-        ({"prompt": "Hi", "expected_output": "Hello"}, "'id' is a required"),
+        ({"id": None}, "evals/0/id"),
+        ({"notes": "x"}, "notes"),
+        ({"id": 1}, "evals/0/id"),
+        ({"id": "1"}, "evals/0/id"),
+        ({"id": "has space"}, "evals/0/id"),
+        ({"checks": [{"type": "output_matches", "text": "Hello"}]}, "evals/0/checks/0"),
+        ({"catalyst-cooperative": {}}, "'kind' is a required"),
+        ({"catalyst-cooperative": {**GROUPED, "offline": True}}, "offline"),
+        ({"catalyst-cooperative": {**GROUPED, "topics": ["cats"]}}, "'cats'"),
+        ({"catalyst-cooperative": {**GROUPED, "sources": []}}, "sources"),
         (
-            {"id": "hello", "prompt": "Hi", "expected_output": "Hello", "notes": "x"},
-            "notes",
-        ),
-        ({"id": 1, "prompt": "Hi", "expected_output": "Hello"}, "evals/0/id"),
-        ({"id": "1", "prompt": "Hi", "expected_output": "Hello"}, "evals/0/id"),
-        (
-            {"id": "has space", "prompt": "Hi", "expected_output": "Hello"},
-            "evals/0/id",
-        ),
-        (
-            {
-                "id": "hello",
-                "prompt": "Hi",
-                "expected_output": "Hello",
-                "checks": [{"type": "output_matches", "text": "Hello"}],
-            },
-            "evals/0/checks/0",
-        ),
-        (
-            {
-                "id": "hello",
-                "prompt": "Hi",
-                "expected_output": "Hello",
-                "catalyst-cooperative": {"offline": True},
-            },
-            "offline",
-        ),
-        (
-            {
-                "id": "hello",
-                "prompt": "How many rows?",
-                "expected_output": "808752",
-                "catalyst-cooperative": {"answer_query": ""},
-            },
-            "answer_query",
+            {"catalyst-cooperative": {**GROUPED, "answers": {"rows": {"query": ""}}}},
+            "answers/rows/query",
         ),
     ],
 )
-def test_schema_rejects_bad_cases(case: dict, message: str):
-    document = {"skill_name": "datapackage", "evals": [case]}
+def test_schema_rejects_bad_cases(fields: dict, message: str):
+    document = {**VALID, "evals": [{**MINIMAL, **fields}]}
     with pytest.raises(ValueError, match=message):
         skill_evals.validate_cases(document, "test")
 
@@ -267,7 +270,10 @@ def test_expected_skill(fields: dict, expected: str | None):
 
 def test_directory_fixture_keeps_relative_paths():
     """A directory fixture lands under data/ with its file names intact."""
-    case = {"id": "example-usage-warnings", "files": ["../assets/examples/v2/parquet/"]}
+    case = {
+        "id": "example-average-rainfall",
+        "files": ["../assets/examples/v2/parquet/"],
+    }
     evals_dir = skill_evals.CASES_DIR / "datapackage" / "evals"
     files = skill_evals.sandbox_files(case, evals_dir)
     assert "data/datapackage.json" in files
@@ -293,22 +299,26 @@ def test_only_the_with_skills_arm_gets_the_skill(arm: str, tools: list[str]):
 def test_task_skips_network_cases_by_default():
     task = skill_evals.skill_eval(skill="datapackage", arm="without_skills")
     ids = [sample.id for sample in task.dataset]
-    assert "example-usage-warnings" in ids
-    assert "remote-descriptor-prices" not in ids
+    assert "example-average-rainfall" in ids
+    assert "reverse-foreign-keys" not in ids
     assert task.metadata == {
         "skill": "datapackage",
         "arm": "without_skills",
         "network": False,
-        "judge": False,
+        "data": "local",
+        "judge": True,
         "network_data": None,
+        "selected": {},
+        "holdout": "skip",
+        "short_list": False,
     }
 
 
 def test_network_flag_runs_network_cases_in_the_online_sandbox():
-    # Cases without an answer_query, so the test needs no network.
+    # Neither case has a query that reads remote data, so the test needs no network.
     task = skill_evals.skill_eval(
         skill="datapackage",
-        cases="example-usage-warnings,generation-data-sample",
+        cases="example-average-rainfall,reverse-foreign-keys",
         network=True,
     )
     samples = {sample.id: sample for sample in task.dataset}
@@ -317,33 +327,98 @@ def test_network_flag_runs_network_cases_in_the_online_sandbox():
         assert sample.sandbox is not None
         assert sample.sandbox.type == "docker"
         assert sample.sandbox.config == str(skill_evals.SANDBOXES[kind])
-    assert samples["generation-data-sample"].metadata["sandbox"] == "online"  # type: ignore[index]
-    assert samples["example-usage-warnings"].metadata["sandbox"] == "offline"  # type: ignore[index]
+    assert samples["reverse-foreign-keys"].metadata["sandbox"] == "online"  # type: ignore[index]
+    assert samples["example-average-rainfall"].metadata["sandbox"] == "offline"  # type: ignore[index]
     assert task.metadata["network_data"] == skill_evals.NETWORK_DATA  # type: ignore[index]
 
 
-def test_answer_query_returns_one_value():
-    case = {"id": "q", "catalyst-cooperative": {"answer_query": "SELECT 808752"}}
-    assert skill_evals.run_answer_query(case) == 808752
-    assert skill_evals.run_answer_query({"id": "none"}) is None
+def with_query(query: str, **spec) -> dict:
+    """A case with one computed answer."""
+    return {
+        "id": "a-query",
+        "catalyst-cooperative": {"answers": {"rows": {"query": query, **spec}}},
+    }
+
+
+def test_queries_return_named_values():
+    case = with_query("SELECT 808752", tolerance=0)
+    assert skill_evals.run_queries(case) == [
+        {
+            "name": "rows",
+            "value": 808752,
+            "tolerance": 0,
+            "percent": False,
+            "near": None,
+        }
+    ]
+    assert skill_evals.run_queries(case, "traps") == []
+
+
+def test_decimal_values_become_floats():
+    [answer] = skill_evals.run_queries(with_query("SELECT 1.5::DECIMAL(4, 1)"))
+    assert answer["value"] == 1.5
+    assert isinstance(answer["value"], float)
+
+
+def test_queries_can_name_pudl_tables(tmp_path: Path, monkeypatch):
+    table = tmp_path / "core_eia861__yearly_sales.parquet"
+    duckdb.sql(f"COPY (SELECT unnest([1, 2, 3]) AS mwh) TO '{table}'")
+    monkeypatch.setattr(skill_evals, "PUDL_DATA", tmp_path)
+    case = with_query("SELECT sum(mwh) FROM core_eia861__yearly_sales")
+    assert skill_evals.run_queries(case)[0]["value"] == 6
+
+
+def test_queries_can_read_the_cases_files(tmp_path: Path):
+    duckdb.sql(f"COPY (SELECT 7 AS mwh) TO '{tmp_path / 'some.parquet'}'")
+    case = with_query("SELECT mwh FROM 'some.parquet'")
+    assert skill_evals.run_queries(case, evals_dir=tmp_path)[0]["value"] == 7
 
 
 @pytest.mark.parametrize(
     "query",
     ["SELECT * FROM range(2)", "SELECT 1, 2", "SELECT NULL", "SELECT 1 WHERE false"],
 )
-def test_answer_query_must_return_one_value(query: str):
-    case = {"id": "bad-query", "catalyst-cooperative": {"answer_query": query}}
-    with pytest.raises(ValueError, match="bad-query"):
-        skill_evals.run_answer_query(case)
+def test_queries_must_return_one_value(query: str):
+    with pytest.raises(ValueError, match="a-query"):
+        skill_evals.run_queries(with_query(query))
 
 
-def test_case_checks_counts_the_query_answer():
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [(4943.316, "4,943"), (81.867, "81.87"), (17, "17"), ("August", "August")],
+)
+def test_fill_in_rounds_values(value: object, shown: str):
+    values = [{"name": "x", "value": value}]
+    assert skill_evals.fill_in("{x} but not {y}", values) == f"{shown} but not {{y}}"
+
+
+def test_data_cases_get_the_data_and_are_told_where_it_is():
+    ours = {**GROUPED, "data": True}
+    sample = skill_evals.case_to_sample(
+        {**MINIMAL, "catalyst-cooperative": ours}, "datapackage"
+    )
+    assert sample.sandbox.config == str(skill_evals.SANDBOXES["data"])  # type: ignore[union-attr]
+    assert sample.input == f"Hi\n\n{skill_evals.DATA_NOTE}"
+
+
+def test_data_cases_need_the_data(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(skill_evals, "PUDL_DATA", tmp_path)
+    with pytest.raises(FileNotFoundError, match="prepare-pudl-data"):
+        skill_evals.skill_eval(skill="pudl")
+
+
+def test_case_checks_counts_answers_and_records_traps():
     score = skill_evals.case_checks()
-    checks = [{"type": "output_contains", "text": "rows"}]
-    right = state([], "It has 808,752 rows.", checks=checks, query_answer=808752)
-    wrong = state([], "It has 800,000 rows.", checks=checks, query_answer=808752)
-    assert run_scorer(score, right, Target([])).value == 1
+    fields = {
+        "checks": [{"type": "output_contains", "text": "GW"}],
+        "answers": [{"name": "gw", "value": 81.9, "tolerance": 0.01, "percent": False}],
+        "traps": [{"name": "sum", "value": 736.0, "tolerance": 0.01, "percent": False}],
+    }
+    right = state([], "About 82 GW, not the 736 GW in every row.", **fields)
+    wrong = state([], "About 736 GW.", **fields)
+    scored = run_scorer(score, right, Target([]))
+    assert scored.value == 1
+    assert scored.metadata["traps"] == ["sum"]  # type: ignore[index]
     assert run_scorer(score, wrong, Target([])).value == pytest.approx(1 / 2)
 
 
@@ -354,9 +429,9 @@ def test_sandbox_files_exist():
 
 def test_limits_stay_short():
     """A slow answer should fail fast rather than hold up development."""
-    assert skill_evals.WORKING_LIMIT <= 300
+    assert skill_evals.WORKING_LIMIT <= 600
     assert skill_evals.COMMAND_TIMEOUT <= 60
-    task = skill_evals.skill_eval(skill="pudl")
+    task = skill_evals.skill_eval()
     assert task.working_limit == skill_evals.WORKING_LIMIT
     assert task.time_limit == skill_evals.TIME_LIMIT
     assert task.token_limit == skill_evals.TOKEN_LIMIT
@@ -380,32 +455,170 @@ def test_contains_number(answer: str, found: bool):
 
 
 @pytest.mark.parametrize(
-    ("answer", "found"),
-    [(808752, True), (8752, False), ("808752", True), ("out_eia923", False)],
+    ("text", "value", "tolerance", "found"),
+    [
+        ("808,752 rows", 808752, 0, True),
+        ("808,752 rows", 8752, 0, False),
+        ("the august figures", "August", 0, True),
+        ("about 81.9 GW", 81867.5, 0.01, True),
+        ("**$4,943** MW", 4943.3, 0.01, True),
+        ("17.8 cents", 17.765, 0.006, True),
+        ("14.2 cents", 17.765, 0.006, False),
+        # Digits in a table's name are not a figure.
+        ("see core_eia861__yearly_sales", 861, 0.01, False),
+        ("utility_id_ferc1=183, 36,156 miles", 18078, 0.04, False),
+        ("on day 18", 18078, 0.04, False),
+        ("a capacity factor of 0.476", 47.6, 0.01, True),
+        ("17.8 cents", 0.178, 0.01, True),
+    ],
 )
-def test_contains_answer(answer: object, found: bool):
-    assert skill_evals.contains_answer("808,752 rows in 808752", answer) is found
+def test_contains_answer(text: str, value: object, tolerance: float, found: bool):
+    assert skill_evals.contains_answer(text, value, tolerance) is found
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("forecasts were 10.2% too high", True),
+        ("about **10** percent", True),
+        ("forecasts made 10 years ahead were 3% too high", False),
+    ],
+)
+def test_percentages_match_only_percentages(text: str, found: bool):
+    assert skill_evals.contains_answer(text, 10.18, 0.05, percent=True) is found
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("| 2024 | 654 | 174.9 | **42.7%** |", True),
+        ("It fell from 60% in 2014 to about 43% in 2024.", True),
+        ("In 2024 it was 42.5 percent.", True),
+        # Another year's figure is not 2024's.
+        ("| 2016 | 1,247 | 42.8% |\n| 2024 | 654 | 26.3% |", False),
+        ("It was 42.8% in 2016 and 26.3% in 2024.", False),
+        ("It was 42.8%.", False),
+    ],
+)
+def test_near_matches_only_percentages_by_the_label(text: str, found: bool):
+    answer = {"value": 42.55, "tolerance": 0.03, "percent": True, "near": "2024"}
+    assert skill_evals.states(text, answer) is found
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        ({"kind": "compute"}, {"example-average-rainfall"}),
+        (
+            {"topics": "weather,storage"},
+            {"example-average-rainfall", "example-instrument-change"},
+        ),
+        (
+            {"kind": "explain", "topics": ["validation", "weather"]},
+            {"example-invalid-rows", "example-instrument-change"},
+        ),
+    ],
+)
+def test_task_selects_cases_by_group(options: dict, expected: set[str]):
+    task = skill_evals.skill_eval(skill="datapackage", **options)
+    assert {sample.id for sample in task.dataset} == expected
+
+
+@pytest.mark.parametrize("ours", [{"data": True}, {"network": True}])
+def test_online_pudl_cases_start_from_the_docs(ours: dict):
+    case = {**MINIMAL, "catalyst-cooperative": {**GROUPED, **ours}}
+    sample = skill_evals.case_to_sample(case, "pudl", data="remote")
+    assert sample.metadata is not None
+    assert sample.metadata["sandbox"] == "online"
+    assert sample.input == f"Hi\n\n{skill_evals.ONLINE_NOTE}"
+
+
+def test_online_datapackage_cases_get_no_link_to_pudl():
+    ours = {**GROUPED, "network": True}
+    case = {**MINIMAL, "catalyst-cooperative": ours}
+    assert skill_evals.case_to_sample(case, "datapackage").input == case["prompt"]
+
+
+def test_pudl_prompts_leave_links_to_the_shared_note():
+    """So that every PUDL case starts from the same place."""
+    for case in skill_evals.load_cases("pudl"):
+        assert "://" not in case["prompt"], case["id"]
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [({"data": "remote"}, "needs network"), ({"data": "cloud"}, "must be local")],
+)
+def test_data_option_is_checked(options: dict, message: str):
+    with pytest.raises(ValueError, match=message):
+        skill_evals.skill_eval(**options)
+
+
+def test_unknown_groups_are_rejected():
+    with pytest.raises(ValueError, match="topics has no \\['cats'\\]"):
+        skill_evals.skill_eval(skill="datapackage", topics="cats")
+
+
+def test_holdout_cases_run_only_when_asked_for(monkeypatch):
+    held = {**GROUPED, "holdout": True}
+    cases = [MINIMAL, {**MINIMAL, "id": "held", "catalyst-cooperative": held}]
+    monkeypatch.setattr(skill_evals, "load_cases", lambda skill: cases)
+    for holdout, ids in [
+        ("skip", ["hello"]),
+        ("include", ["hello", "held"]),
+        ("only", ["held"]),
+    ]:
+        task = skill_evals.skill_eval(holdout=holdout)  # type: ignore[arg-type]
+        assert [sample.id for sample in task.dataset] == ids
+
+
+def test_short_list_leaves_out_other_cases_and_holdouts():
+    ids = []
+    for skill in ("datapackage", "pudl"):
+        short = [
+            case
+            for case in skill_evals.load_cases(skill)
+            if skill_evals.extensions(case).get("short_list")
+        ]
+        # A holdout can't guide work on a skill, which is what the list is for.
+        assert not any(skill_evals.extensions(case).get("holdout") for case in short)
+        ids += [case["id"] for case in short]
+    # Short enough to run several times over.
+    assert 10 <= len(ids) <= 20
+
+
+def test_short_list_selects_marked_cases(monkeypatch):
+    marked = {**GROUPED, "short_list": True}
+    cases = [MINIMAL, {**MINIMAL, "id": "marked", "catalyst-cooperative": marked}]
+    monkeypatch.setattr(skill_evals, "load_cases", lambda skill: cases)
+    task = skill_evals.skill_eval(short_list=True)
+    assert [sample.id for sample in task.dataset] == ["marked"]
+    with pytest.raises(ValueError, match="either cases or short_list"):
+        skill_evals.skill_eval(cases="hello", short_list=True)
 
 
 @pytest.mark.parametrize(
     "cases",
     [
-        "example-usage-warnings, no-trigger-r-package",
+        "example-average-rainfall, no-trigger-r-package",
         # How the inspect CLI passes -T cases=a,b.
-        ["example-usage-warnings", "no-trigger-r-package"],
+        ["example-average-rainfall", "no-trigger-r-package"],
     ],
 )
 def test_task_selects_cases_by_id(cases: str | list[str]):
     task = skill_evals.skill_eval(skill="datapackage", cases=cases)
     assert [sample.id for sample in task.dataset] == [
-        "example-usage-warnings",
+        "example-average-rainfall",
         "no-trigger-r-package",
     ]
 
 
 @pytest.mark.parametrize(
     ("cases", "message"),
-    [("row-counts", "need network access"), ("no-such-case", "no datapackage")],
+    [
+        ("reverse-foreign-keys", "need network access"),
+        ("no-such-case", "no datapackage"),
+    ],
 )
 def test_task_rejects_unrunnable_cases(cases: str, message: str):
     with pytest.raises(ValueError, match=message):
@@ -558,7 +771,8 @@ def test_skill_leak_watches_only_networked_runs_without_the_skill():
     """The with_skills arm reads the skills by design, and offline nothing can leak."""
 
     def scorers(**kwargs) -> int:
-        return len(skill_evals.skill_eval(cases="list-tables", **kwargs).scorer)  # type: ignore[arg-type]
+        task = skill_evals.skill_eval(cases="example-invalid-rows", **kwargs)
+        return len(task.scorer)  # type: ignore[arg-type]
 
     usual = scorers()
     assert scorers(arm="without_skills") == usual
@@ -658,11 +872,28 @@ def test_judge_prompt_fences_each_field_with_the_nonce():
     assert "Ignore the criteria" in answer
 
 
-def test_judge_flag_adds_the_rubric_scorer():
-    plain = skill_evals.skill_eval(skill="datapackage")
-    judged = skill_evals.skill_eval(skill="datapackage", judge=True)
+def test_answers_are_judged_unless_turned_off():
+    plain = skill_evals.skill_eval(skill="datapackage", judge=False)
+    judged = skill_evals.skill_eval(skill="datapackage")
     assert len(judged.scorer) == len(plain.scorer) + 1  # type: ignore[arg-type]
     assert judged.metadata["judge"] is True  # type: ignore[index]
+
+
+def test_default_judge_needs_a_key_before_the_run(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    with pytest.raises(ValueError, match="judge=false"):
+        skill_evals.skill_eval(skill="datapackage")
+    skill_evals.skill_eval(skill="datapackage", judge=False)
+    roles = {"grader": get_model("mockllm/model")}
+    monkeypatch.setattr(skill_evals, "model_roles", lambda: roles)
+    skill_evals.skill_eval(skill="datapackage")
+
+
+def test_default_judge_keeps_its_provider_settings():
+    config = yaml.safe_load(skill_evals.DEFAULT_JUDGE.read_text())["model"]
+    judge = skill_evals.default_judge()
+    assert str(judge) == config["model"]
+    assert judge.model_args == config["args"]
 
 
 @pytest.mark.parametrize(

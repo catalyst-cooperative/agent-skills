@@ -36,8 +36,9 @@ def test_local_config_describes_its_tier(name: str):
     assert name == f"local-{metadata['memory_gb']}gb"
     # A local server lists a model under its repository's name.
     assert config["model"] == f"openai-api/local/{metadata['weights'].split('/')[1]}"
-    # The system, and the model's context, need the rest of the memory.
-    assert metadata["weights_gb"] <= 0.6 * metadata["memory_gb"]
+    # The model's context needs room too, but the tiers are for comparing sizes
+    # of model, and may run on a computer with more memory.
+    assert metadata["weights_gb"] < metadata["memory_gb"]
 
 
 def test_local_tiers_run_smallest_first():
@@ -47,7 +48,7 @@ def test_local_tiers_run_smallest_first():
 
 
 def test_commands_cover_every_model_skill_and_arm():
-    """Extra options go to every run, and no paid judge is used unasked."""
+    """Extra options go to every run, and the judge is left to the eval task."""
     commands = run_models.commands(
         LOCAL, run_models.SKILLS, run_models.ARMS, Path("logs"), extra=["--epochs", "5"]
     )
@@ -59,7 +60,7 @@ def test_commands_cover_every_model_skill_and_arm():
 def test_judge_keeps_its_provider_settings():
     """The judge is routed as its own config says."""
     [command] = run_models.commands(
-        ["local-8gb"], ["pudl"], ["with_skills"], Path(), JUDGE
+        ["local-16gb"], ["pudl"], ["with_skills"], Path(), JUDGE
     )
     role = command[command.index("--model-role") + 1]
     grader = yaml.safe_load(role.removeprefix("grader="))
@@ -71,7 +72,7 @@ def test_judge_keeps_its_provider_settings():
 def test_local_model_can_judge(name: str):
     """A config that names its model without arguments works as a judge too."""
     [command] = run_models.commands(
-        ["local-8gb"], ["pudl"], ["with_skills"], Path(), name
+        ["local-16gb"], ["pudl"], ["with_skills"], Path(), name
     )
     role = command[command.index("--model-role") + 1]
     grader = yaml.safe_load(role.removeprefix("grader="))
@@ -87,6 +88,6 @@ def test_failed_run_does_not_stop_the_others(monkeypatch: pytest.MonkeyPatch):
             self.returncode = codes.pop(0)
 
     monkeypatch.setattr(run_models.subprocess, "run", Result)
-    monkeypatch.setattr(sys, "argv", ["run_models.py", "local-8gb", "--skill", "pudl"])
+    monkeypatch.setattr(sys, "argv", ["run_models.py", "local-16gb", "--skill", "pudl"])
     assert run_models.main() == 1
     assert not codes

@@ -1,16 +1,16 @@
 ---
 name: pudl
 description: >
-  Explore and understand PUDL energy data: discover which tables exist, look up column
-  meanings and usage warnings, and load Parquet files from S3 or a local directory.
-  No PUDL Python package required. Use this skill whenever a user asks what PUDL data
-  contains, wants to understand a specific table or column, asks about data quality or
-  limitations, needs help loading data into a notebook or script, or wants to know
-  which table covers a topic like electricity generation, utility financials, fuel
-  costs, power plant locations, emissions, capacity factors, FERC financial data, or
-  EIA survey data. Also use when the user mentions PUDL, Catalyst Cooperative energy
-  data, or any of the specific data sources PUDL ingests (EIA-860, EIA-861, EIA-923,
-  FERC Form 1, FERC Form 714, FERC EQR, EPA CEMS, EPA CAMD, etc.).
+  Instructions for finding, understanding and loading data on the US electricity and
+  natural gas industries from PUDL, Catalyst Cooperative's free, cleaned-up version of
+  EIA, FERC, EPA and other public data. ALWAYS load this skill BEFORE searching the web,
+  writing code or answering from memory when a request needs facts or figures about US
+  power plants, generators, batteries, utilities and their finances, electricity demand
+  or generation, prices, fuel, emissions, outages, or planned and retired capacity, even
+  if it doesn't name PUDL or any data source. Also load it for any question about PUDL's
+  tables, columns or data quality, or about EIA-860, EIA-861, EIA-923, EIA-930, FERC
+  Form 1, FERC Form 714, FERC EQR or EPA CEMS. Needs no PUDL software. Not for other
+  countries' data, or for advice to households about their own energy use.
 license: MIT
 compatibility: |
   Required skills: datapackage

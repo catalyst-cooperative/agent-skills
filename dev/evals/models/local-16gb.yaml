@@ -1,10 +1,18 @@
-# The model for a machine with 16 GB of memory.
-model: openai-api/local/Qwen3.5-9B-oQ4e-mtp
+# The model for the 16 GB tier: the 128 GB tier's model, at about 2.5 bits and
+# without its vision encoder, which the evals don't use.
+#
+# It is here to show how a much smaller build does. It doesn't leave room for a
+# conversation in 16 GB, so run it on a computer with more memory.
+#
+# Like the 32 GB tier's, this build is in oMLX's oQh format, which only oMLX can
+# load, and weights_gb leaves out its 12.8 GB n-gram table. Turn off SSD N-gram
+# Offload in oMLX, which slows it down.
+model: openai-api/local/Qwen4-35B-A3B-oQ2.5h-mtp-text
 metadata:
   memory_gb: 16
-  base_model: Qwen/Qwen3.5-9B
-  weights: mlx-works/Qwen3.5-9B-oQ4e-mtp
-  weights_gb: 6.2
+  base_model: Qwen/Qwen4-35B-A3B
+  weights: catalyst-cooperative/Qwen4-35B-A3B-oQ2.5h-mtp-text
+  weights_gb: 14.2
 generate_config:
   max_connections: 2
   temperature: 1.0

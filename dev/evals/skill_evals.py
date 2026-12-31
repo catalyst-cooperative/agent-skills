@@ -4,7 +4,8 @@ Each sample runs Inspect's ``react()`` agent with a ``bash`` tool in a Docker
 sandbox, either with the skill (``arm="with_skills"``) or without it
 (``arm="without_skills"``), so the two arms can be compared. The sandbox has
 no network access, except for the cases marked ``network: true``, which run
-in a networked sandbox when ``network=true``.
+in a networked sandbox when ``network=true``. Cases marked ``data: true`` get
+PUDL's Parquet tables, read-only, from a directory on the host.
 
 Cases live in ``dev/skills/<skill>/evals/evals.yaml`` and are validated
 against ``dev/evals/eval-cases.schema.json``. Run them with, for example::
@@ -17,9 +18,11 @@ The model comes from ``--model`` or ``INSPECT_EVAL_MODEL``; see
 
 import json
 import logging
+import os
 import re
 import secrets
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from decimal import Decimal
 from functools import cache
 from pathlib import Path
 from typing import Any, Literal
@@ -37,8 +40,9 @@ from inspect_ai.model import (
     GenerateConfig,
     Model,
     get_model,
+    model_roles,
 )
-from inspect_ai.scorer import Score, Scorer, Target, mean, scorer
+from inspect_ai.scorer import Metric, Score, Scorer, Target, grouped, mean, scorer
 from inspect_ai.solver import TaskState
 from inspect_ai.tool import Tool, bash
 from inspect_ai.tool import skill as skills_tool
@@ -53,7 +57,30 @@ SANDBOX_DIR = Path(__file__).resolve().parent / "sandbox"
 SANDBOXES = {
     "offline": SANDBOX_DIR / "compose-offline.yaml",
     "online": SANDBOX_DIR / "compose-online.yaml",
+    "data": SANDBOX_DIR / "compose-data.yaml",
 }
+
+# PUDL's tables for the cases marked data: true, put here by
+# prepare_pudl_data.py and mounted at ~/pudl by compose-data.yaml.
+PUDL_DATA = Path(__file__).resolve().parent / "data" / "pudl"
+
+# Added to the prompt of each of those cases, so that the cases themselves
+# need not say where the data is.
+DATA_NOTE = (
+    "PUDL's data is on this computer, which is offline: ~/pudl has one Parquet "
+    "file per table, such as ~/pudl/core_eia861__yearly_sales.parquet, and the "
+    "tables' descriptor, ~/pudl/pudl_parquet_datapackage.json."
+)
+
+# Added instead to every PUDL case that runs online, so that all of them start
+# from the same place and their prompts need no links. A user who asks about PUDL
+# can usually point to something of ours, and this page is a likely one. Without
+# it, small models spend their whole run guessing at addresses.
+ONLINE_NOTE = (
+    "Use data from PUDL, Catalyst Cooperative's Public Utility Data Liberation "
+    "project. How to access it is described at "
+    "https://docs.catalyst.coop/pudl/en/nightly/data_access.html"
+)
 
 # Short limits, so a case that does something slow fails quickly instead of
 # holding up development: a sample that hits a limit is scored as it stands,
@@ -64,8 +91,8 @@ SANDBOXES = {
 # limit bounds what a sample costs on a paid model. There is no message limit:
 # models that make several tool calls per turn use messages much faster than
 # others, so it would cut them off for working the way they do.
-WORKING_LIMIT = 300
-TIME_LIMIT = 1200
+WORKING_LIMIT = 600
+TIME_LIMIT = 2400
 TOKEN_LIMIT = 2_000_000
 COMMAND_TIMEOUT = 60
 
@@ -98,7 +125,36 @@ SKILLS_REPO = re.compile(
 PASSAGE_CHARS = 70
 LEAKED_PASSAGES = 5
 
+# How far a number in an answer may be from a computed one, as a fraction of it,
+# unless the case says otherwise: enough to round to three figures.
+TOLERANCE = 0.01
+
+# Units an answer may use instead of the query's: thousands and millions of it,
+# or thousandths and millionths. ``same_quantity`` handles hundredths.
+SCALES = (1e3, 1e-3, 1e6, 1e-6)
+
+# A PUDL table's name, in a query.
+PUDL_TABLE = re.compile(r"\b_?(?:core|out)_[a-z0-9]+__\w+")
+
+# The fields that group cases. A case has one value of the first two, and may
+# have several of the others.
+GROUPS = ("kind", "difficulty", "sources", "topics")
+
 Arm = Literal["with_skills", "without_skills"]
+Holdout = Literal["skip", "include", "only"]
+Data = Literal["local", "remote"]
+
+
+def by_group() -> list[Metric]:
+    """Metrics for the mean score of each kind and difficulty of case.
+
+    Inspect groups samples by a single value, so ``report.py`` covers the
+    fields of which a case can have several.
+    """
+    return [
+        grouped(mean(), key, all=False, name_template=f"{key}: {{group_name}}")
+        for key in ("kind", "difficulty")
+    ]
 
 
 def cases_path(skill_name: str) -> Path:
@@ -123,6 +179,8 @@ def validate_cases(document: Any, source: Path | str) -> list[dict[str, Any]]:
     if duplicates := sorted({i for i in ids if ids.count(i) > 1}):
         raise ValueError(f"{source}: duplicate case ids {duplicates}")
     for case in cases:
+        if not case.get("checks") and not extensions(case).get("answers"):
+            raise ValueError(f"{source}: case {case['id']} has no checks or answers")
         for check in case.get("checks", []):
             if check["type"] in UNSUPPORTED_CHECKS:
                 raise ValueError(
@@ -182,52 +240,110 @@ def sandbox_files(case: dict[str, Any], evals_dir: Path) -> dict[str, str]:
     return files
 
 
-def sandbox_kind(case: dict[str, Any]) -> str:
-    """Which sandbox a case runs in: ``online`` for network cases."""
-    return "online" if needs_network(case) else "offline"
+def sandbox_kind(case: dict[str, Any], data: Data = "local") -> str:
+    """Which sandbox a case runs in: ``online``, ``data`` or ``offline``."""
+    if needs_network(case):
+        return "online"
+    if extensions(case).get("data"):
+        return "data" if data == "local" else "online"
+    return "offline"
 
 
-def run_answer_query(case: dict[str, Any]) -> Any:
-    """The single value a case's ``answer_query`` returns, or None without one.
+def run_queries(
+    case: dict[str, Any], field: str = "answers", evals_dir: Path | None = None
+) -> list[dict[str, Any]]:
+    """Compute the values of a case's ``answers``, ``traps`` or ``context``.
 
-    The query runs here, on the host, with DuckDB, when the task is created,
-    so the agent cannot see or affect it.
+    The queries run here, on the host, with DuckDB, when the task is created,
+    so the agent cannot see or affect them. Each may name any PUDL table that is
+    in ``PUDL_DATA``, or a file relative to ``evals_dir``, and must return one
+    value.
     """
-    query = extensions(case).get("answer_query")
-    if query is None:
-        return None
-    rows = duckdb.execute(query).fetchall()
-    if len(rows) != 1 or len(rows[0]) != 1 or rows[0][0] is None:
-        raise ValueError(
-            f"case {case['id']}: answer_query must return one non-null value, "
-            f"not {rows!r}"
+    results = []
+    for name, spec in extensions(case).get(field, {}).items():
+        query = spec["query"]
+        with duckdb.connect() as connection:
+            if evals_dir:
+                connection.execute(f"SET file_search_path = '{evals_dir}'")
+            for table in sorted(set(PUDL_TABLE.findall(query))):
+                path = PUDL_DATA / f"{table}.parquet"
+                if path.exists():
+                    connection.execute(f"CREATE VIEW {table} AS FROM '{path}'")
+            rows = connection.execute(query).fetchall()
+        if len(rows) != 1 or len(rows[0]) != 1 or rows[0][0] is None:
+            raise ValueError(
+                f"case {case['id']}: the query for {name} must return one "
+                f"non-null value, not {rows!r}"
+            )
+        value = rows[0][0]
+        if isinstance(value, Decimal):
+            value = float(value)
+        results.append(
+            {
+                "name": name,
+                "value": value if isinstance(value, int | float) else str(value),
+                "tolerance": spec.get("tolerance", TOLERANCE),
+                "percent": spec.get("percent", False),
+                "near": spec.get("near"),
+            }
         )
-    return rows[0][0]
+    return results
+
+
+def fill_in(text: str, values: Sequence[dict[str, Any]]) -> str:
+    """Replace each ``{name}`` in ``text`` with the value of that name."""
+    for answer in values:
+        value = answer["value"]
+        shown = f"{value:,.4g}" if isinstance(value, float) else str(value)
+        if isinstance(value, float) and abs(value) >= 1000:
+            shown = f"{value:,.0f}"
+        text = text.replace(f"{{{answer['name']}}}", shown)
+    return text
 
 
 def case_to_sample(
-    case: dict[str, Any], skill_name: str, query_answer: Any = None
+    case: dict[str, Any],
+    skill_name: str,
+    answers: Sequence[dict[str, Any]] = (),
+    traps: Sequence[dict[str, Any]] = (),
+    context: Sequence[dict[str, Any]] = (),
+    data: Data = "local",
 ) -> Sample:
     """Turn one eval case into an Inspect sample, in the sandbox it needs.
 
-    ``query_answer`` is the result of the case's ``answer_query``, if it has one.
+    ``answers``, ``traps`` and ``context`` are what ``run_queries`` returned
+    for the case. ``data`` is where a case marked ``data: true`` gets PUDL's
+    tables.
     """
+    ours = extensions(case)
+    values = [*answers, *traps, *context]
     evals_dir = cases_path(skill_name).parent
-    kind = sandbox_kind(case)
+    kind = sandbox_kind(case, data)
+    prompt = case["prompt"]
+    if kind == "data":
+        prompt = f"{prompt}\n\n{DATA_NOTE}"
+    elif kind == "online" and skill_name == "pudl":
+        prompt = f"{prompt}\n\n{ONLINE_NOTE}"
     return Sample(
         id=case["id"],
-        input=case["prompt"],
-        target=case["expected_output"],
+        input=prompt,
+        target=fill_in(case["expected_output"], values),
         files=sandbox_files(case, evals_dir),
         sandbox=("docker", str(SANDBOXES[kind])),
         metadata={
             "skill": skill_name,
             "expected_skill": expected_skill(case, skill_name),
-            "assertions": case.get("assertions", []),
+            "assertions": [fill_in(a, values) for a in case.get("assertions", [])],
             "checks": case.get("checks", []),
-            "query_answer": query_answer,
-            "references": extensions(case).get("references", []),
+            "answers": list(answers),
+            "traps": list(traps),
+            "references": ours.get("references", []),
             "sandbox": kind,
+            "kind": ours["kind"],
+            "difficulty": ours["difficulty"],
+            "sources": ours["sources"],
+            "topics": ours["topics"],
+            "holdout": ours.get("holdout", False),
         },
     )
 
@@ -319,21 +435,86 @@ def plain_numbers(text: str) -> str:
     return re.sub(r"(?<=\d)[,_\u2009\u202f ](?=\d{3}(?!\d))", "", text)
 
 
-def contains_answer(text: str, answer: Any) -> bool:
-    """Whether ``text`` contains a case's query answer.
+def contains_answer(
+    text: str, value: Any, tolerance: float, percent: bool = False
+) -> bool:
+    """Whether ``text`` states a value one of a case's queries returned.
 
-    A whole number may be written with thousands separators; any other value
-    must appear as DuckDB prints it.
+    Text must appear as it is, but for case. With a tolerance of 0, a number
+    must appear exactly, though it may have thousands separators. Otherwise
+    some number in the text must be within that fraction of it, in the same unit
+    or another that ``same_quantity`` allows.
+    With ``percent``, only numbers written as percentages count, unscaled, so
+    that others nearby, such as years and counts, cannot match by chance.
     """
-    if isinstance(answer, int) and not isinstance(answer, bool):
-        return contains_number(text, str(answer))
-    return str(answer) in text
+    if isinstance(value, str):
+        return value.lower() in text.lower()
+    if tolerance == 0:
+        return contains_number(text, str(value))
+    return any(
+        same_quantity(number, value, tolerance, same_unit=percent)
+        for number in numbers(text, percent)
+    )
+
+
+def same_quantity(number: str, value: float, tolerance: float, same_unit: bool) -> bool:
+    """Whether ``number`` is ``value``, perhaps in another unit.
+
+    A number in another unit is easy to match by chance, such as an id of 183
+    for 18,300 miles. So one in thousands or millions, such as GW for MW, needs
+    three significant digits, and a factor of 100 is only for a fraction written
+    for a percentage, or dollars for cents, or the reverse.
+    """
+
+    def close(scale: float) -> bool:
+        return abs(float(number) * scale - value) <= tolerance * abs(value)
+
+    if same_unit or close(1):
+        return close(1)
+    if len(re.sub(r"\D", "", number).lstrip("0")) >= 3 and any(map(close, SCALES)):
+        return True
+    return (abs(float(number)) < 1 and close(100)) or (abs(value) < 1 and close(0.01))
+
+
+def numbers(text: str, percent: bool = False) -> list[str]:
+    """The numbers in ``text``, but for digits inside names, or its percentages."""
+    plain = plain_numbers(text).replace("\N{MINUS SIGN}", "-")
+    after = r"(?=[\s*]*(?:%|\\%|percent))" if percent else r"(?!\w*_)"
+    return re.findall(rf"(?<![\w.])-?\d+(?:\.\d+)?{after}", plain)
+
+
+def beside(text: str, label: str) -> str:
+    """The percentages in ``text`` that go with ``label``, a regular expression.
+
+    They are the first one after each match, such as the last column of a table
+    row that starts with a year, and one just before it, as in "60% in 2014".
+    """
+    percentage = r"-?\d+(?:\.\d+)?[\s*]*(?:%|\\%|percent)"
+    text = plain_numbers(text)
+    after = rf"(?:{label})[^%\n]{{0,80}}?(?<![\w.])({percentage})"
+    before = rf"(?<![\w.])({percentage})[^%\d\n]{{0,20}}(?:{label})"
+    # Lookaheads, so that one match can't hide another that overlaps it.
+    found = [
+        match.group(1)
+        for pattern in (after, before)
+        for match in re.finditer(rf"(?={pattern})", text)
+    ]
+    return "\n".join(found)
 
 
 def contains_number(text: str, number: str) -> bool:
     """Whether ``number`` appears in ``text`` as a whole number."""
     return (
         re.search(rf"(?<![\d.]){number}(?![\d]|\.\d)", plain_numbers(text)) is not None
+    )
+
+
+def states(text: str, answer: dict[str, Any]) -> bool:
+    """Whether ``text`` states one of the values from ``run_queries``."""
+    if near := answer.get("near"):
+        text = beside(text, near)
+    return contains_answer(
+        text, answer["value"], answer["tolerance"], answer["percent"]
     )
 
 
@@ -353,26 +534,34 @@ async def check_passes(check: dict[str, Any], state: TaskState) -> bool:
     raise ValueError(f"unsupported check type {check['type']!r}")
 
 
-@scorer(metrics=[mean()])
+@scorer(metrics=[mean(), *by_group()])
 def case_checks() -> Scorer:
     """Fraction of the case's deterministic checks that pass.
 
-    A case's ``answer_query`` counts as one more check: the final answer must
-    contain the value it returned.
+    Each of a case's ``answers`` counts as one more check: the final answer must
+    state the value its query returned. Any of its ``traps`` whose value the
+    answer states are listed in the score's metadata. They don't lower the
+    score, because a good answer may quote a wrong figure to warn against it.
     """
 
     async def score(state: TaskState, target: Target) -> Score:
         checks = list(state.metadata["checks"])
         results = [await check_passes(check, state) for check in checks]
-        answer = state.metadata.get("query_answer")
-        if answer is not None:
-            checks.append({"type": "answer_query", "answer": answer})
-            results.append(contains_answer(state.output.completion, answer))
+        text = state.output.completion
+        for answer in state.metadata.get("answers", []):
+            checks.append({"type": "answer", **answer})
+            results.append(states(text, answer))
+        trapped = [
+            trap["name"]
+            for trap in state.metadata.get("traps", [])
+            if states(text, trap)
+        ]
         failed = [c for c, ok in zip(checks, results, strict=True) if not ok]
         return Score(
             value=sum(results) / len(checks) if checks else 0.0,
             answer=state.output.completion,
             explanation=f"{sum(results)} of {len(checks)} passed; failed: {failed}",
+            metadata={"failed": failed, "traps": trapped},
         )
 
     return score
@@ -446,6 +635,21 @@ def skill_leak() -> Scorer:
         )
 
     return score
+
+
+# The judge unless the grader role names another: cheap enough to use every time,
+# and a different model from most of those evaluated, so it seldom grades itself.
+DEFAULT_JUDGE = (
+    Path(__file__).resolve().parent / "models" / "openrouter-deepseek-flash.yaml"
+)
+
+
+def default_judge() -> Model:
+    """The model in the ``DEFAULT_JUDGE`` run config, with its provider settings."""
+    config = yaml.safe_load(DEFAULT_JUDGE.read_text())["model"]
+    return get_model(
+        config["model"], config=GenerateConfig(temperature=0), **config["args"]
+    )
 
 
 # The judge's instructions. Each field is wrapped in markers holding a random
@@ -542,13 +746,13 @@ def parse_verdicts(reply: str, count: int) -> list[dict[str, Any]] | None:
     return verdicts
 
 
-@scorer(metrics=[mean()])
+@scorer(metrics=[mean(), *by_group()])
 def rubric(model: str | Model | None = None) -> Scorer:
     """Fraction of a case's assertions a model judges the answer to satisfy.
 
     The judge is ``model`` if given, else the model bound to the ``grader``
-    role (``--model-role grader=...``), else the model being evaluated. A
-    case with no assertions is judged on whether the answer matches its
+    role (``--model-role grader=...``), else ``DEFAULT_JUDGE``. A case with
+    no assertions is judged on whether the answer matches its
     ``expected_output``. If the reply is empty or not the JSON asked for, the
     judge is asked again, up to ``JUDGE_ATTEMPTS`` times in all. If no reply
     can be read, the score is 0, with the replies kept in its metadata.
@@ -556,7 +760,12 @@ def rubric(model: str | Model | None = None) -> Scorer:
 
     async def score(state: TaskState, target: Target) -> Score:
         criteria = list(state.metadata.get("assertions") or [REFERENCE_CRITERION])
-        grader = get_model(model, role="grader", config=GenerateConfig(temperature=0))
+        if model is None and "grader" not in model_roles():
+            grader = default_judge()
+        else:
+            grader = get_model(
+                model, role="grader", config=GenerateConfig(temperature=0)
+            )
         verdicts = None
         unreadable: list[str] = []
         while verdicts is None and len(unreadable) < JUDGE_ATTEMPTS:
@@ -596,6 +805,30 @@ def rubric(model: str | Model | None = None) -> Scorer:
     return score
 
 
+def as_list(value: str | Sequence[str]) -> list[str]:
+    """Split a comma-separated string.
+
+    The inspect CLI makes -T cases=a,b a list; Python callers may pass a string.
+    """
+    parts = value.split(",") if isinstance(value, str) else value
+    return [part.strip() for part in parts]
+
+
+def matches(case: dict[str, Any], wanted: Mapping[str, Sequence[str]]) -> bool:
+    """Whether a case has, for every field in ``wanted``, one of its values."""
+    ours = extensions(case)
+    return all(
+        set(values) & set([ours[key]] if isinstance(ours[key], str) else ours[key])
+        for key, values in wanted.items()
+    )
+
+
+def group_values(key: str) -> list[str]:
+    """The values the schema allows for one of the ``GROUPS`` fields."""
+    field = json.loads(SCHEMA.read_text())["$defs"]["extensions"]["properties"][key]
+    return field.get("items", field)["enum"]
+
+
 def agent_tools(skill_name: str, arm: Arm) -> list[Tool]:
     """The agent's tools: a shell, plus the skill in the ``with_skills`` arm."""
     if arm == "with_skills":
@@ -610,8 +843,15 @@ def skill_eval(
     skill: str = "datapackage",
     arm: Arm = "with_skills",
     cases: str | Sequence[str] | None = None,
+    kind: str | Sequence[str] | None = None,
+    difficulty: str | Sequence[str] | None = None,
+    sources: str | Sequence[str] | None = None,
+    topics: str | Sequence[str] | None = None,
+    holdout: Holdout = "skip",
+    short_list: bool = False,
     network: bool = False,
-    judge: bool = False,
+    data: Data = "local",
+    judge: bool = True,
 ) -> Task:
     """Evaluate one skill on its cases, with or without the skill installed.
 
@@ -620,20 +860,49 @@ def skill_eval(
         arm: ``with_skills`` gives the agent the skill; ``without_skills``
             does not, as a baseline.
         cases: Case ids to run, as a list or a comma-separated string.
-            Defaults to every case, or, unless ``network`` is true, every
-            case that does not need network access.
+            Defaults to every case that the other arguments select.
+        kind: Run only cases of these kinds, such as ``compute``. This and the
+            next three take a list or a comma-separated string, and a case must
+            match all of those given.
+        difficulty: Run only cases this hard, such as ``medium,hard``.
+        sources: Run only cases that use any of these data sources.
+        topics: Run only cases on any of these topics.
+        holdout: Whether to ``skip`` the cases set aside for checking that
+            improvements carry over to new questions, ``include`` them, or run
+            ``only`` them.
+        short_list: Run only the cases marked ``short_list: true``, the few
+            that tell models and skill revisions apart best for the time they
+            take.
         network: Also run the cases marked ``network: true``, each in a
-            sandbox with network access. They read PUDL's nightly outputs.
+            sandbox with network access.
+        data: Where cases marked ``data: true`` get PUDL's tables: ``local``
+            mounts them in an offline sandbox, and ``remote`` has the agent
+            read them online, which needs ``network``. The right
+            answers are computed from the local tables either way.
         judge: Also grade each answer against the case's assertions with a
-            model, the ``grader`` role or else the model being evaluated.
+            model, the ``grader`` role or else ``DEFAULT_JUDGE``, which costs
+            a little money.
     """
     all_cases = load_cases(skill)
+    given = {"kind": kind, "difficulty": difficulty}
+    given |= {"sources": sources, "topics": topics}
+    wanted = {key: as_list(value) for key, value in given.items() if value}
+    for key, values in wanted.items():
+        if unknown := sorted(set(values) - set(group_values(key))):
+            raise ValueError(f"{key} has no {unknown}; it can be {group_values(key)}")
+    if holdout not in ("skip", "include", "only"):
+        raise ValueError(f"holdout must be skip, include or only, not {holdout!r}")
+    if data not in ("local", "remote"):
+        raise ValueError(f"data must be local or remote, not {data!r}")
+    if data == "remote" and not network:
+        raise ValueError("data=remote needs network access; add -T network=true")
     if cases:
+        if short_list:
+            raise ValueError("give either cases or short_list, not both")
+        if wanted:
+            raise ValueError(f"give either cases or {sorted(wanted)}, not both")
         by_id = {case["id"]: case for case in all_cases}
-        # The inspect CLI splits -T cases=a,b into a list; Python callers may
-        # pass a comma-separated string.
-        parts = cases.split(",") if isinstance(cases, str) else cases
-        ids = [i.strip() for i in parts]
+        ids = as_list(cases)
         if unknown := [i for i in ids if i not in by_id]:
             raise ValueError(f"no {skill} cases with ids {unknown}")
         selected = [by_id[i] for i in ids]
@@ -643,14 +912,57 @@ def skill_eval(
                 f"cases {online} need network access; run them with -T network=true"
             )
     else:
-        selected = [case for case in all_cases if network or not needs_network(case)]
-        skipped = len(all_cases) - len(selected)
+        selected = [
+            case
+            for case in all_cases
+            if matches(case, wanted)
+            and (not short_list or extensions(case).get("short_list", False))
+            and (
+                holdout == "include"
+                or extensions(case).get("holdout", False) == (holdout == "only")
+            )
+        ]
+        eligible = len(selected)
+        selected = [case for case in selected if network or not needs_network(case)]
+        skipped = eligible - len(selected)
+        if not selected:
+            raise ValueError(
+                f"no {skill} cases match {wanted or 'these options'}"
+                + (f"; {skipped} need -T network=true" if skipped else "")
+            )
         if skipped:
             logger.info(
                 f"Skipping {skipped} {skill} cases that need network access; "
                 "run them with -T network=true."
             )
-    samples = [case_to_sample(case, skill, run_answer_query(case)) for case in selected]
+    if (
+        any(extensions(case).get("data") for case in selected)
+        and not (PUDL_DATA / "pudl_parquet_datapackage.json").exists()
+    ):
+        raise FileNotFoundError(
+            f"some of these cases need PUDL's tables in {PUDL_DATA}; get them with "
+            "pixi run -e evals prepare-pudl-data"
+        )
+    if (
+        judge
+        and "grader" not in model_roles()
+        and not os.environ.get("OPENROUTER_API_KEY")
+    ):
+        # Say so now, not when the first answer is ready to be graded.
+        raise ValueError(
+            "the default judge needs OPENROUTER_API_KEY; set it, name another judge "
+            "with --model-role grader=<model>, or turn judging off with -T judge=false"
+        )
+    evals_dir = cases_path(skill).parent
+    samples = [
+        case_to_sample(
+            case,
+            skill,
+            *(run_queries(case, f, evals_dir) for f in ("answers", "traps", "context")),
+            data=data,
+        )
+        for case in selected
+    ]
     return Task(
         dataset=MemoryDataset(samples, name=f"{skill}-{arm}"),
         solver=react(tools=agent_tools(skill, arm)),
@@ -666,11 +978,18 @@ def skill_eval(
         token_limit=TOKEN_LIMIT,
         working_limit=WORKING_LIMIT,
         time_limit=TIME_LIMIT,
+        # One failed request, such as a local server running out of memory,
+        # should not end the run and lose the other samples.
+        fail_on_error=False,
         metadata={
             "skill": skill,
             "arm": arm,
             "network": network,
+            "data": data,
             "judge": judge,
             "network_data": NETWORK_DATA if network else None,
+            "selected": wanted,
+            "holdout": holdout,
+            "short_list": short_list,
         },
     )
